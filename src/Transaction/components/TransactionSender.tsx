@@ -11,6 +11,7 @@ import { isWrongPasswordError, getErrorTranslation } from "~Generic/lib/errors"
 import { explainSubmissionErrorResponse, TxSubmissionResponse } from "~Generic/lib/horizonErrors"
 import { resolveMultiSignatureCoordinator } from "~Generic/lib/multisig-discovery"
 import { MultisigTransactionResponse } from "~Generic/lib/multisig-service"
+import { isStellarWebAuthTransaction } from "~Generic/lib/stellar-web-auth"
 import { hasSigned, requiresRemoteSignatures, signTransaction } from "~Generic/lib/transaction"
 import {
   isThirdPartyProtected,
@@ -236,8 +237,11 @@ class TransactionSender extends React.Component<Props, State> {
       onSubmissionFailure
     } = this.props
     try {
-      const thirdPartySecurityService = await isThirdPartyProtected(horizon, account.accountID)
-      if (thirdPartySecurityService) {
+      const callbackWebAuth = this.state.signatureRequest?.external && isStellarWebAuthTransaction(signedTx)
+      const thirdPartySecurityService = callbackWebAuth ? undefined : await isThirdPartyProtected(horizon, account.accountID)
+      if (callbackWebAuth) {
+        await this.submitTransactionToMultisigService(signedTx, unsignedTx)
+      } else if (thirdPartySecurityService) {
         await this.submitTransactionToThirdPartyService(signedTx, thirdPartySecurityService)
       } else if (
         this.state.signatureRequest &&

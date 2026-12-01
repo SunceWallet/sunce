@@ -6,7 +6,7 @@ import useMediaQuery from "@material-ui/core/useMediaQuery"
 import { Operation, Transaction } from "@stellar/stellar-sdk"
 import { Account } from "~App/contexts/accounts"
 import { MultisigTransactionResponse } from "~Generic/lib/multisig-service"
-import { isStellarWebAuthTransaction } from "~Generic/lib/transaction"
+import { isStellarWebAuthTransaction } from "~Generic/lib/stellar-web-auth"
 import { useDialogActions, useIsMobile } from "~Generic/hooks/userinterface"
 import { FullscreenDialogTransition, CompactDialogTransition } from "~App/theme"
 import DialogBody from "~Layout/components/DialogBody"
@@ -35,14 +35,14 @@ export function useTransactionTitle() {
   return function getTitle(transaction: Transaction | null): string {
     if (!transaction) {
       return t("account.transaction-review.title.transaction")
+    } else if (isStellarWebAuthTransaction(transaction)) {
+      return t("account.transaction-review.title.web-auth")
     } else if (transaction.operations.length === 1) {
       return getOperationTitle(transaction.operations[0])
     } else if (transaction.operations.every(isPaymentOperation)) {
       return t("account.transaction-review.title.payment")
     } else if (transaction.operations.every(isOfferDeletionOperation)) {
       return t("account.transaction-review.title.delete-orders-operation")
-    } else if (isStellarWebAuthTransaction(transaction)) {
-      return t("account.transaction-review.title.web-auth")
     } else {
       return t("account.transaction-review.title.transaction")
     }

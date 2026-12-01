@@ -45,7 +45,8 @@
     "dev:android": "run-p dev:android:bundle dev:android:cordova",
     "dev:ios:bundle": "cross-env VITE_PLATFORM=ios NODE_ENV=development vite -m development",
     "dev:ios:cordova": "cross-env VITE_PLATFORM=ios NODE_ENV=development vite build -m development && cd cordova && npm run dev:cordova:ios",
-    "dev:ios": "run-p dev:ios:bundle dev:ios:cordova"
+    "dev:ios": "run-p dev:ios:bundle dev:ios:cordova",
+    "test:sep7": "node --import tsx --test tests/sep7.test.ts"
   },
   "lint-staged": {
     "*.{json,yml,md,njk,ts,tsx,js,jsx}": [
@@ -58,7 +59,8 @@
     "@stellar/stellar-sdk": "^13.1.0",
     "@suncewallet/stellar-sep-10": "^1.0.0",
     "@suncewallet/stellar-transfer": "^1.0.0",
-    "@suncewallet/stellar-uri": "^1.1.2",
+    "@suncewallet/stellar-uri": "file:vendor/suncewallet-stellar-uri-1.2.0.tgz",
+    "@suncewallet/txrep": "file:vendor/suncewallet-txrep-1.0.3.tgz",
     "@walletconnect/sign-client": "^2.23.10",
     "big.js": "^5.2.2",
     "buffer": "^6.0.3",

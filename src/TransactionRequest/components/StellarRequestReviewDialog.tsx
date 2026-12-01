@@ -40,6 +40,7 @@ interface StellarRequestReviewDialogProps {
   children: React.ReactNode
   actionsRef: RefStateObject
   stellarUri: StellarUri
+  verifiedSigningKey?: string
   onClose: () => void
 }
 
@@ -55,7 +56,7 @@ function StellarRequestReviewDialog(props: StellarRequestReviewDialogProps) {
       actions={props.actionsRef}
     >
       <Box className={classes.root}>
-        {props.stellarUri.signature ? (
+        {props.verifiedSigningKey ? (
           <Typography>
             <Trans i18nKey="transaction-request.stellar-uri.header.origin-domain">
               The following transaction has been proposed by <b>{{ originDomain: props.stellarUri.originDomain }}</b>.
@@ -74,12 +75,14 @@ function StellarRequestReviewDialog(props: StellarRequestReviewDialogProps) {
   )
 }
 
-function ConnectedStellarRequestReviewDialog(props: Pick<StellarRequestReviewDialogProps, "stellarUri" | "onClose">) {
+function ConnectedStellarRequestReviewDialog(props: Pick<StellarRequestReviewDialogProps, "stellarUri" | "verifiedSigningKey" | "onClose">) {
   const { accounts } = React.useContext(AccountsContext)
   const testnet = props.stellarUri.isTestNetwork
   const accountsForNetwork = React.useMemo(() => accounts.filter(acc => acc.testnet === testnet), [accounts, testnet])
   const [selectedAccount, setSelectedAccount] = React.useState<Account | null>(
-    accountsForNetwork.length > 0 ? accountsForNetwork[0] : null
+    props.stellarUri.operation === StellarUriType.Transaction && props.stellarUri.pubkey
+      ? accountsForNetwork.find(account => account.publicKey === props.stellarUri.pubkey) || null
+      : accountsForNetwork[0] || null
   )
 
   const dialogActionsRef = useDialogActions()

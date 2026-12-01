@@ -26,6 +26,7 @@
   "transaction": {
     "account-selector": {
       "source-account": "Wählen Sie das Quellkonto aus",
+      "multiple-sources": "Dieses Konto für alle angeforderten Quellfelder verwenden",
       "signing-account": "Wählen Sie das Konto aus, das die Transaktion signieren wird"
     },
     "action": {
@@ -33,6 +34,8 @@
       "select": "Auswählen"
     },
     "error": {
+      "unsupported-replacement": "Diese Anfrage enthält eine ungültige oder nicht unterstützte Ersetzung eines Transaktionsfelds.",
+      "signed-replacement": "Die Änderung würde eine vorhandene Transaktionssignatur ungültig machen. Fordere beim Dienst eine unsignierte Anfrage an.",
       "signer-not-imported": "Die Transaktionsanfrage gab '{{signer}}' als Ziel-Signer an, aber dieses Konto ist nicht importiert.",
       "no-eligible-accounts": "Kein geeignetes Konto gefunden."
     },
@@ -55,6 +58,7 @@
       "cancel": "Abbrechen"
     },
     "info": {
+      "reconfirm": "Bestätige den Signaturschlüssel für diesen Dienst erneut.",
       "1": "Sie haben eine Stellar-URI von einem unbekannten Ursprung geöffnet",
       "2": "Wenn Sie dieser Domain vertrauen, können Sie diesen Dienst zu Ihrer Liste der vertrauenswürdigen Dienste hinzufügen.",
       "3": "Sie können Ihre Liste der vertrauenswürdigen Dienste jederzeit in den Anwendungseinstellungen einsehen und bearbeiten."
