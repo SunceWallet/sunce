@@ -10,7 +10,8 @@ import { useLiveAccountDataSet } from "~Generic/hooks/stellar-subscriptions"
 import { AccountData } from "~Generic/lib/account"
 import { MultisigTransactionResponse } from "~Generic/lib/multisig-service"
 import { getAllSources } from "~Generic/lib/stellar"
-import { isPotentiallyDangerousTransaction, isStellarWebAuthTransaction } from "~Generic/lib/transaction"
+import { isStellarWebAuthTransaction } from "~Generic/lib/stellar-web-auth"
+import { isPotentiallyDangerousTransaction } from "~Generic/lib/transaction"
 import { SingleBalance } from "~Account/components/AccountBalances"
 import { AccountName } from "~Generic/components/Fetchers"
 import { VerticalLayout } from "~Layout/components/Box"
@@ -167,7 +168,6 @@ function DefaultTransactionSummary(props: DefaultTransactionSummaryProps) {
 }
 
 interface WebAuthTransactionSummaryProps {
-  style?: React.CSSProperties
   testnet: boolean
   transaction: Transaction
 }
@@ -177,7 +177,8 @@ function WebAuthTransactionSummary(props: WebAuthTransactionSummaryProps) {
   const { t } = useTranslation()
   const { timeBounds } = props.transaction
 
-  const domain = signingKeyCache.get(props.transaction.source)
+  const serviceSource = props.transaction.operations[1]?.source || props.transaction.source
+  const domain = signingKeyCache.get(serviceSource)
   const manageDataOperation = props.transaction.operations.find((op) => op.type === "manageData")
   const maxTime = timeBounds ? Math.round(Number.parseInt(timeBounds.maxTime, 10) * 1000) : 0
 
@@ -190,11 +191,11 @@ function WebAuthTransactionSummary(props: WebAuthTransactionSummaryProps) {
       <SummaryItem>
         <SummaryDetailsField
           label={t("account.transaction-review.summary.item.service.label")}
-          value={domain ? domain : <AccountName publicKey={props.transaction.source} testnet={props.testnet} />}
+          value={domain ? domain : <AccountName publicKey={serviceSource} testnet={props.testnet} />}
         />
         <SummaryDetailsField
           label={t("account.transaction-review.summary.item.authenticating-account.label")}
-          value={<CopyableAddress address={manageDataOperation.source || ""} testnet={props.testnet} variant="short" />}
+          value={<CopyableAddress address={manageDataOperation.source || props.transaction.source} testnet={props.testnet} variant="short" />}
         />
       </SummaryItem>
       {maxTime ? (
@@ -223,7 +224,7 @@ interface TransactionSummaryProps {
   paymentSummaryIsEstimated?: boolean
 }
 
-function TransactionSummary(props: TransactionSummaryProps) {
+function DetailedTransactionSummary(props: TransactionSummaryProps) {
   const allTxSources = getAllSources(props.transaction)
   const { accounts } = React.useContext(AccountsContext)
   const accountDataSet = useLiveAccountDataSet(allTxSources, props.testnet)
@@ -249,12 +250,7 @@ function TransactionSummary(props: TransactionSummaryProps) {
     return props.signatureRequest && isPotentiallyDangerousTransaction(props.transaction, trustedKeys)
   }, [accounts, props.signatureRequest, props.transaction])
 
-  const wideScreen = useMediaQuery("(min-width:900px)")
-  const widthStyling = wideScreen ? { maxWidth: 700, minWidth: 320 } : { minWidth: "66vw" }
-
-  return isStellarWebAuthTransaction(props.transaction) ? (
-    <WebAuthTransactionSummary style={widthStyling} testnet={props.testnet} transaction={props.transaction} />
-  ) : (
+  return (
     <DefaultTransactionSummary
       {...props}
       accountData={accountData}
@@ -262,6 +258,14 @@ function TransactionSummary(props: TransactionSummaryProps) {
       showHash={props.showHash}
       showSigners={showSigners}
     />
+  )
+}
+
+function TransactionSummary(props: TransactionSummaryProps) {
+  return isStellarWebAuthTransaction(props.transaction) ? (
+    <WebAuthTransactionSummary testnet={props.testnet} transaction={props.transaction} />
+  ) : (
+    <DetailedTransactionSummary {...props} />
   )
 }
 
