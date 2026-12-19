@@ -93,7 +93,6 @@ function TransactionRequestContent(props: TransactionRequestContentProps) {
       setReplacementError(false)
       setTxCreationPending(true)
       const newTx = await prepareTransactionRequest(
-        props.txStellarUri,
         transaction,
         replacements,
         selectedAccount.publicKey,

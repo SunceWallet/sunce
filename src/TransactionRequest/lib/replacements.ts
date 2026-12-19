@@ -70,15 +70,16 @@ function applyTransactionReplacements(
 }
 
 export async function prepareTransactionRequest(
-  uri: TransactionStellarUri,
   transaction: Transaction,
   replacements: ReturnType<typeof getTransactionReplacements>,
   publicKey: string,
   getNewSequence: (source: string) => Promise<string>
 ): Promise<Transaction | null> {
   const { sourceTargets, replaceTransactionSource, replaceSequence } = replacements
-  const needsSequence =
-    replaceSequence || (replaceTransactionSource && !uri.callback && !isStellarWebAuthTransaction(transaction))
+  const isWebAuth = isStellarWebAuthTransaction(transaction)
+  if (isWebAuth && replaceSequence) return null
+
+  const needsSequence = replaceSequence || (replaceTransactionSource && !isWebAuth)
   const source = replaceTransactionSource ? publicKey : transaction.source
   const sequence = needsSequence ? await getNewSequence(source) : undefined
   const result = applyTransactionReplacements(transaction, sourceTargets, publicKey, sequence)

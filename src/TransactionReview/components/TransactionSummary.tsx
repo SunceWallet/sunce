@@ -10,7 +10,7 @@ import { useLiveAccountDataSet } from "~Generic/hooks/stellar-subscriptions"
 import { AccountData } from "~Generic/lib/account"
 import { MultisigTransactionResponse } from "~Generic/lib/multisig-service"
 import { getAllSources } from "~Generic/lib/stellar"
-import { isStellarWebAuthTransaction } from "~Generic/lib/stellar-web-auth"
+import { getWebAuthServiceSource, isStellarWebAuthTransaction } from "~Generic/lib/stellar-web-auth"
 import { isPotentiallyDangerousTransaction } from "~Generic/lib/transaction"
 import { SingleBalance } from "~Account/components/AccountBalances"
 import { AccountName } from "~Generic/components/Fetchers"
@@ -177,7 +177,7 @@ function WebAuthTransactionSummary(props: WebAuthTransactionSummaryProps) {
   const { t } = useTranslation()
   const { timeBounds } = props.transaction
 
-  const serviceSource = props.transaction.operations[1]?.source || props.transaction.source
+  const serviceSource = getWebAuthServiceSource(props.transaction) || props.transaction.source
   const domain = signingKeyCache.get(serviceSource)
   const manageDataOperation = props.transaction.operations.find((op) => op.type === "manageData")
   const maxTime = timeBounds ? Math.round(Number.parseInt(timeBounds.maxTime, 10) * 1000) : 0

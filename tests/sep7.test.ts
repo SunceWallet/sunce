@@ -4,17 +4,22 @@ import { createServer } from "node:http"
 import test from "node:test"
 import { Account, Asset, Keypair, Memo, Networks, Operation, Transaction, TransactionBuilder, xdr } from "@stellar/stellar-sdk"
 import { TransactionStellarUri } from "@suncewallet/stellar-uri"
-import { isStellarWebAuthTransaction } from "~Generic/lib/stellar-web-auth"
+import { getWebAuthServiceSource, isStellarWebAuthTransaction } from "~Generic/lib/stellar-web-auth"
 import { MultisigTransactionStatus } from "~Generic/lib/multisig-service"
 import { getTransactionReplacements, prepareTransactionRequest } from "~TransactionRequest/lib/replacements"
 import { submitSignature } from "~Workers/net-worker/multisig"
 
 const serverKey = Keypair.random()
 const walletKey = Keypair.random()
+const clientDomain = Operation.manageData({
+  source: Keypair.random().publicKey(),
+  name: "client_domain",
+  value: "wallet.example.org"
+})
 const network = Networks.TESTNET
 const unexpectedLookup = async () => assert.fail("Unexpected Horizon sequence lookup")
 
-function challengeBuilder() {
+function authBuilder() {
   return new TransactionBuilder(new Account(serverKey.publicKey(), "-1"), {
     fee: "100",
     memo: Memo.id("42"),
@@ -22,11 +27,18 @@ function challengeBuilder() {
   })
     .setTimebounds(100, 200)
     .addOperation(Operation.manageData({ name: "example.org auth", value: "nonce" }))
-    .addOperation(Operation.manageData({
-      source: serverKey.publicKey(),
-      name: "web_auth_domain",
-      value: "example.org"
-    }))
+}
+
+function challengeBuilder() {
+  return authBuilder().addOperation(webAuthDomain())
+}
+
+function webAuthDomain() {
+  return Operation.manageData({
+    source: serverKey.publicKey(),
+    name: "web_auth_domain",
+    value: "example.org"
+  })
 }
 
 function requestFor(transaction: Transaction, replace: string, callback?: string) {
@@ -39,7 +51,7 @@ function requestFor(transaction: Transaction, replace: string, callback?: string
 function prepare(uri: TransactionStellarUri, getSequence = unexpectedLookup as (source: string) => Promise<string>) {
   const transaction = uri.getTransaction()
   return prepareTransactionRequest(
-    uri, transaction, getTransactionReplacements(uri, transaction), walletKey.publicKey(), getSequence
+    transaction, getTransactionReplacements(uri, transaction), walletKey.publicKey(), getSequence
   )
 }
 
@@ -61,7 +73,7 @@ test("posts a sequence-zero challenge with only its operation source and signatu
   const address = callback.address()
   assert(address && typeof address !== "string")
 
-  const original = challengeBuilder().setLedgerbounds(10, 20).build()
+  const original = challengeBuilder().addOperation(clientDomain).setLedgerbounds(10, 20).build()
   const uri = requestFor(original, "operations[0].sourceAccount:X;X:Account", `http://127.0.0.1:${address.port}/callback?session=1`)
   const originalUri = uri.toString()
   const prepared = await prepare(uri)
@@ -79,7 +91,7 @@ test("posts a sequence-zero challenge with only its operation source and signatu
   assert.equal(received.contentType, "application/x-www-form-urlencoded")
   assert(received.xdr)
   const posted = new Transaction(received.xdr, network)
-  assert.equal(posted.fee, "200")
+  assert.equal(posted.fee, "300")
   assert.equal(posted.sequence, "0")
   assert.equal(posted.operations[0].source, walletKey.publicKey())
   assert.equal(posted.signatures.length, 1)
@@ -89,6 +101,36 @@ test("posts a sequence-zero challenge with only its operation source and signatu
   envelope.v1().signatures([])
   assert.deepEqual(envelope.toXDR(), original.toEnvelope().toXDR())
   assert.equal(uri.toString(), originalUri)
+})
+
+test("recognizes client_domain in either order and preserves challenge sequence", async () => {
+  for (const original of [
+    challengeBuilder().addOperation(clientDomain).build(),
+    authBuilder().addOperation(clientDomain).addOperation(webAuthDomain()).build()
+  ]) {
+    assert(isStellarWebAuthTransaction(original))
+    for (const callback of ["https://example.org", undefined]) {
+      const prepared = await prepare(requestFor(original, "sourceAccount:X;X:Account", callback))
+      assert(prepared)
+      assert.equal(prepared.sequence, "0")
+      assert(isStellarWebAuthTransaction(prepared))
+      assert.equal(getWebAuthServiceSource(prepared), serverKey.publicKey())
+    }
+  }
+})
+
+test("accepts legacy auth and extra manageData but requires a valid domain for multiple operations", () => {
+  const extra = Operation.manageData({ source: serverKey.publicKey(), name: "extra", value: "value" })
+  assert(isStellarWebAuthTransaction(authBuilder().build()))
+  assert(isStellarWebAuthTransaction(challengeBuilder().addOperation(extra).build()))
+  assert.equal(isStellarWebAuthTransaction(authBuilder().addOperation(extra).build()), false)
+  const missingSource = Operation.manageData({ name: "web_auth_domain", value: "example.org" })
+  assert.equal(isStellarWebAuthTransaction(authBuilder().addOperation(missingSource).build()), false)
+})
+
+test("rejects explicit sequence replacements on challenges without a lookup", async () => {
+  const uri = requestFor(challengeBuilder().build(), "seqNum:N;N:Sequence", "https://example.org")
+  assert.equal(await prepare(uri), null)
 })
 
 test("fills shared source fields on a V0 envelope", async () => {
@@ -129,6 +171,7 @@ test("resolves explicit and ordinary auto sequences against the final source", a
   assert.equal(isStellarWebAuthTransaction(original), false)
   for (const [replace, callback] of [
     ["sourceAccount:X,seqNum:N;X:Account,N:Sequence", "https://example.org"],
+    ["sourceAccount:X;X:Account", "https://example.org"],
     ["sourceAccount:X;X:Account", undefined]
   ] as const) {
     const result = await prepare(requestFor(original, replace, callback), async source => {
