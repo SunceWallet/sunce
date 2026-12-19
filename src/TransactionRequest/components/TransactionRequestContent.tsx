@@ -15,7 +15,7 @@ import { ActionButton, DialogActionsBox } from "~Generic/components/DialogAction
 import Portal from "~Generic/components/Portal"
 import { getBaseAccountId } from "~Generic/lib/transaction"
 import { getTransactionReplacements, prepareTransactionRequest, prepareWebAuthRequest } from "../lib/replacements"
-import { isWebAuthCandidate } from "~Generic/lib/stellar-web-auth"
+import { bindWebAuth, isWebAuthCandidate } from "~Generic/lib/stellar-web-auth"
 import { workers } from "~Workers/worker-controller"
 import { RefStateObject } from "~Generic/hooks/userinterface"
 import { useTransactionTitle } from "~TransactionReview/components/TransactionReviewDialog"
@@ -138,10 +138,10 @@ function TransactionRequestContent(props: TransactionRequestContentProps) {
           signed_by: [],
           signers: [],
           updated_at: Date.now().toString(),
-          external: true,
-          webAuth: auth?.webAuth
+          external: true
         }
 
+        if (auth) bindWebAuth(signatureRequest, auth.webAuth)
         sendTransaction(newTx, signatureRequest)
       } else {
         sendTransaction(newTx)

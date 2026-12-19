@@ -35,18 +35,22 @@ const returnedMultisigTxUpdates = new Subject<SignatureRequestUpdate>()
 const dedupe = <T>(array: T[]) => Array.from(new Set(array))
 const toArray = <T>(thing: T | T[]) => (Array.isArray(thing) ? thing : [thing])
 
-function parseRequestURI(requestURI: string) {
+function getCallbackURL(requestURI: string) {
   if (!requestURI.startsWith("web+stellar:")) {
     throw CustomError("WrongRequestStartError", "Expected request to start with 'web+stellar:'")
   }
 
-  const [operation, queryString] = requestURI.replace(/^web\+stellar:/, "").split("?", 2)
-  const parameters = qs.parse(queryString)
-
-  return {
-    operation,
-    parameters
+  const [, queryString] = requestURI.split("?", 2)
+  const { callback } = qs.parse(queryString)
+  const url = typeof callback === "string" ? callback.replace(/^url:/, "") : ""
+  if (!url) {
+    throw CustomError(
+      "NoCallbackUrlError",
+      "Cannot submit back to multi-signature service. Signature request has no callback URL set."
+    )
   }
+
+  return url
 }
 
 export async function fetchServerInfo(serviceURL: string) {
@@ -203,22 +207,16 @@ export async function shareTransaction(
   return responseData
 }
 
-export async function submitSignature(multisigTx: MultisigTransactionResponse, signedTxXdr: string) {
-  const webAuth = multisigTx.external && multisigTx.webAuth
-  const collateEndpointURL = webAuth
-    ? webAuth.callback
-    : parseRequestURI(multisigTx.req).parameters.callback.replace(/^url:/, "")
-
-  if (!collateEndpointURL) {
-    throw CustomError(
-      "NoCallbackUrlError",
-      "Cannot submit back to multi-signature service. Signature request has no callback URL set."
-    )
-  }
+export async function submitSignature(
+  multisigTx: MultisigTransactionResponse,
+  signedTxXdr: string,
+  webAuthCallback?: string
+) {
+  const collateEndpointURL = webAuthCallback ?? getCallbackURL(multisigTx.req)
 
   const response = await fetch(collateEndpointURL, {
     method: "POST",
-    redirect: webAuth ? "error" : "follow",
+    redirect: webAuthCallback ? "error" : "follow",
     body: qs.stringify({
       xdr: signedTxXdr
     }),
@@ -258,7 +256,7 @@ export async function submitSignature(multisigTx: MultisigTransactionResponse, s
 }
 
 export async function submitMultisigTransactionToStellarNetwork(multisigTx: MultisigTransactionResponse) {
-  const collateEndpointURL = parseRequestURI(multisigTx.req).parameters.callback.replace(/^url:/, "")
+  const collateEndpointURL = getCallbackURL(multisigTx.req)
   const submissionEndpointURL = collateEndpointURL.replace(
     `/transactions/${multisigTx.hash}/signatures`,
     `/transactions/${multisigTx.hash}/submit`

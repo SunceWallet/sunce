@@ -4,7 +4,7 @@ import { createServer } from "node:http"
 import test from "node:test"
 import { Account, Asset, Keypair, Memo, Networks, Operation, StellarToml, Transaction, TransactionBuilder, xdr } from "@stellar/stellar-sdk"
 import { TransactionStellarUri } from "@suncewallet/stellar-uri"
-import { getWebAuthServiceSource, isStellarWebAuthTransaction, matchesWebAuth } from "~Generic/lib/stellar-web-auth"
+import { bindWebAuth, getWebAuthServiceSource, isStellarWebAuthTransaction, matchesWebAuth, reviewWebAuth } from "~Generic/lib/stellar-web-auth"
 import { MultisigTransactionStatus } from "~Generic/lib/multisig-service"
 import { getTransactionReplacements, prepareTransactionRequest, prepareWebAuthRequest } from "~TransactionRequest/lib/replacements"
 import { submitSignature } from "~Workers/net-worker/multisig"
@@ -325,9 +325,57 @@ test("uses the verified callback without redirects for a signed template", async
     return new Response(JSON.stringify({ status: "ready" }), { headers: { "Content-Type": "application/json" } })
   })
   const result = await submitSignature({
-    created_at: "", cursor: "", hash: uri.xdr, req: uri.toString(), status: MultisigTransactionStatus.pending,
-    signed_by: [], signers: [], updated_at: "", external: true, webAuth: prepared.webAuth
-  }, signedXdr)
+    created_at: "", cursor: "", hash: uri.xdr, req: "web+stellar:tx?callback=url:https://other.org", status: MultisigTransactionStatus.pending,
+    signed_by: [], signers: [], updated_at: "", external: true
+  }, signedXdr, prepared.webAuth.callback)
   assert.equal(post.mock.callCount(), 1)
   assert.equal(result.submittedToStellarNetwork, false)
+})
+
+test("only a locally bound request can display or sign a challenge", async () => {
+  const uri = loginUri(loginBuilder().addOperation(webAuthDomain()))
+  const prepared = await prepareWebAuthRequest(uri, uriKey.publicKey(), account, resolveToml)
+  assert(prepared)
+  const { transaction, webAuth } = prepared
+  const blocked = { allowed: false }
+  for (const external of [undefined, false, true]) {
+    const remote = { external, webAuth: { ...webAuth, domain: "trusted.example" } }
+    assert.deepEqual(reviewWebAuth(remote, transaction, account), blocked)
+    assert.throws(() => bindWebAuth(remote, remote.webAuth))
+  }
+  assert.deepEqual(reviewWebAuth(null, transaction, account), blocked)
+  const request = { external: true }
+  bindWebAuth(request, webAuth)
+  assert.deepEqual(reviewWebAuth(request, transaction, account), { allowed: true, webAuth })
+  assert.deepEqual(reviewWebAuth({ ...request }, transaction, account), blocked)
+  assert.deepEqual(reviewWebAuth(request, transaction, { ...account, testnet: false }), blocked)
+  assert.deepEqual(reviewWebAuth(request, challengeBuilder().build(), account), blocked)
+  transaction.sign(walletKey)
+  assert.deepEqual(reviewWebAuth(request, transaction, account), { allowed: true, webAuth })
+  const ordinary = loginBuilder({ sequence: "42" }).build()
+  assert.deepEqual(reviewWebAuth(null, ordinary, account), { allowed: true })
+  assert.deepEqual(reviewWebAuth({ external: false }, ordinary, account), blocked)
+})
+
+test("even a correctly signed login URI must use the WEB_AUTH_ENDPOINT origin", async t => {
+  t.mock.method(StellarToml.Resolver, "resolve", resolveToml)
+  for (const template of [false, true]) {
+    const uri = loginUri(loginBuilder({ template }).addOperation(webAuthDomain()),
+      template ? fillClient : undefined, template ? null : serverKey)
+    for (const callback of [
+      "https://other.org/callback",
+      "https://example.org.other.org/callback",
+      "https://example.org:8443/callback",
+      "https://user@example.org/callback"
+    ]) {
+      uri.callback = callback
+      uri.addSignature(uriKey)
+      assert.equal((await uri.verifySignatureDetails()).status, "verified")
+      assert.equal(await prepareWebAuthRequest(uri, uriKey.publicKey(), account, resolveToml), null)
+    }
+    uri.callback = "https://example.org:443/callback?session=2"
+    uri.addSignature(uriKey)
+    const result = await prepareWebAuthRequest(uri, uriKey.publicKey(), account, resolveToml)
+    assert.equal(result?.webAuth.callback, "https://example.org/callback?session=2")
+  }
 })

@@ -1,6 +1,5 @@
 import qs from "qs"
 import { Transaction } from "@stellar/stellar-sdk"
-import type { ValidatedWebAuth } from "./stellar-web-auth"
 import { signatureMatchesPublicKey } from "./stellar"
 
 export interface MultisigServerInfo {
@@ -28,7 +27,6 @@ export interface MultisigTransactionResponse {
   signers: string[]
   updated_at: string
   external?: boolean
-  webAuth?: ValidatedWebAuth
 }
 
 export interface SignatureRequestSigner {

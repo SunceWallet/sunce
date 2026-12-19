@@ -93,6 +93,30 @@ export function matchesWebAuth(
   )
 }
 
+// Keep validation local to the request object. JSON from a coordinator cannot carry it.
+const localWebAuth = new WeakMap<object, ValidatedWebAuth>()
+
+export function bindWebAuth(request: object, validation: ValidatedWebAuth) {
+  if (!validatedRequests.has(validation)) throw new Error("Invalid WebAuth validation")
+  localWebAuth.set(request, validation)
+}
+
+export function reviewWebAuth(
+  request: { external?: boolean } | null | undefined,
+  transaction: Transaction,
+  account: WebAuthAccount | null
+): { allowed: boolean; webAuth?: ValidatedWebAuth } {
+  const validation = request && localWebAuth.get(request)
+  if (validation) {
+    return request?.external && account && matchesWebAuth(validation, transaction, account)
+      ? { allowed: true, webAuth: validation }
+      : { allowed: false }
+  }
+  // Local ledger edits can legitimately use data keys such as "client_domain".
+  const needsValidation = (request || transaction.sequence === "0") && isWebAuthCandidate(transaction)
+  return { allowed: !needsValidation }
+}
+
 interface WebAuthRequest {
   originDomain?: string
   callback?: string
@@ -132,6 +156,8 @@ export async function validateStellarWebAuthTransaction(
     const endpoint = new URL(toml.WEB_AUTH_ENDPOINT)
     if (endpoint.protocol !== "https:" || endpoint.username || endpoint.password) return null
 
+    if (destination.origin !== endpoint.origin) return null
+
     let hasWebAuthDomain = false
     let hasClientDomain = false
     for (const op of transaction.operations.slice(1)) {
@@ -162,7 +188,7 @@ export async function validateStellarWebAuthTransaction(
     const validation: ValidatedWebAuth = {
       mode: template ? "template" : "challenge",
       domain,
-      callback,
+      callback: destination.href,
       hash: transaction.hash().toString("hex"),
       accountID: account.accountID,
       publicKey: account.publicKey
