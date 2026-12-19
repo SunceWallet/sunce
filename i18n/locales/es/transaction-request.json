@@ -24,6 +24,8 @@
     }
   },
   "transaction": {
+    "auth-request": "Solicitud de inicio de sesión",
+    "auth-template": "Plantilla SEP-7. El servicio firmó el enlace. Tu cartera añadió tu cuenta a la transacción.",
     "account-selector": {
       "source-account": "Select the source account",
       "multiple-sources": "Usar esta cuenta en todos los campos de origen solicitados",
@@ -35,6 +37,7 @@
     },
     "error": {
       "unsupported-replacement": "Esta solicitud contiene una sustitución de campo no válida o no compatible.",
+      "web-auth": "No se pudo verificar la solicitud de inicio de sesión. Solicita una nueva al servicio.",
       "signed-replacement": "El cambio invalidaría una firma existente de la transacción. Solicita al servicio una petición sin firmar.",
       "signer-not-imported": "The transaction request specified '{{signer}}' as the target signer but this account is not imported.",
       "no-eligible-accounts": "No eligible account found."

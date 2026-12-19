@@ -14,7 +14,9 @@ import { trackError } from "~App/contexts/notifications"
 import { ActionButton, DialogActionsBox } from "~Generic/components/DialogActions"
 import Portal from "~Generic/components/Portal"
 import { getBaseAccountId } from "~Generic/lib/transaction"
-import { getTransactionReplacements, prepareTransactionRequest } from "../lib/replacements"
+import { getTransactionReplacements, prepareTransactionRequest, prepareWebAuthRequest } from "../lib/replacements"
+import { isWebAuthCandidate } from "~Generic/lib/stellar-web-auth"
+import { workers } from "~Workers/worker-controller"
 import { RefStateObject } from "~Generic/hooks/userinterface"
 import { useTransactionTitle } from "~TransactionReview/components/TransactionReviewDialog"
 import TransactionSummary from "~TransactionReview/components/TransactionSummary"
@@ -34,6 +36,7 @@ const useStyles = makeStyles(() => ({
 }))
 
 interface TransactionRequestContentProps {
+  verifiedSigningKey?: string
   accounts: Account[]
   actionsRef: RefStateObject
   horizon: Horizon.Server
@@ -56,6 +59,15 @@ function TransactionRequestContent(props: TransactionRequestContentProps) {
     }
   }, [props.txStellarUri, transaction])
   const [replacementError, setReplacementError] = React.useState(false)
+  const [authError, setAuthError] = React.useState(false)
+  const isAuth = isWebAuthCandidate(transaction)
+  const active = React.useRef(false)
+  React.useEffect(() => {
+    active.current = true
+    return () => {
+      active.current = false
+    }
+  }, [])
   const [txCreationPending, setTxCreationPending] = React.useState(false)
 
   const classes = useStyles()
@@ -91,13 +103,24 @@ function TransactionRequestContent(props: TransactionRequestContentProps) {
 
     try {
       setReplacementError(false)
+      setAuthError(false)
       setTxCreationPending(true)
-      const newTx = await prepareTransactionRequest(
-        transaction,
-        replacements,
-        selectedAccount.publicKey,
-        getNewSeqNumber
-      )
+      const auth = isAuth
+        ? await prepareWebAuthRequest(
+            props.txStellarUri,
+            props.verifiedSigningKey,
+            selectedAccount,
+            async domain => (await workers).netWorker.fetchStellarToml(domain, { timeout: 10000 })
+          )
+        : null
+      if (isAuth && !auth) {
+        setAuthError(true)
+        return
+      }
+      const newTx = auth
+        ? auth.transaction
+        : await prepareTransactionRequest(transaction, replacements, selectedAccount.publicKey, getNewSeqNumber)
+      if (!active.current) return
       if (!newTx) {
         setReplacementError(true)
         return
@@ -115,7 +138,8 @@ function TransactionRequestContent(props: TransactionRequestContentProps) {
           signed_by: [],
           signers: [],
           updated_at: Date.now().toString(),
-          external: true
+          external: true,
+          webAuth: auth?.webAuth
         }
 
         sendTransaction(newTx, signatureRequest)
@@ -129,6 +153,8 @@ function TransactionRequestContent(props: TransactionRequestContentProps) {
     }
   }, [
     getNewSeqNumber,
+    isAuth,
+    props.verifiedSigningKey,
     props.txStellarUri,
     selectedAccount,
     replacements,
@@ -165,6 +191,7 @@ function TransactionRequestContent(props: TransactionRequestContentProps) {
           <b>{t("transaction-request.transaction.uri-content.message")}:</b> {msg}
         </Typography>
       )}
+      {authError && <Typography color="error">{t("transaction-request.transaction.error.web-auth")}</Typography>}
       {!replacements || replacementError ? (
         <Typography color="error">
           {t(
@@ -177,15 +204,19 @@ function TransactionRequestContent(props: TransactionRequestContentProps) {
       {replacements && (
         <>
           <Box className={classes.uriContainer}>
-            <Typography variant="h6">{getTitle(transaction)}</Typography>
-            <TransactionSummary
-              account={null}
-              fullWidth
-              showSource={!replacements.replaceTransactionSource}
-              canSubmit={false}
-              transaction={transaction}
-              testnet={testnet}
-            />
+            <Typography variant="h6">
+              {isAuth ? t("transaction-request.transaction.auth-request") : getTitle(transaction)}
+            </Typography>
+            {!isAuth && (
+              <TransactionSummary
+                account={null}
+                fullWidth
+                showSource={!replacements.replaceTransactionSource}
+                canSubmit={false}
+                transaction={transaction}
+                testnet={testnet}
+              />
+            )}
           </Box>
           {selectableAccounts.length > 0 ? (
             <>

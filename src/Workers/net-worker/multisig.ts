@@ -204,7 +204,10 @@ export async function shareTransaction(
 }
 
 export async function submitSignature(multisigTx: MultisigTransactionResponse, signedTxXdr: string) {
-  const collateEndpointURL = parseRequestURI(multisigTx.req).parameters.callback.replace(/^url:/, "")
+  const webAuth = multisigTx.external && multisigTx.webAuth
+  const collateEndpointURL = webAuth
+    ? webAuth.callback
+    : parseRequestURI(multisigTx.req).parameters.callback.replace(/^url:/, "")
 
   if (!collateEndpointURL) {
     throw CustomError(
@@ -215,6 +218,7 @@ export async function submitSignature(multisigTx: MultisigTransactionResponse, s
 
   const response = await fetch(collateEndpointURL, {
     method: "POST",
+    redirect: webAuth ? "error" : "follow",
     body: qs.stringify({
       xdr: signedTxXdr
     }),

@@ -10,7 +10,7 @@ import { useLiveAccountDataSet } from "~Generic/hooks/stellar-subscriptions"
 import { AccountData } from "~Generic/lib/account"
 import { MultisigTransactionResponse } from "~Generic/lib/multisig-service"
 import { getAllSources } from "~Generic/lib/stellar"
-import { getWebAuthServiceSource, isStellarWebAuthTransaction } from "~Generic/lib/stellar-web-auth"
+import { getWebAuthServiceSource, isStellarWebAuthTransaction, ValidatedWebAuth } from "~Generic/lib/stellar-web-auth"
 import { isPotentiallyDangerousTransaction } from "~Generic/lib/transaction"
 import { SingleBalance } from "~Account/components/AccountBalances"
 import { AccountName } from "~Generic/components/Fetchers"
@@ -168,6 +168,7 @@ function DefaultTransactionSummary(props: DefaultTransactionSummaryProps) {
 }
 
 interface WebAuthTransactionSummaryProps {
+  webAuth?: ValidatedWebAuth
   testnet: boolean
   transaction: Transaction
 }
@@ -178,7 +179,7 @@ function WebAuthTransactionSummary(props: WebAuthTransactionSummaryProps) {
   const { timeBounds } = props.transaction
 
   const serviceSource = getWebAuthServiceSource(props.transaction) || props.transaction.source
-  const domain = signingKeyCache.get(serviceSource)
+  const domain = props.webAuth?.domain || signingKeyCache.get(serviceSource)
   const manageDataOperation = props.transaction.operations.find((op) => op.type === "manageData")
   const maxTime = timeBounds ? Math.round(Number.parseInt(timeBounds.maxTime, 10) * 1000) : 0
 
@@ -188,6 +189,7 @@ function WebAuthTransactionSummary(props: WebAuthTransactionSummaryProps) {
 
   return (
     <VerticalLayout>
+      {props.webAuth?.mode === "template" && <strong>{t("transaction-request.transaction.auth-template")}</strong>}
       <SummaryItem>
         <SummaryDetailsField
           label={t("account.transaction-review.summary.item.service.label")}
@@ -263,7 +265,11 @@ function DetailedTransactionSummary(props: TransactionSummaryProps) {
 
 function TransactionSummary(props: TransactionSummaryProps) {
   return isStellarWebAuthTransaction(props.transaction) ? (
-    <WebAuthTransactionSummary testnet={props.testnet} transaction={props.transaction} />
+    <WebAuthTransactionSummary
+      testnet={props.testnet}
+      transaction={props.transaction}
+      webAuth={props.signatureRequest?.webAuth}
+    />
   ) : (
     <DetailedTransactionSummary {...props} />
   )

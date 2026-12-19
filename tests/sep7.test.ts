@@ -2,17 +2,18 @@ import assert from "node:assert/strict"
 import { once } from "node:events"
 import { createServer } from "node:http"
 import test from "node:test"
-import { Account, Asset, Keypair, Memo, Networks, Operation, Transaction, TransactionBuilder, xdr } from "@stellar/stellar-sdk"
+import { Account, Asset, Keypair, Memo, Networks, Operation, StellarToml, Transaction, TransactionBuilder, xdr } from "@stellar/stellar-sdk"
 import { TransactionStellarUri } from "@suncewallet/stellar-uri"
-import { getWebAuthServiceSource, isStellarWebAuthTransaction } from "~Generic/lib/stellar-web-auth"
+import { getWebAuthServiceSource, isStellarWebAuthTransaction, matchesWebAuth } from "~Generic/lib/stellar-web-auth"
 import { MultisigTransactionStatus } from "~Generic/lib/multisig-service"
-import { getTransactionReplacements, prepareTransactionRequest } from "~TransactionRequest/lib/replacements"
+import { getTransactionReplacements, prepareTransactionRequest, prepareWebAuthRequest } from "~TransactionRequest/lib/replacements"
 import { submitSignature } from "~Workers/net-worker/multisig"
 
 const serverKey = Keypair.random()
 const walletKey = Keypair.random()
+const clientKey = Keypair.random()
 const clientDomain = Operation.manageData({
-  source: Keypair.random().publicKey(),
+  source: clientKey.publicKey(),
   name: "client_domain",
   value: "wallet.example.org"
 })
@@ -110,7 +111,7 @@ test("recognizes client_domain in either order and preserves challenge sequence"
   ]) {
     assert(isStellarWebAuthTransaction(original))
     for (const callback of ["https://example.org", undefined]) {
-      const prepared = await prepare(requestFor(original, "sourceAccount:X;X:Account", callback))
+      const prepared = await prepare(requestFor(original, "operations[0].sourceAccount:X;X:Account", callback))
       assert(prepared)
       assert.equal(prepared.sequence, "0")
       assert(isStellarWebAuthTransaction(prepared))
@@ -134,7 +135,10 @@ test("rejects explicit sequence replacements on challenges without a lookup", as
 })
 
 test("fills shared source fields on a V0 envelope", async () => {
-  const tx = challengeBuilder().build().toEnvelope().v1().tx()
+  const tx = new TransactionBuilder(new Account(serverKey.publicKey(), "10"), { fee: "100", networkPassphrase: network })
+    .setTimebounds(100, 200)
+    .addOperation(Operation.payment({ destination: walletKey.publicKey(), asset: Asset.native(), amount: "1" }))
+    .build().toEnvelope().v1().tx()
   const legacy = new xdr.TransactionV0({
     sourceAccountEd25519: serverKey.rawPublicKey(), fee: tx.fee(), seqNum: tx.seqNum(),
     timeBounds: tx.cond().timeBounds(), memo: tx.memo(), operations: tx.operations(), ext: xdr.TransactionV0Ext.fromXDR(tx.ext().toXDR())
@@ -143,13 +147,13 @@ test("fills shared source fields on a V0 envelope", async () => {
     new xdr.TransactionV0Envelope({ tx: legacy, signatures: [] })
   ), network)
   const uri = requestFor(original, "sourceAccount:X,operations[0].sourceAccount:X;X:Shared")
-  const result = await prepare(uri)
+  const result = await prepare(uri, async () => "123")
   assert(result)
   assert.equal(result.toEnvelope().switch(), xdr.EnvelopeType.envelopeTypeTxV0())
   assert.equal(result.source, walletKey.publicKey())
   assert.equal(result.operations[0].source, walletKey.publicKey())
-  assert.equal(result.sequence, "0")
-  assert.equal(result.fee, "200")
+  assert.equal(result.sequence, "123")
+  assert.equal(result.fee, "100")
 })
 
 test("rejects unsupported, out-of-range, mixed and malformed replacements", async () => {
@@ -188,4 +192,142 @@ test("preserves signatures on unchanged requests and refuses changes to signed b
   const unchanged = await prepare(TransactionStellarUri.forTransaction(original))
   assert.equal(unchanged?.toXDR(), original.toXDR())
   assert.equal(await prepare(requestFor(original, "operations[0].sourceAccount:X;X:Account")), null)
+})
+
+const uriKey = Keypair.random()
+const account = { accountID: walletKey.publicKey(), publicKey: walletKey.publicKey(), testnet: true }
+const service = {
+  SIGNING_KEY: serverKey.publicKey(),
+  URI_REQUEST_SIGNING_KEY: uriKey.publicKey(),
+  WEB_AUTH_ENDPOINT: "https://example.org/auth"
+}
+const resolveToml = async (domain: string) => {
+  if (domain === "example.org") return service
+  if (domain === "wallet.example.org") return { SIGNING_KEY: clientKey.publicKey() }
+  return undefined
+}
+const fillClient = "operations[0].sourceAccount:X;X:Account"
+
+function loginBuilder({
+  template = false, nonce = Buffer.alloc(48, 42).toString("base64"), sequence = "-1",
+  expires = Math.floor(Date.now() / 1000) + 300, domain = "example.org", starts = 1
+} = {}) {
+  return new TransactionBuilder(new Account(serverKey.publicKey(), sequence), { fee: "100", networkPassphrase: network })
+    .setTimebounds(starts, expires)
+    .addOperation(Operation.manageData({
+      source: template ? undefined : account.accountID,
+      name: domain + " auth",
+      value: nonce
+    }))
+}
+
+function loginUri(builder: TransactionBuilder, replacement?: string, signer: Keypair | null = serverKey) {
+  const transaction = builder.build()
+  if (signer) transaction.sign(signer)
+  const uri = replacement ? requestFor(transaction, replacement) : TransactionStellarUri.forTransaction(transaction)
+  uri.originDomain = "example.org"
+  uri.callback = "https://example.org/callback?session=1"
+  uri.addSignature(uriKey)
+  return uri
+}
+
+test("verifies both server-signed challenges and signed URI templates with separate keys", async t => {
+  t.mock.method(StellarToml.Resolver, "resolve", resolveToml)
+  for (const template of [false, true]) {
+    const builder = loginBuilder({ template }).addOperation(clientDomain).addOperation(webAuthDomain())
+    const uri = template ? loginUri(builder, fillClient, null) : loginUri(builder)
+    const verified = await uri.verifySignatureDetails()
+    assert.equal(verified.status, "verified")
+    const result = await prepareWebAuthRequest(uri, verified.signingKey, account, resolveToml)
+    assert(result)
+    const { transaction, webAuth } = result
+    assert.equal(webAuth.mode, template ? "template" : "challenge")
+    assert.equal(transaction.operations[0].source, walletKey.publicKey())
+    assert.equal(transaction.sequence, "0")
+    assert.equal(transaction.signatures.length, template ? 0 : 1)
+    transaction.sign(walletKey)
+    assert(matchesWebAuth(webAuth, transaction, account))
+    assert(!matchesWebAuth(webAuth, transaction, { ...account, publicKey: serverKey.publicKey() }))
+    assert(!matchesWebAuth(webAuth, transaction, { ...account, testnet: false }))
+    assert(!matchesWebAuth(webAuth, challengeBuilder().build(), account))
+    assert(!matchesWebAuth({ ...webAuth }, transaction, account))
+    const clock = t.mock.method(Date, "now", () => Number(transaction.timeBounds?.maxTime) * 1000)
+    assert(!matchesWebAuth(webAuth, transaction, account))
+    clock.mock.restore()
+  }
+})
+
+test("blocks unverified URIs, wrong accounts, wrong networks, missing discovery and mismatched keys", async t => {
+  t.mock.method(StellarToml.Resolver, "resolve", resolveToml)
+  const uri = loginUri(loginBuilder().addOperation(webAuthDomain()))
+  const key = uriKey.publicKey()
+  assert.equal(await prepareWebAuthRequest(uri, undefined, account, resolveToml), null)
+  assert.equal(await prepareWebAuthRequest(uri, serverKey.publicKey(), account, resolveToml), null)
+  for (const other of [{ ...account, accountID: key }, { ...account, testnet: false }]) {
+    assert.equal(await prepareWebAuthRequest(uri, key, other, resolveToml), null)
+  }
+  for (const toml of [undefined, { ...service, SIGNING_KEY: key }, { ...service, WEB_AUTH_ENDPOINT: "https://other.org" }]) {
+    assert.equal(await prepareWebAuthRequest(uri, key, account, async () => toml), null)
+  }
+  uri.callback = "https://other.org"
+  assert.equal((await uri.verifySignatureDetails()).status, "invalid")
+  uri.callback = "http://example.org"
+  uri.addSignature(uriKey)
+  assert.equal(await prepareWebAuthRequest(uri, key, account, resolveToml), null)
+})
+
+test("rejects malformed or expired challenges in both modes", async () => {
+  const now = Math.floor(Date.now() / 1000)
+  for (const template of [false, true]) {
+    for (const options of [
+      { nonce: "short" }, { nonce: "!".repeat(64) }, { sequence: "0" }, { expires: now - 1 },
+      { starts: now + 60 }, { domain: "other.org" }
+    ]) {
+      const builder = loginBuilder({ ...options, template }).addOperation(webAuthDomain())
+      const uri = template ? loginUri(builder, fillClient, null) : loginUri(builder)
+      assert.equal(await prepareWebAuthRequest(uri, uriKey.publicKey(), account, resolveToml), null)
+    }
+  }
+})
+
+test("rejects invalid signatures, duplicate domains, wrong sources and unsupported substitutions", async () => {
+  const challenge = () => loginBuilder().addOperation(webAuthDomain())
+  const badClient = Operation.manageData({ name: "client_domain", value: "wallet.example.org", source: account.accountID })
+  const extra = Operation.manageData({ name: "extra", source: account.accountID, value: "data" })
+  for (const uri of [
+    loginUri(challenge(), undefined, walletKey),
+    loginUri(challenge(), undefined, null),
+    loginUri(challenge(), fillClient),
+    loginUri(challenge().addOperation(webAuthDomain())),
+    loginUri(challenge().addOperation(clientDomain).addOperation(clientDomain)),
+    loginUri(challenge().addOperation(badClient)),
+    loginUri(challenge().addOperation(extra)),
+    loginUri(loginBuilder()),
+    loginUri(challenge(), "seqNum:N;N:Sequence", null),
+    loginUri(challenge(), "sourceAccount:X;X:Account", null),
+    loginUri(challenge(), "operations[1].sourceAccount:X;X:Account", null)
+  ]) {
+    assert.equal(await prepareWebAuthRequest(uri, uriKey.publicKey(), account, resolveToml), null)
+  }
+})
+
+test("uses the verified callback without redirects for a signed template", async t => {
+  const uri = loginUri(loginBuilder({ template: true }).addOperation(webAuthDomain()), fillClient, null)
+  const prepared = await prepareWebAuthRequest(uri, uriKey.publicKey(), account, resolveToml)
+  assert(prepared)
+  prepared.transaction.sign(walletKey)
+  const signedXdr = prepared.transaction.toXDR()
+  const post = t.mock.method(globalThis, "fetch", async (url: string, options: RequestInit) => {
+    assert.equal(url, uri.callback)
+    assert.equal(options.redirect, "error")
+    assert.equal(options.method, "POST")
+    assert.equal(new URLSearchParams(String(options.body)).get("xdr"), signedXdr)
+    return new Response(JSON.stringify({ status: "ready" }), { headers: { "Content-Type": "application/json" } })
+  })
+  const result = await submitSignature({
+    created_at: "", cursor: "", hash: uri.xdr, req: uri.toString(), status: MultisigTransactionStatus.pending,
+    signed_by: [], signers: [], updated_at: "", external: true, webAuth: prepared.webAuth
+  }, signedXdr)
+  assert.equal(post.mock.callCount(), 1)
+  assert.equal(result.submittedToStellarNetwork, false)
 })

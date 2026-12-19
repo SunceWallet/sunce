@@ -11,7 +11,8 @@ import { isWrongPasswordError, getErrorTranslation } from "~Generic/lib/errors"
 import { explainSubmissionErrorResponse, TxSubmissionResponse } from "~Generic/lib/horizonErrors"
 import { resolveMultiSignatureCoordinator } from "~Generic/lib/multisig-discovery"
 import { MultisigTransactionResponse } from "~Generic/lib/multisig-service"
-import { isStellarWebAuthTransaction } from "~Generic/lib/stellar-web-auth"
+import { isWebAuthCandidate, matchesWebAuth } from "~Generic/lib/stellar-web-auth"
+import { trackError } from "~App/contexts/notifications"
 import { hasSigned, requiresRemoteSignatures, signTransaction } from "~Generic/lib/transaction"
 import {
   isThirdPartyProtected,
@@ -210,7 +211,18 @@ class TransactionSender extends React.Component<Props, State> {
     })
   }
 
+  checkWebAuth = (transaction: Transaction) => {
+    const request = this.state.signatureRequest
+    if (!request?.external || (!request.webAuth && !isWebAuthCandidate(transaction))) return true
+    if (request.webAuth && matchesWebAuth(request.webAuth, transaction, this.props.account)) return true
+
+    this.clearSubmissionPromise()
+    trackError(new Error(this.props.t("transaction-request.transaction.error.web-auth")))
+    return false
+  }
+
   submitTransaction = async (transaction: Transaction, formValues: { password: string | null }) => {
+    if (!this.checkWebAuth(transaction)) return
     const unsignedTx = transaction
     let signedTx: Transaction
 
@@ -237,7 +249,8 @@ class TransactionSender extends React.Component<Props, State> {
       onSubmissionFailure
     } = this.props
     try {
-      const callbackWebAuth = this.state.signatureRequest?.external && isStellarWebAuthTransaction(signedTx)
+      if (!this.checkWebAuth(signedTx)) return
+      const callbackWebAuth = this.state.signatureRequest?.external && this.state.signatureRequest.webAuth
       const thirdPartySecurityService = callbackWebAuth ? undefined : await isThirdPartyProtected(horizon, account.accountID)
       if (callbackWebAuth) {
         await this.submitTransactionToMultisigService(signedTx, unsignedTx)

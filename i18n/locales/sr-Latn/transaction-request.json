@@ -24,6 +24,8 @@
     }
   },
   "transaction": {
+    "auth-request": "Zahtev za prijavu",
+    "auth-template": "Šablon SEP-7. Servis je potpisao vezu. Novčanik je dodao tvoj nalog u transakciju.",
     "account-selector": {
       "source-account": "Izaberi izvorni račun",
       "multiple-sources": "Koristi ovaj nalog za sva tražena polja izvora",
@@ -35,6 +37,7 @@
     },
     "error": {
       "unsupported-replacement": "Zahtev sadrži nevažeću ili nepodržanu zamenu polja transakcije.",
+      "web-auth": "Nije moguće proveriti zahtev za prijavu. Zatraži novi od servisa.",
       "signed-replacement": "Izmena bi poništila postojeći potpis transakcije. Zatražite od servisa nepotpisan zahtev.",
       "signer-not-imported": "U zahtevu za transakciju je naveden potpisnik '{{signer}}', ali taj račun nije uvezen.",
       "no-eligible-accounts": "Nije pronađen nijedan odgovarajući račun."

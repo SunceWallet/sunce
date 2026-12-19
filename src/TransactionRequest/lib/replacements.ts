@@ -1,6 +1,11 @@
 import { Keypair, Transaction, xdr } from "@stellar/stellar-sdk"
 import { TransactionStellarUri } from "@suncewallet/stellar-uri"
-import { isStellarWebAuthTransaction } from "~Generic/lib/stellar-web-auth"
+import {
+  isWebAuthCandidate,
+  ResolveWebAuthToml,
+  validateStellarWebAuthTransaction,
+  WebAuthAccount
+} from "~Generic/lib/stellar-web-auth"
 
 export function getTransactionReplacements(uri: TransactionStellarUri, transaction: Transaction) {
   const sourceTargets: (number | "transaction")[] = []
@@ -76,14 +81,48 @@ export async function prepareTransactionRequest(
   getNewSequence: (source: string) => Promise<string>
 ): Promise<Transaction | null> {
   const { sourceTargets, replaceTransactionSource, replaceSequence } = replacements
-  const isWebAuth = isStellarWebAuthTransaction(transaction)
-  if (isWebAuth && replaceSequence) return null
+  if (isWebAuthCandidate(transaction)) return prepareChallenge(transaction, replacements, publicKey)
 
-  const needsSequence = replaceSequence || (replaceTransactionSource && !isWebAuth)
+  const needsSequence = replaceSequence || replaceTransactionSource
   const source = replaceTransactionSource ? publicKey : transaction.source
   const sequence = needsSequence ? await getNewSequence(source) : undefined
   const result = applyTransactionReplacements(transaction, sourceTargets, publicKey, sequence)
 
   // An existing signature covers the entire transaction body.
   return transaction.signatures.length && !result.hash().equals(transaction.hash()) ? null : result
+}
+
+function prepareChallenge(
+  transaction: Transaction,
+  replacements: ReturnType<typeof getTransactionReplacements>,
+  accountID: string
+) {
+  const { sourceTargets, replaceSequence } = replacements
+  if (replaceSequence) return null
+  if (!sourceTargets.length) return transaction
+  if (transaction.signatures.length || sourceTargets.length !== 1 || sourceTargets[0] !== 0) return null
+  return applyTransactionReplacements(transaction, sourceTargets, accountID)
+}
+
+export async function prepareWebAuthRequest(
+  uri: TransactionStellarUri,
+  verifiedSigningKey: string | undefined,
+  account: WebAuthAccount,
+  resolveToml: ResolveWebAuthToml
+) {
+  const original = uri.getTransaction()
+  if (!verifiedSigningKey || !uri.signature || !isWebAuthCandidate(original)) return null
+  const replacements = getTransactionReplacements(uri, original)
+  const template = replacements.sourceTargets.length === 1
+  const transaction = prepareChallenge(original, replacements, account.accountID)
+  if (!transaction) return null
+
+  const webAuth = await validateStellarWebAuthTransaction(transaction, {
+    originDomain: uri.originDomain,
+    callback: uri.callback,
+    verifiedSigningKey,
+    account,
+    template
+  }, resolveToml)
+  return webAuth ? { transaction, webAuth } : null
 }

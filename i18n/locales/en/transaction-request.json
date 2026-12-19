@@ -24,6 +24,8 @@
     }
   },
   "transaction": {
+    "auth-request": "Sign-in request",
+    "auth-template": "SEP-7 template. The service signed the link. Your wallet added your account to the transaction.",
     "account-selector": {
       "source-account": "Select the source account",
       "multiple-sources": "Use this account for all requested source fields",
@@ -35,6 +37,7 @@
     },
     "error": {
       "unsupported-replacement": "This request contains an invalid or unsupported transaction field replacement.",
+      "web-auth": "Could not verify the sign-in request. Ask the service for a new one.",
       "signed-replacement": "Changing the requested fields would invalidate an existing transaction signature. Ask the service for an unsigned request.",
       "signer-not-imported": "The transaction request specified '{{signer}}' as the target signer but this account is not imported.",
       "no-eligible-accounts": "No eligible account found."

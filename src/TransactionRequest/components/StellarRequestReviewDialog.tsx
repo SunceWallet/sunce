@@ -104,6 +104,7 @@ function ConnectedStellarRequestReviewDialog(props: Pick<StellarRequestReviewDia
             />
           ) : (
             <TransactionRequestContent
+              verifiedSigningKey={props.verifiedSigningKey}
               accounts={accountsForNetwork}
               actionsRef={dialogActionsRef}
               horizon={horizon}

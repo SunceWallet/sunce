@@ -24,6 +24,8 @@
     }
   },
   "transaction": {
+    "auth-request": "Anmeldeanfrage",
+    "auth-template": "SEP-7-Vorlage. Der Dienst hat den Link signiert. Deine Wallet hat dein Konto in die Transaktion eingefügt.",
     "account-selector": {
       "source-account": "Wählen Sie das Quellkonto aus",
       "multiple-sources": "Dieses Konto für alle angeforderten Quellfelder verwenden",
@@ -35,6 +37,7 @@
     },
     "error": {
       "unsupported-replacement": "Diese Anfrage enthält eine ungültige oder nicht unterstützte Ersetzung eines Transaktionsfelds.",
+      "web-auth": "Die Anmeldeanfrage konnte nicht überprüft werden. Fordere beim Dienst eine neue an.",
       "signed-replacement": "Die Änderung würde eine vorhandene Transaktionssignatur ungültig machen. Fordere beim Dienst eine unsignierte Anfrage an.",
       "signer-not-imported": "Die Transaktionsanfrage gab '{{signer}}' als Ziel-Signer an, aber dieses Konto ist nicht importiert.",
       "no-eligible-accounts": "Kein geeignetes Konto gefunden."

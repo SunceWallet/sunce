@@ -24,6 +24,8 @@
     }
   },
   "transaction": {
+    "auth-request": "Richiesta di accesso",
+    "auth-template": "Modello SEP-7. Il servizio ha firmato il link. Il portafoglio ha aggiunto il tuo account alla transazione.",
     "account-selector": {
       "source-account": "Select the source account",
       "multiple-sources": "Usa questo account per tutti i campi di origine richiesti",
@@ -35,6 +37,7 @@
     },
     "error": {
       "unsupported-replacement": "La richiesta contiene una sostituzione di un campo della transazione non valida o non supportata.",
+      "web-auth": "Impossibile verificare la richiesta di accesso. Richiedine una nuova al servizio.",
       "signed-replacement": "La modifica invaliderebbe una firma esistente della transazione. Chiedi al servizio una richiesta non firmata.",
       "signer-not-imported": "The transaction request specified '{{signer}}' as the target signer but this account is not imported.",
       "no-eligible-accounts": "No eligible account found."
