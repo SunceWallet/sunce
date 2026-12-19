@@ -1,59 +1,72 @@
 import { Dialog } from "@material-ui/core"
 import Fade from "@material-ui/core/Fade"
 import { TransitionProps } from "@material-ui/core/transitions/transition"
-import { StellarUri } from "@suncewallet/stellar-uri"
 import React from "react"
 import { SettingsContext } from "~App/contexts/settings"
-import { TransactionRequestContext } from "~App/contexts/transactionRequest"
+import { TransactionRequestContext, TransactionRequestContextType } from "~App/contexts/transactionRequest"
 import StellarRequestReviewDialog from "./StellarRequestReviewDialog"
 import VerifyTrustedServiceDialog from "./VerifyTrustedServiceDialog"
 
 const Transition = React.forwardRef((props: TransitionProps, ref) => <Fade ref={ref} {...props} />)
 
 function StellarUriHandler() {
-  const { uri, clearURI } = React.useContext(TransactionRequestContext)
+  const { request, clearURI } = React.useContext(TransactionRequestContext)
   const { trustedServices, setSetting } = React.useContext(SettingsContext)
-  const [closedStellarURI, setClosedStellarURI] = React.useState<StellarUri | null>(null)
+  const [closedRequest, setClosedRequest] = React.useState<TransactionRequestContextType["request"]>(null)
 
   // We need that so we still know what to render when we fade out the dialog
-  const renderedURI = uri || closedStellarURI
+  const renderedRequest = request || closedRequest
 
   const closeDialog = React.useCallback(() => {
-    setClosedStellarURI(uri)
+    setClosedRequest(request)
     clearURI()
 
     // Clear location href, since it might contain secret search params
     window.history.pushState({}, "Sunce Wallet", window.location.href.replace(window.location.search, ""))
-  }, [clearURI, uri])
+  }, [clearURI, request])
 
-  if (!renderedURI) {
+  if (!renderedRequest) {
     return null
   }
 
-  const trustedService = trustedServices.find(service => renderedURI.originDomain === service.domain)
+  const { uri: renderedURI, verifiedSigningKey } = renderedRequest
+  const domain = renderedURI.originDomain?.toLowerCase()
+  const servicesForDomain = trustedServices.filter(service => service.domain.toLowerCase() === domain)
+  const keyIsTrusted = servicesForDomain.some(service => service.signingKey === verifiedSigningKey)
 
-  if (renderedURI.originDomain && !trustedService) {
+  if (domain && verifiedSigningKey && !keyIsTrusted) {
     const onTrust = () => {
-      const newTrustedServices: TrustedService[] = [
-        ...trustedServices,
-        { domain: renderedURI.originDomain!, signingKey: renderedURI.pubkey }
-      ]
-      setSetting("trustedServices", newTrustedServices)
+      if (request !== renderedRequest) return
+
+      setSetting("trustedServices", [
+        ...trustedServices.filter(service => service.domain.toLowerCase() !== domain),
+        { domain, signingKey: verifiedSigningKey }
+      ])
     }
     const onDeny = () => {
       closeDialog()
     }
 
     return (
-      <Dialog open={Boolean(uri)} fullScreen TransitionComponent={Transition}>
-        <VerifyTrustedServiceDialog onTrust={onTrust} onCancel={onDeny} domain={renderedURI.originDomain} />
+      <Dialog open={Boolean(request)} fullScreen TransitionComponent={Transition}>
+        <VerifyTrustedServiceDialog
+          onTrust={onTrust}
+          onCancel={onDeny}
+          domain={domain}
+          reconfirm={servicesForDomain.length > 0}
+        />
       </Dialog>
     )
   }
 
   return (
-    <Dialog open={Boolean(uri)} fullScreen TransitionComponent={Transition}>
-      <StellarRequestReviewDialog stellarUri={renderedURI} onClose={closeDialog} />
+    <Dialog open={Boolean(request)} fullScreen TransitionComponent={Transition}>
+      <StellarRequestReviewDialog
+        key={renderedURI.toString()}
+        stellarUri={renderedURI}
+        verifiedSigningKey={verifiedSigningKey}
+        onClose={closeDialog}
+      />
     </Dialog>
   )
 }

@@ -26,6 +26,7 @@
   "transaction": {
     "account-selector": {
       "source-account": "Select the source account",
+      "multiple-sources": "Use this account for all requested source fields",
       "signing-account": "Select the account that will sign the transaction"
     },
     "action": {
@@ -33,6 +34,8 @@
       "select": "Select"
     },
     "error": {
+      "unsupported-replacement": "This request contains an invalid or unsupported transaction field replacement.",
+      "signed-replacement": "Changing the requested fields would invalidate an existing transaction signature. Ask the service for an unsigned request.",
       "signer-not-imported": "The transaction request specified '{{signer}}' as the target signer but this account is not imported.",
       "no-eligible-accounts": "No eligible account found."
     },
@@ -55,6 +58,7 @@
       "cancel": "Cancel"
     },
     "info": {
+      "reconfirm": "Verify the signing key for this service again.",
       "1": "You opened a Stellar URI originating from an unknown origin",
       "2": "If you trust this domain you can add this service to your list of trusted services.",
       "3": "You can view and edit your list of trusted services anytime in the application settings."

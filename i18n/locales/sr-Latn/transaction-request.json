@@ -26,6 +26,7 @@
   "transaction": {
     "account-selector": {
       "source-account": "Izaberi izvorni račun",
+      "multiple-sources": "Koristi ovaj nalog za sva tražena polja izvora",
       "signing-account": "Izaberi račun koji će potpisati transakciju"
     },
     "action": {
@@ -33,6 +34,8 @@
       "select": "Izaberi"
     },
     "error": {
+      "unsupported-replacement": "Zahtev sadrži nevažeću ili nepodržanu zamenu polja transakcije.",
+      "signed-replacement": "Izmena bi poništila postojeći potpis transakcije. Zatražite od servisa nepotpisan zahtev.",
       "signer-not-imported": "U zahtevu za transakciju je naveden potpisnik '{{signer}}', ali taj račun nije uvezen.",
       "no-eligible-accounts": "Nije pronađen nijedan odgovarajući račun."
     },
@@ -55,6 +58,7 @@
       "cancel": "Otkaži"
     },
     "info": {
+      "reconfirm": "Ponovo potvrdite ključ za potpisivanje ovog servisa.",
       "1": "Otvorio si Stellar URI koji potiče sa nepoznatog domena",
       "2": "Ako veruješ ovom domenu, možeš ga dodati u listu pouzdanih servisa.",
       "3": "Svoju listu pouzdanih servisa možeš pregledati i menjati u podešavanjima aplikacije."
