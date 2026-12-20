@@ -1,7 +1,6 @@
-import BigNumber from "big.js"
 import React from "react"
 import { Trans, useTranslation } from "react-i18next"
-import { Asset, Operation, Horizon, Transaction } from "@stellar/stellar-sdk"
+import { Horizon, Transaction } from "@stellar/stellar-sdk"
 import ListItem from "@material-ui/core/ListItem"
 import ListItemIcon from "@material-ui/core/ListItemIcon"
 import ListItemText from "@material-ui/core/ListItemText"
@@ -14,83 +13,13 @@ import { useHorizon } from "~Generic/hooks/stellar"
 import { useLoadingState } from "~Generic/hooks/util"
 import { useLiveAccountData, useLiveAccountOffers, useOlderOffers } from "~Generic/hooks/stellar-subscriptions"
 import { useIsMobile } from "~Generic/hooks/userinterface"
-import { AccountData } from "~Generic/lib/account"
 import { horizonAssetToAsset } from "~Generic/lib/stellar"
 import { createTransaction } from "~Generic/lib/transaction"
 import { HorizontalLayout } from "~Layout/components/Box"
 import { List } from "~Layout/components/List"
+import { createDeleteOfferOperation, getOfferAmounts, getOfferEditorState } from "~Trading/lib/offer"
 import TransactionSender from "~Transaction/components/TransactionSender"
 import { SingleBalance } from "./AccountBalances"
-
-export interface OfferEditorState {
-  offerId: string | number
-  price: string
-  primaryAction: "buy" | "sell"
-  primaryAmountString: string
-  primaryAsset: Asset
-  secondaryAsset: Asset
-}
-
-export function getOfferEditorState(accountPublicKey: string, offer: Horizon.ServerApi.OfferRecord): OfferEditorState {
-  const buying = horizonAssetToAsset(offer.buying)
-  const selling = horizonAssetToAsset(offer.selling)
-
-  if (offer.seller === accountPublicKey && !selling.isNative()) {
-    return {
-      offerId: offer.id,
-      price: offer.price,
-      primaryAction: "sell",
-      primaryAmountString: offer.amount,
-      primaryAsset: selling,
-      secondaryAsset: buying
-    }
-  }
-
-  return {
-    offerId: offer.id,
-    price: offer.price,
-    primaryAction: "buy",
-    primaryAmountString: String(BigNumber(offer.amount).mul(offer.price)),
-    primaryAsset: buying,
-    secondaryAsset: selling
-  }
-}
-
-function createDismissalTransaction(
-  horizon: Horizon.Server,
-  account: Account,
-  accountData: AccountData,
-  offer: Horizon.ServerApi.OfferRecord
-): Promise<Transaction> {
-  const buying = horizonAssetToAsset(offer.buying)
-  const selling = horizonAssetToAsset(offer.selling)
-
-  return selling.isNative()
-    ? createTransaction(
-        [
-          Operation.manageBuyOffer({
-            offerId: offer.id,
-            buyAmount: "0",
-            buying,
-            price: offer.price,
-            selling,
-          })
-        ],
-        { accountData, horizon, walletAccount: account }
-      )
-    : createTransaction(
-        [
-          Operation.manageSellOffer({
-            offerId: offer.id,
-            amount: "0",
-            buying,
-            price: offer.price,
-            selling,
-          })
-        ],
-        { accountData, horizon, walletAccount: account }
-      )
-}
 
 interface OfferListItemProps {
   accountPublicKey: string
@@ -102,6 +31,7 @@ interface OfferListItemProps {
 const OfferListItem = React.memo(function OfferListItem(props: OfferListItemProps) {
   const buying = horizonAssetToAsset(props.offer.buying)
   const selling = horizonAssetToAsset(props.offer.selling)
+  const amounts = getOfferAmounts(props.offer)
   const isSmallScreen = useIsMobile()
   return (
     <ListItem
@@ -123,14 +53,14 @@ const OfferListItem = React.memo(function OfferListItem(props: OfferListItemProp
                 Sell
                 <SingleBalance
                   assetCode={selling.getCode()}
-                  balance={props.offer.amount}
+                  balance={amounts.selling}
                   inline
                   style={{ marginLeft: "0.35em", marginRight: "0.35em" }}
                 />
                 for
                 <SingleBalance
                   assetCode={buying.getCode()}
-                  balance={String(BigNumber(props.offer.amount).mul(props.offer.price))}
+                  balance={amounts.buying}
                   inline
                   style={{ marginLeft: "0.35em", marginRight: "0.35em" }}
                 />
@@ -142,14 +72,14 @@ const OfferListItem = React.memo(function OfferListItem(props: OfferListItemProp
                 Buy
                 <SingleBalance
                   assetCode={buying.getCode()}
-                  balance={String(BigNumber(props.offer.amount).mul(props.offer.price))}
+                  balance={amounts.buying}
                   inline
                   style={{ marginLeft: "0.35em", marginRight: "0.35em" }}
                 />
                 for
                 <SingleBalance
                   assetCode={selling.getCode()}
-                  balance={props.offer.amount}
+                  balance={amounts.selling}
                   inline
                   style={{ marginLeft: "0.35em", marginRight: "0.35em" }}
                 />
@@ -221,7 +151,12 @@ function OfferList(props: Props & { sendTransaction: (tx: Transaction) => Promis
 
   const onCancel = async (offer: Horizon.ServerApi.OfferRecord) => {
     try {
-      const tx = await createDismissalTransaction(horizon, props.account, accountData, offer)
+      const state = getOfferEditorState(props.account.accountID, offer)
+      const tx = await createTransaction([createDeleteOfferOperation(state)], {
+        accountData,
+        horizon,
+        walletAccount: props.account
+      })
       await props.sendTransaction(tx)
     } catch (error) {
       trackError(error)
@@ -235,7 +170,7 @@ function OfferList(props: Props & { sendTransaction: (tx: Transaction) => Promis
           key={offer.id}
           accountPublicKey={props.account.accountID}
           offer={offer}
-          onSelect={props.onSelectOffer ? () => props.onSelectOffer!(offer) : () => onCancel(offer)}
+          onSelect={String(offer.id) === "0" ? undefined : () => (props.onSelectOffer || onCancel)(offer)}
         />
       ))}
       {offerHistory.olderOffersAvailable ? (

@@ -16,6 +16,7 @@ import {
   trustlineLimitEqualsUnlimited
 } from "~Generic/lib/stellar"
 import { CopyableAddress } from "~Generic/components/PublicKey"
+import { getOfferAmounts } from "~Trading/lib/offer"
 import { SummaryItem, SummaryDetailsField } from "./SummaryItem"
 import { Account, AccountsContext } from "~App/contexts/accounts"
 import PersonAdd from "@material-ui/icons/PersonAdd"
@@ -406,8 +407,6 @@ function ManageOfferOperation(props: ManageOfferOperationProps) {
   const isTinyScreen = useIsSmallMobile()
   const { t } = useTranslation()
 
-  // props.operation.price is for both operations denoted in 1 unit of selling in terms of buying
-
   const buyAmount =
     props.operation.type === "manageBuyOffer"
       ? BigNumber(props.operation.buyAmount)
@@ -468,7 +467,7 @@ function ManageOfferOperation(props: ManageOfferOperationProps) {
             value={
               <SingleBalance
                 assetCode={horizonAssetToAsset(offer.buying).getCode()}
-                balance={String(BigNumber(offer.amount).mul(offer.price))}
+                balance={getOfferAmounts(offer).buying}
               />
             }
           />
@@ -488,7 +487,7 @@ function ManageOfferOperation(props: ManageOfferOperationProps) {
             value={
               <SingleBalance
                 assetCode={horizonAssetToAsset(offer.buying).getCode()}
-                balance={String(BigNumber(offer.amount).mul(offer.price))}
+                balance={getOfferAmounts(offer).buying}
               />
             }
           />

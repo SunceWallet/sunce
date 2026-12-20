@@ -35,7 +35,7 @@ import {
 import { FormBigNumber, isValidAmount } from "~Generic/lib/form"
 import { createTransaction } from "~Generic/lib/transaction"
 import { Box, HorizontalLayout, VerticalLayout } from "~Layout/components/Box"
-import { type OfferEditorState } from "~Account/components/OfferList"
+import { createDeleteOfferOperation, getOfferOperationPrice, type OfferEditorState } from "../lib/offer"
 import { bigNumberToInputValue, TradingFormValues, useCalculation } from "../hooks/form"
 import TradingPrice from "./TradingPrice"
 
@@ -88,7 +88,7 @@ function TradingForm(props: Props) {
 
   const [expanded, setExpanded] = React.useState(false)
   const [priceMode, setPriceMode] = React.useState<"primary" | "secondary">("secondary")
-  const [pending, setPending] = React.useState(false)
+  const [pending, setPending] = React.useState<"submit" | "delete" | null>(null)
 
   const form = useForm<TradingFormValues>({
     defaultValues: {
@@ -157,48 +157,23 @@ function TradingForm(props: Props) {
       )
     }
 
+    const price = getOfferOperationPrice(effectivePrice, props.editOffer)
     return props.primaryAction === "buy"
       ? Operation.manageBuyOffer({
           buyAmount: primaryAmount.toFixed(7),
           buying: primaryAsset,
           offerId: props.editOffer ? props.editOffer.offerId : 0,
-          price: effectivePrice.toFixed(7),
-          selling: secondaryAsset,
-          withMuxing: true
+          price,
+          selling: secondaryAsset
         })
       : Operation.manageSellOffer({
           amount: primaryAmount.toFixed(7),
           buying: secondaryAsset,
           offerId: props.editOffer ? props.editOffer.offerId : 0,
-          price: effectivePrice.toFixed(7),
-          selling: primaryAsset,
-          withMuxing: true
+          price,
+          selling: primaryAsset
         })
   }, [effectivePrice, primaryAmount, primaryAsset, props.editOffer, props.primaryAction, secondaryAsset])
-
-  const createDeleteOperation = React.useCallback(() => {
-    if (!props.editOffer) {
-      throw CustomError("InvariantViolationError", "Invariant violation: Cannot delete an offer outside edit mode.")
-    }
-
-    return props.editOffer.primaryAction === "buy"
-      ? Operation.manageBuyOffer({
-          buyAmount: "0",
-          buying: props.editOffer.primaryAsset,
-          offerId: props.editOffer.offerId,
-          price: props.editOffer.price,
-          selling: props.editOffer.secondaryAsset,
-          withMuxing: true
-        })
-      : Operation.manageSellOffer({
-          amount: "0",
-          buying: props.editOffer.secondaryAsset,
-          offerId: props.editOffer.offerId,
-          price: props.editOffer.price,
-          selling: props.editOffer.primaryAsset,
-          withMuxing: true
-        })
-  }, [props.editOffer])
 
   const validateManualPrice = React.useCallback(() => {
     const value = FormBigNumber(manualPrice).gt(0) ? manualPrice : defaultPrice
@@ -213,7 +188,7 @@ function TradingForm(props: Props) {
 
   const submitForm = React.useCallback(async () => {
     try {
-      setPending(true)
+      setPending("submit")
 
       const error = validateManualPrice()
       if (error) {
@@ -241,7 +216,7 @@ function TradingForm(props: Props) {
     } catch (error) {
       trackError(error)
     } finally {
-      setPending(false)
+      setPending(null)
     }
   }, [
     createUpdateOperation,
@@ -255,9 +230,12 @@ function TradingForm(props: Props) {
 
   const deleteOffer = React.useCallback(async () => {
     try {
-      setPending(true)
+      if (!props.editOffer) {
+        throw CustomError("InvariantViolationError", "Invariant violation: Cannot delete an offer outside edit mode.")
+      }
+      setPending("delete")
 
-      const tx = await createTransaction([createDeleteOperation()], {
+      const tx = await createTransaction([createDeleteOfferOperation(props.editOffer)], {
         accountData: props.accountData,
         horizon,
         walletAccount: props.account
@@ -266,9 +244,9 @@ function TradingForm(props: Props) {
     } catch (error) {
       trackError(error)
     } finally {
-      setPending(false)
+      setPending(null)
     }
-  }, [createDeleteOperation, horizon, props.account, props.accountData, sendTransaction])
+  }, [horizon, props.account, props.accountData, props.editOffer, sendTransaction])
 
   return (
     // set minHeight to prevent wrapping of layout when keyboard is shown
@@ -478,22 +456,28 @@ function TradingForm(props: Props) {
           </Box>
         ) : null}
         <Portal target={props.dialogActionsRef?.element}>
-          {props.editOffer ? (
-            <DialogActionsBox desktopStyle={{ marginTop: 0 }} expandedHeight>
-              <ActionButton loading={pending} icon={<GavelIcon />} onClick={form.handleSubmit(submitForm)} type="primary">
-                {t("trading.action.update")}
-              </ActionButton>
-              <ActionButton loading={pending} icon={<DeleteIcon />} onClick={deleteOffer} type="secondary">
+          <DialogActionsBox desktopStyle={{ marginTop: 0 }} expandedHeight={!!props.editOffer}>
+            <ActionButton
+              disabled={pending !== null}
+              loading={pending === "submit"}
+              icon={<GavelIcon />}
+              onClick={form.handleSubmit(submitForm)}
+              type="primary"
+            >
+              {props.editOffer ? t("trading.action.update") : t("trading.action.submit")}
+            </ActionButton>
+            {props.editOffer && (
+              <ActionButton
+                disabled={pending !== null}
+                loading={pending === "delete"}
+                icon={<DeleteIcon />}
+                onClick={deleteOffer}
+                type="secondary"
+              >
                 {t("trading.action.delete")}
               </ActionButton>
-            </DialogActionsBox>
-          ) : (
-            <DialogActionsBox desktopStyle={{ marginTop: 0 }}>
-              <ActionButton loading={pending} icon={<GavelIcon />} onClick={form.handleSubmit(submitForm)} type="primary">
-                {t("trading.action.submit")}
-              </ActionButton>
-            </DialogActionsBox>
-          )}
+            )}
+          </DialogActionsBox>
         </Portal>
       </VerticalLayout>
     </VerticalLayout>
