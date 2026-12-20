@@ -36,10 +36,6 @@ import { useOperationTitle } from "~TransactionReview/components/Operations"
 const dedupe = <T extends any>(array: T[]): T[] => Array.from(new Set(array))
 const doNothing = () => undefined
 
-function sum(...amounts: (string | number | BigNumber)[]): BigNumber {
-  return amounts.reduce<BigNumber>((total, amount) => total.add(amount), BigNumber(0))
-}
-
 function EntryAnimation(props: { children: React.ReactNode; animate: boolean }) {
   return props.animate ? (
     <Collapse appear enter={false} in timeout={{ enter: 1000 }}>
@@ -153,7 +149,7 @@ function TransactionIcon(props: { paymentSummary: PaymentSummary; transaction: T
 }
 
 interface TitleTextProps {
-  accountPublicKey: string
+  accountID: string
   alwaysShowSource?: boolean
   createdAt: string
   paymentSummary: PaymentSummary
@@ -219,7 +215,7 @@ const TransactionItemText = React.memo(function TransactionItemText(props: Title
             {props.alwaysShowSource ? (
               <span>
                 &nbsp;{t("account.transactions.transaction-list.item.from")}&nbsp;
-                <PublicKey publicKey={props.accountPublicKey} testnet={testnet} variant="short" />{" "}
+                <PublicKey publicKey={props.accountID} testnet={testnet} variant="short" />{" "}
               </span>
             ) : null}
           </span>
@@ -244,7 +240,7 @@ const TransactionItemText = React.memo(function TransactionItemText(props: Title
             {props.alwaysShowSource ? (
               <>
                 {" "}
-                (<PublicKey publicKey={props.accountPublicKey} testnet={testnet} variant="short" />)
+                (<PublicKey publicKey={props.accountID} testnet={testnet} variant="short" />)
               </>
             ) : null}
           </span>
@@ -267,7 +263,7 @@ const TransactionItemText = React.memo(function TransactionItemText(props: Title
             {props.alwaysShowSource ? (
               <>
                 {" "}
-                (<PublicKey publicKey={props.accountPublicKey} testnet={testnet} variant="short" />)
+                (<PublicKey publicKey={props.accountID} testnet={testnet} variant="short" />)
               </>
             ) : null}
           </span>
@@ -294,7 +290,7 @@ const TransactionItemText = React.memo(function TransactionItemText(props: Title
               {props.alwaysShowSource ? (
                 <>
                   {" "}
-                  (<PublicKey publicKey={props.accountPublicKey} testnet={testnet} variant="short" />)
+                  (<PublicKey publicKey={props.accountID} testnet={testnet} variant="short" />)
                 </>
               ) : null}
             </span>
@@ -314,7 +310,7 @@ const TransactionItemText = React.memo(function TransactionItemText(props: Title
               {props.alwaysShowSource ? (
                 <>
                   {" "}
-                  (<PublicKey publicKey={props.accountPublicKey} testnet={testnet} variant="short" />)
+                  (<PublicKey publicKey={props.accountID} testnet={testnet} variant="short" />)
                 </>
               ) : null}
             </span>
@@ -334,7 +330,7 @@ const TransactionItemText = React.memo(function TransactionItemText(props: Title
               {props.alwaysShowSource ? (
                 <>
                   {" "}
-                  (<PublicKey publicKey={props.accountPublicKey} testnet={testnet} variant="short" />)
+                  (<PublicKey publicKey={props.accountID} testnet={testnet} variant="short" />)
                 </>
               ) : null}
             </span>
@@ -388,9 +384,7 @@ function TransactionListBalanceChange(props: {
   )
 }
 
-type BalanceChange = Pick<PaymentSummary[number], "asset" | "balanceChange">
-
-function TransactionListBalanceChangeGrid(props: { balanceChanges: BalanceChange[] }) {
+function TransactionListBalanceChangeGrid(props: { balanceChanges: PaymentSummary }) {
   const isSmallScreen = useIsMobile()
   const orderedBalanceChanges = props.balanceChanges
     .filter((balanceChange) => balanceChange.balanceChange.lt(0))
@@ -410,7 +404,7 @@ function TransactionListBalanceChangeGrid(props: { balanceChanges: BalanceChange
         <React.Fragment key={stringifyAsset(balanceChange.asset)}>
           <TransactionListBalanceChange
             assetCode={balanceChange.asset.getCode()}
-            balanceChange={balanceChange.balanceChange}
+            balanceChange={balanceChange.selfPaymentAmount || balanceChange.balanceChange}
             style={isSmallScreen ? { fontSize: "1rem" } : { fontSize: "1.4rem" }}
           />
         </React.Fragment>
@@ -419,46 +413,8 @@ function TransactionListBalanceChangeGrid(props: { balanceChanges: BalanceChange
   )
 }
 
-function TransactionListItemBalance(props: {
-  accountPublicKey: string
-  paymentSummary: PaymentSummary
-  style?: React.CSSProperties
-  transaction: Transaction
-}) {
-  const { paymentSummary } = props
-
-  const creationOps = props.transaction.operations.filter(
-    (op): op is Operation.CreateAccount => op.type === "createAccount"
-  )
-  const paymentOps = props.transaction.operations.filter((op): op is Operation.Payment => op.type === "payment")
-  const hasPathPayment = props.transaction.operations.some(
-    (op) => op.type === "pathPaymentStrictSend" || op.type === "pathPaymentStrictReceive"
-  )
-
-  // Handle special edge case: Sending money from an account to itself
-  const isSelfPayment =
-    paymentSummary.length > 0 &&
-    !hasPathPayment &&
-    paymentSummary.every((payment) => payment.publicKeys.every((pubkey) => pubkey === props.accountPublicKey))
-
-  const balanceChanges = isSelfPayment
-    ? [
-        {
-          asset: paymentSummary[0].asset,
-          balanceChange: sum(...creationOps.map((op) => op.startingBalance), ...paymentOps.map((op) => op.amount))
-        }
-      ]
-    : paymentSummary
-
-  return (
-    <ListItemText primaryTypographyProps={{ align: "right" }} style={{ flexShrink: 0, ...props.style }}>
-      {paymentSummary.length === 0 ? null : <TransactionListBalanceChangeGrid balanceChanges={balanceChanges} />}
-    </ListItemText>
-  )
-}
-
 interface TransactionListItemProps {
-  accountPublicKey: string
+  accountID: string
   alwaysShowSource?: boolean
   className?: string
   createdAt: string
@@ -475,7 +431,7 @@ export const TransactionListItem = React.memo(function TransactionListItem(props
 
   const { transaction, onOpenTransaction } = props
 
-  const paymentSummary = props.exactPaymentSummary || getPaymentSummary(props.accountPublicKey, transaction)
+  const paymentSummary = props.exactPaymentSummary || getPaymentSummary(props.accountID, transaction)
   const onOpen = onOpenTransaction ? () => onOpenTransaction(transaction.hash().toString("hex")) : undefined
 
   return (
@@ -484,7 +440,7 @@ export const TransactionListItem = React.memo(function TransactionListItem(props
         {props.icon || <TransactionIcon paymentSummary={paymentSummary} transaction={transaction} />}
       </ListItemIcon>
       <TransactionItemText
-        accountPublicKey={props.accountPublicKey}
+        accountID={props.accountID}
         alwaysShowSource={props.alwaysShowSource}
         createdAt={props.createdAt}
         paymentSummary={paymentSummary}
@@ -498,12 +454,9 @@ export const TransactionListItem = React.memo(function TransactionListItem(props
         }}
         transaction={transaction}
       />
-      <TransactionListItemBalance
-        accountPublicKey={props.accountPublicKey}
-        paymentSummary={paymentSummary}
-        style={{ paddingRight: 0 }}
-        transaction={transaction}
-      />
+      <ListItemText primaryTypographyProps={{ align: "right" }} style={{ flexShrink: 0, paddingRight: 0 }}>
+        {paymentSummary.length > 0 && <TransactionListBalanceChangeGrid balanceChanges={paymentSummary} />}
+      </ListItemText>
     </ListItem>
   )
 })
@@ -605,7 +558,7 @@ function TransactionList(props: TransactionListProps) {
             <InlineErrorBoundary height={72}>
               <TransactionListItem
                 key={transaction.hash}
-                accountPublicKey={props.account.publicKey}
+                accountID={props.account.accountID}
                 className={classes.listItem}
                 createdAt={transaction.created_at}
                 exactPaymentSummary={transaction.exactPaymentSummary}
@@ -617,7 +570,7 @@ function TransactionList(props: TransactionListProps) {
         ))}
       </>
     ),
-    [props.transactions, props.account.publicKey, classes.listItem, openTransaction]
+    [props.transactions, props.account.accountID, classes.listItem, openTransaction]
   )
 
   if (props.transactions.length === 0 && !props.olderTransactionsAvailable) {

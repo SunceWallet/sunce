@@ -28,7 +28,7 @@ jobs:
             packages: ''
 
         - name: Install Android SDK packages
-          run: sdkmanager "build-tools;35.0.0"
+          run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
 
         - name: Install project
           run: |
@@ -42,7 +42,11 @@ jobs:
             npm run install:android
 
         - name: Prebuild project (Android)
-          run: npm run prebuild:android
+          env:
+            VITE_WALLETCONNECT_PROJECT_ID: ${{ secrets.WALLETCONNECT_PROJECT_ID }}
+          run: |
+            : "${VITE_WALLETCONNECT_PROJECT_ID:?WALLETCONNECT_PROJECT_ID is required for the Android bundle}"
+            npm run prebuild:android
 
         - name: Build artifacts
           env:
@@ -65,6 +69,7 @@ jobs:
           with:
             name: sunce-wallet-android.apk
             path: ${{ github.workspace }}/cordova/platforms/android/app/build/outputs/apk/release/app-release.apk
+            if-no-files-found: error
             compression-level: 0
 
         - name: Upload .aab artifact
@@ -72,4 +77,5 @@ jobs:
           with:
             name: sunce-wallet-android.aab
             path: ${{ github.workspace }}/cordova/platforms/android/app/build/outputs/bundle/release/app-release.aab
+            if-no-files-found: error
             compression-level: 0

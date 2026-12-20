@@ -16,6 +16,8 @@ import MessageIcon from "@material-ui/icons/Message"
 import StorageIcon from "@material-ui/icons/Storage"
 import TestnetIcon from "@material-ui/icons/MoneyOff"
 import TrustIcon from "@material-ui/icons/VerifiedUser"
+import ViewModuleIcon from "@material-ui/icons/ViewModule"
+import WalletConnectIcon from "@material-ui/icons/DeviceHub"
 import { availableLanguages, languageNames } from "../../../i18n"
 import AppSettingsItem from "./AppSettingsItem"
 
@@ -203,6 +205,26 @@ export const ShowClaimableBalanceSetting = React.memo(function ShowClaimableBala
   )
 })
 
+export const ShowAllAccountCardBalancesSetting = React.memo(function ShowAllAccountCardBalancesSetting(
+  props: SettingProps
+) {
+  const classes = useSettingsStyles(props)
+  const { t } = useTranslation()
+  return (
+    <AppSettingsItem
+      actions={<SettingsToggle checked={props.value} onChange={props.onToggle} />}
+      icon={<ViewModuleIcon className={classes.icon} />}
+      onClick={props.onToggle}
+      primaryText={t("app-settings.settings.account-cards.text.primary")}
+      secondaryText={
+        props.value
+          ? t("app-settings.settings.account-cards.text.secondary.enabled")
+          : t("app-settings.settings.account-cards.text.secondary.disabled")
+      }
+    />
+  )
+})
+
 interface TestnetSettingProps {
   hasTestnetAccount: boolean
   onToggle: () => void
@@ -247,6 +269,24 @@ export const TrustedServicesSetting = React.memo(function TrustedServicesSetting
       onClick={props.onClick}
       primaryText={t("app-settings.settings.trusted-services.text.primary")}
       secondaryText={t("app-settings.settings.trusted-services.text.secondary")}
+    />
+  )
+})
+
+interface WalletConnectSettingProps {
+  onClick: () => void
+}
+
+export const WalletConnectSetting = React.memo(function WalletConnectSetting(props: WalletConnectSettingProps) {
+  const classes = useSettingsStyles(props)
+  const { t } = useTranslation()
+  return (
+    <AppSettingsItem
+      actions={<ArrowRightIcon className={classes.caret} />}
+      icon={<WalletConnectIcon className={classes.icon} />}
+      onClick={props.onClick}
+      primaryText={t("app-settings.settings.wallet-connect.text.primary")}
+      secondaryText={t("app-settings.settings.wallet-connect.text.secondary")}
     />
   )
 })

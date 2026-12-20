@@ -1,6 +1,20 @@
-// tslint:disable-next-line: no-var-requires
-const { contextBridge, ipcRenderer } = require("electron")
+import { contextBridge, ipcRenderer } from "electron"
+
 const electronProcess = process
+const deepLinkURLMessage = "DeepLinkURL"
+const deepLinkSubscribers = new Set<(url: string) => void>()
+const queuedDeepLinkURLs: string[] = []
+
+function emitDeepLinkURL(url: string) {
+  if (deepLinkSubscribers.size === 0) {
+    queuedDeepLinkURLs.push(url)
+    return
+  }
+
+  deepLinkSubscribers.forEach(callback => callback(url))
+}
+
+ipcRenderer.on(deepLinkURLMessage, (_event: Electron.IpcRendererEvent, url: string) => emitDeepLinkURL(url))
 
 function sendMessage<Message extends keyof IPC.MessageType>(
   messageType: Message,
@@ -8,17 +22,17 @@ function sendMessage<Message extends keyof IPC.MessageType>(
   ...args: IPC.MessageArgs<Message>
 ): Promise<IPC.MessageReturnType<Message> | void> {
   const responsePromise = new Promise<IPC.MessageReturnType<Message> | void>((resolve, reject) => {
-    const listener = (event: Electron.Event, data: any) => {
-      if (data.messageID === callID) {
+    const listener = (_event: Electron.IpcRendererEvent, data: ElectronIPCCallResponseMessage) => {
+      if (data.callID === callID) {
         ipcRenderer.removeListener(messageType, listener)
 
-        if (data.error) {
+        if ("error" in data && data.error) {
           const error = Object.assign(Error(data.error.message), {
             name: data.error.name || "Error",
             stack: data.error.stack
           })
           reject(error)
-        } else if (data.result) {
+        } else if ("result" in data) {
           resolve(data.result)
         } else {
           resolve()
@@ -43,10 +57,19 @@ async function sendIPCMessage<Message extends keyof IPC.MessageType>(
 
 function subscribeToIPCMessages<Message extends keyof IPC.MessageType>(
   messageType: Message,
-  subscribeCallback: (event: Event, result: IPC.MessageReturnType<Message>) => void
+  subscribeCallback: (result: IPC.MessageReturnType<Message>) => void
 ) {
-  ipcRenderer.on(messageType, subscribeCallback)
-  const unsubscribe = () => ipcRenderer.removeListener(messageType, subscribeCallback)
+  if (messageType === deepLinkURLMessage) {
+    const callback = subscribeCallback as (url: string) => void
+    deepLinkSubscribers.add(callback)
+    queuedDeepLinkURLs.splice(0).forEach(callback)
+
+    return () => deepLinkSubscribers.delete(callback)
+  }
+
+  const listener = (_event: Electron.IpcRendererEvent, result: IPC.MessageReturnType<Message>) => subscribeCallback(result)
+  ipcRenderer.on(messageType, listener)
+  const unsubscribe = () => ipcRenderer.removeListener(messageType, listener)
   return unsubscribe
 }
 

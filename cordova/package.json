@@ -40,8 +40,8 @@
     }
   },
   "dependencies": {
-    "cordova": "^12.0.0",
-    "cordova-android": "^14.0.1",
+    "cordova": "^13.0.0",
+    "cordova-android": "^15.1.0",
     "cordova-clipboard": "^1.2.1",
     "cordova-plugin-dialogs": "^2.0.1",
     "cordova-plugin-ionic-keyboard": "^2.2.0",
@@ -51,7 +51,7 @@
     "@moodlehq/cordova-plugin-local-notification": "^0.9.0-moodle.12",
     "@red-mobile/cordova-plugin-barcodescanner": "^9.1.0",
     "compare-func": "^2.0.0",
-    "cordova-fetch": "^4.0.0",
+    "cordova-fetch": "^5.0.0",
     "cordova-ios": "^7.1.1",
     "cordova-plugin-badge": "^0.8.9",
     "cordova-plugin-customurlscheme": "github:bytelabsco/Custom-URL-scheme",
@@ -68,6 +68,11 @@
     "json": "^10.0.0",
     "npm-run-all": "^4.1.5"
   },
+  "overrides": {
+    "xcode": {
+      "uuid": "11.1.1"
+    }
+  },
   "scripts": {
     "install:android": "rm -rf ./plugins && ./scripts/create-config-from-template.sh prod android && cordova platform add android",
     "install:ios": "rm -rf ./plugins && ./scripts/create-config-from-template.sh prod ios && cordova platform add ios && node ./hooks/after_platform_add/set_ios_deployment_target.js",
@@ -79,6 +84,7 @@
     "build:android:signed:manual": "source ./scripts/signing-env-android.sh && dotenv -- cordova build android --release -- --keystore=$KEYSTORE_LOCATION --storePassword=$KEYSTORE_PASSWORD --alias=$SIGNINGKEY_ALIAS --password=$SIGNINGKEY_PASSWORD --packageType=$PACKAGE_TYPE",
     "build:android:signed:auto": "cordova build android --release -- --keystore=$KEYSTORE_LOCATION --storePassword=$KEYSTORE_PASSWORD --alias=$SIGNINGKEY_ALIAS --password=$SIGNINGKEY_PASSWORD --packageType=$PACKAGE_TYPE",
     "build:ios": "cordova build ios --device --release --buildConfig=build.ios.json",
+    "postbuild:ios": "bash ./scripts/check-ios-ipa.sh",
     "dev:android": "run-p dev:bundle:android dev:cordova:android",
     "dev:ios": "run-p dev:bundle:ios dev:cordova:ios",
     "dev:bundle:android": "VITE_PLATFORM=android NODE_ENV=development ../node_modules/.bin/vite -c ../vite.config.ts -m development",

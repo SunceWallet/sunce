@@ -118,7 +118,7 @@ export async function createTransaction(operations: xdr.Operation<any>[], option
   const timeout = selectTransactionTimeout(options.accountData)
 
   const [accountMetadata, timebounds] = await Promise.all([
-    applyTimeout(netWorker.fetchAccountData(horizonURL, walletAccount.accountID, 10), 10000, () =>
+    applyTimeout(netWorker.fetchAccountData(horizonURL, walletAccount.accountID, 10, true), 10000, () =>
       fail(`Fetching source account data timed out`)
     ),
     applyTimeout(netWorker.fetchTimebounds(horizonURL, timeout), 10000, () =>
@@ -229,7 +229,7 @@ export async function requiresRemoteSignatures(horizon: Server, transaction: Tra
 
   const accounts = await Promise.all(
     sources.map(async sourcePublicKey => {
-      const account = await netWorker.fetchAccountData(horizonURL, sourcePublicKey)
+      const account = await netWorker.fetchAccountData(horizonURL, sourcePublicKey, undefined, true)
       if (!account) {
         throw Error(`Could not fetch account metadata from horizon server: ${sourcePublicKey}`)
       }
@@ -276,13 +276,13 @@ export function isStellarWebAuthTransaction(transaction: Transaction) {
 export const DUST_THRESHOLD = BigNumber(0.01)
 
 export function isDustTransaction(tx: Transaction, account: Account) {
-  const paymentSummary = getPaymentSummary(account.publicKey, tx)
+  const paymentSummary = getPaymentSummary(account.accountID, tx)
 
   // not a payment
   if (paymentSummary.length === 0) return false
 
   // payment to self
-  if (paymentSummary.every(payment => payment.publicKeys.every(pubkey => pubkey === account.publicKey))) return false
+  if (paymentSummary.every(payment => payment.publicKeys.every(pubkey => pubkey === account.accountID))) return false
 
   // native payment with dust amount
   return paymentSummary[0].asset.getCode() === "XLM" && paymentSummary[0].balanceChange.abs().lte(DUST_THRESHOLD)

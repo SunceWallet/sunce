@@ -31,6 +31,10 @@ declare namespace Platform {
     showClaimableBalanceTxs: boolean
     accountAssetSettings: AccountAssetSettingsMap
     accountReceivePaymentSettings: AccountReceivePaymentSettingsMap
+    showAllBalancesOnAccountCards: boolean
+    savedAddressesSyncEnabled?: boolean
+    savedAddressesSyncApiKey?: string
+    lastOpenedAccountID?: string
   }
 }
 

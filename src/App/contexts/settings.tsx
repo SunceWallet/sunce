@@ -26,6 +26,7 @@ interface ContextType {
   ignoredSignatureRequests: string[]
   initialized: boolean
   language: string | undefined
+  lastOpenedAccountID: string | undefined
   multiSignature: boolean
   multiSignatureCoordinator: string
   onlyCustomMainnetHorizon: boolean
@@ -45,8 +46,12 @@ interface ContextType {
   updateAvailable: boolean
   accountAssetSettings: Platform.AccountAssetSettingsMap
   accountReceivePaymentSettings: Platform.AccountReceivePaymentSettingsMap
+  showAllBalancesOnAccountCards: boolean
+  savedAddressesSyncEnabled: boolean
+  savedAddressesSyncApiKey: string | undefined
   setAssetSettings: (accountId: string, assetKey: string, mode: Platform.AssetSettings) => void
   setReceivePaymentSettings: (accountId: string, settings: Platform.ReceivePaymentSettings) => void
+  toggleShowAllBalancesOnAccountCards: () => void
 }
 
 interface SettingsState extends Platform.SettingsData {
@@ -67,7 +72,10 @@ const initialSettings: SettingsState = {
   showClaimableBalanceTxs: false,
   trustedServices: [],
   accountAssetSettings: {},
-  accountReceivePaymentSettings: {}
+  accountReceivePaymentSettings: {},
+  showAllBalancesOnAccountCards: false,
+  savedAddressesSyncEnabled: false,
+  savedAddressesSyncApiKey: undefined
 }
 
 const initialIgnoredSignatureRequests: string[] = []
@@ -85,6 +93,7 @@ const SettingsContext = React.createContext<ContextType>({
   ignoredSignatureRequests: initialIgnoredSignatureRequests,
   initialized: false,
   language: undefined,
+  lastOpenedAccountID: undefined,
   multiSignature: initialSettings.multisignature,
   multiSignatureCoordinator,
   onlyCustomMainnetHorizon: initialSettings.onlyCustomMainnetHorizon,
@@ -104,8 +113,12 @@ const SettingsContext = React.createContext<ContextType>({
   updateAvailable: false,
   accountAssetSettings: initialSettings.accountAssetSettings,
   accountReceivePaymentSettings: initialSettings.accountReceivePaymentSettings,
+  showAllBalancesOnAccountCards: initialSettings.showAllBalancesOnAccountCards,
+  savedAddressesSyncEnabled: initialSettings.savedAddressesSyncEnabled || false,
+  savedAddressesSyncApiKey: initialSettings.savedAddressesSyncApiKey,
   setAssetSettings: () => undefined,
-  setReceivePaymentSettings: () => undefined
+  setReceivePaymentSettings: () => undefined,
+  toggleShowAllBalancesOnAccountCards: () => undefined
 })
 
 export function SettingsProvider(props: Props) {
@@ -165,6 +178,8 @@ export function SettingsProvider(props: Props) {
   const toggleShowDust = () => updateSettings({ showDust: !settings.showDust })
   const toggleShowClaimableBalanceTxs = () =>
     updateSettings({ showClaimableBalanceTxs: !settings.showClaimableBalanceTxs })
+  const toggleShowAllBalancesOnAccountCards = () =>
+    updateSettings({ showAllBalancesOnAccountCards: !settings.showAllBalancesOnAccountCards })
 
   const setLanguage = (language: string | undefined) => {
     if (language) {
@@ -222,6 +237,7 @@ export function SettingsProvider(props: Props) {
     ignoredSignatureRequests,
     initialized: settings.initialized,
     language: localStorage.getItem("i18nextLng") || undefined,
+    lastOpenedAccountID: settings.lastOpenedAccountID,
     multiSignature: settings.multisignature,
     multiSignatureCoordinator,
     onlyCustomMainnetHorizon: settings.onlyCustomMainnetHorizon,
@@ -241,8 +257,12 @@ export function SettingsProvider(props: Props) {
     updateAvailable,
     accountAssetSettings: settings.accountAssetSettings,
     accountReceivePaymentSettings: settings.accountReceivePaymentSettings,
+    showAllBalancesOnAccountCards: settings.showAllBalancesOnAccountCards,
+    savedAddressesSyncEnabled: settings.savedAddressesSyncEnabled || false,
+    savedAddressesSyncApiKey: settings.savedAddressesSyncApiKey,
     setAssetSettings,
-    setReceivePaymentSettings
+    setReceivePaymentSettings,
+    toggleShowAllBalancesOnAccountCards
   }
 
   return <SettingsContext.Provider value={contextValue}>{props.children}</SettingsContext.Provider>
