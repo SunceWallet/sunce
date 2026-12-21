@@ -747,7 +747,8 @@ export interface PaginationOptions {
 export async function fetchAccountData(
   horizonURLs: string | string[],
   accountID: string,
-  priority: number = 2
+  priority: number = 2,
+  skipIssuedAssets = false
 ): Promise<(Horizon.AccountResponse & { home_domain?: string | undefined }) | null> {
   const horizonURL = Array.isArray(horizonURLs) ? getRandomURL(horizonURLs) : horizonURLs
   const fetchQueue = getFetchQueue(horizonURL)
@@ -759,6 +760,10 @@ export async function fetchAccountData(
   }
 
   const accountData = await parseJSONResponse<Horizon.AccountResponse & { home_domain: string | undefined }>(response)
+
+  if (skipIssuedAssets) {
+    return optimisticallyUpdateAccountData(horizonURL, accountData)
+  }
 
   const issuedAssets = (await fetchIssuedAssetsData(horizonURL, accountID))._embedded.records.map((a: AssetRecord) => ({
     balance: "0",
