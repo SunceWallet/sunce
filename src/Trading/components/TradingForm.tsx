@@ -153,6 +153,12 @@ function TradingForm(props: Props) {
     primaryAmount.eq(props.initialValues.primaryAmountString) &&
     effectivePrice.toPrecision(15) === BigNumber(props.initialValues.manualPrice).toPrecision(15)
 
+  // the field shows the default price until it is touched
+  const isPriceShown = effectivePrice.gt(0) && (!form.formState.touched.manualPrice || isPositiveAmount(manualPrice))
+  const inversePrice = isPriceShown
+    ? (priceMode === "secondary" ? BigNumber(1).div(effectivePrice) : effectivePrice).round(7).toFixed()
+    : undefined
+
   const changePriceMode = (mode: "primary" | "secondary") => {
     // keep the price of the existing offer, only denote it in the other asset
     if (props.offerId && mode !== priceMode && isPositiveAmount(manualPrice)) {
@@ -415,6 +421,7 @@ function TradingForm(props: Props) {
                 <TradingPrice
                   defaultPrice={!form.formState.touched.manualPrice ? defaultPrice : undefined}
                   inputError={form.errors.manualPrice && form.errors.manualPrice.message}
+                  inversePrice={inversePrice}
                   onSetPriceDenotedIn={changePriceMode}
                   priceDenotedIn={priceMode}
                   primaryAsset={primaryAsset}
