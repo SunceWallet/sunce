@@ -11,6 +11,8 @@ import { isWrongPasswordError, getErrorTranslation } from "~Generic/lib/errors"
 import { explainSubmissionErrorResponse, TxSubmissionResponse } from "~Generic/lib/horizonErrors"
 import { resolveMultiSignatureCoordinator } from "~Generic/lib/multisig-discovery"
 import { MultisigTransactionResponse } from "~Generic/lib/multisig-service"
+import { reviewWebAuth } from "~Generic/lib/stellar-web-auth"
+import { trackError } from "~App/contexts/notifications"
 import { hasSigned, requiresRemoteSignatures, signTransaction } from "~Generic/lib/transaction"
 import {
   isThirdPartyProtected,
@@ -209,7 +211,17 @@ class TransactionSender extends React.Component<Props, State> {
     })
   }
 
+  checkWebAuth = (transaction: Transaction) => {
+    const review = reviewWebAuth(this.state.signatureRequest, transaction, this.props.account)
+    if (review.allowed) return review
+
+    this.clearSubmissionPromise()
+    trackError(new Error(this.props.t("transaction-request.transaction.error.web-auth")))
+    return null
+  }
+
   submitTransaction = async (transaction: Transaction, formValues: { password: string | null }) => {
+    if (!this.checkWebAuth(transaction)) return
     const unsignedTx = transaction
     let signedTx: Transaction
 
@@ -236,8 +248,13 @@ class TransactionSender extends React.Component<Props, State> {
       onSubmissionFailure
     } = this.props
     try {
-      const thirdPartySecurityService = await isThirdPartyProtected(horizon, account.accountID)
-      if (thirdPartySecurityService) {
+      const review = this.checkWebAuth(signedTx)
+      if (!review) return
+      const callbackWebAuth = review.webAuth
+      const thirdPartySecurityService = callbackWebAuth ? undefined : await isThirdPartyProtected(horizon, account.accountID)
+      if (callbackWebAuth) {
+        await this.submitTransactionToMultisigService(signedTx, unsignedTx, callbackWebAuth.callback)
+      } else if (thirdPartySecurityService) {
         await this.submitTransactionToThirdPartyService(signedTx, thirdPartySecurityService)
       } else if (
         this.state.signatureRequest &&
@@ -311,14 +328,19 @@ class TransactionSender extends React.Component<Props, State> {
     return promise
   }
 
-  submitTransactionToMultisigService = async (signedTransaction: Transaction, unsignedTransaction: Transaction) => {
+  submitTransactionToMultisigService = async (
+    signedTransaction: Transaction,
+    unsignedTransaction: Transaction,
+    webAuthCallback?: string
+  ) => {
+    const request = this.state.signatureRequest
     const { netWorker } = await workers
 
     try {
       let promise: ReturnType<typeof netWorker.submitSignature>
 
-      if (this.state.signatureRequest) {
-        promise = netWorker.submitSignature(this.state.signatureRequest, signedTransaction.toEnvelope().toXDR("base64"))
+      if (request) {
+        promise = netWorker.submitSignature(request, signedTransaction.toEnvelope().toXDR("base64"), webAuthCallback)
       } else {
         const multiSignatureServiceURL = await resolveMultiSignatureCoordinator(
           this.props.settings.multiSignatureCoordinator
@@ -397,6 +419,7 @@ class TransactionSender extends React.Component<Props, State> {
           account={this.props.account}
           disabled={
             !transaction ||
+            !reviewWebAuth(signatureRequest, transaction, this.props.account).allowed ||
             (hasSigned(transaction, this.props.account.publicKey, signatureRequest) &&
               signatureRequest?.status !== "ready" &&
               signatureRequest?.status !== "failed")

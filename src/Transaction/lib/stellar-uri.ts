@@ -8,9 +8,9 @@ export interface VerificationOptions {
 
 export async function verifyTransactionRequest(request: string, options: VerificationOptions = {}) {
   const parsedURI = parseStellarUri(request)
-  const isSignatureValid = await parsedURI.verifySignature()
+  const verification = await parsedURI.verifySignatureDetails()
 
-  if (!isSignatureValid) {
+  if (verification.status === "invalid") {
     if (parsedURI.isTestNetwork && options.allowUnsafeTestnetURIs) {
       // ignore
     } else {
@@ -27,10 +27,10 @@ export async function verifyTransactionRequest(request: string, options: Verific
     } catch (e) {
       throw CustomError(
         "StellarUriVerificationError",
-        i18next.t("stellar-uri-callback-format-error", { reason: e.message || "" })
+        i18next.t("stellar-uri-callback-format-error", { reason: e instanceof Error ? e.message : "" })
       )
     }
   }
 
-  return parsedURI
+  return { uri: parsedURI, verifiedSigningKey: verification.status === "verified" ? verification.signingKey : undefined }
 }

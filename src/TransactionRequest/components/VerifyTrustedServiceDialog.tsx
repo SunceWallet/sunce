@@ -13,6 +13,7 @@ interface VerifyTrustedServiceDialogProps {
   onTrust: () => void
   onCancel: () => void
   domain: string
+  reconfirm: boolean
 }
 
 function VerifyTrustedServiceDialog(props: VerifyTrustedServiceDialogProps) {
@@ -36,7 +37,11 @@ function VerifyTrustedServiceDialog(props: VerifyTrustedServiceDialogProps) {
       }
     >
       <Box padding="24px 0 0">
-        <Typography variant="body1">{t("transaction-request.verify-trusted-service.info.1")}:</Typography>
+        <Typography variant="body1">
+          {t(props.reconfirm
+            ? "transaction-request.verify-trusted-service.info.reconfirm"
+            : "transaction-request.verify-trusted-service.info.1")}
+        </Typography>
         <Typography align="center" color="textPrimary" variant="h6" style={{ paddingTop: 32, paddingBottom: 32 }}>
           {props.domain}
         </Typography>

@@ -1,5 +1,5 @@
 import React from "react"
-import { StellarUri, StellarUriType, TransactionStellarUri } from "@suncewallet/stellar-uri"
+import { StellarUriType, TransactionStellarUri } from "@suncewallet/stellar-uri"
 import { CustomError } from "~Generic/lib/errors"
 import { subscribeToDeepLinkURLs } from "~Platform/protocol-handler"
 import { verifyTransactionRequest } from "~Transaction/lib/stellar-uri"
@@ -12,68 +12,59 @@ interface Props {
   children: React.ReactNode
 }
 
+type VerifiedRequest = Awaited<ReturnType<typeof verifyTransactionRequest>>
+
 interface ContextType {
-  uri: StellarUri | null
+  request: VerifiedRequest | null
   clearURI: () => void
-  setURI: (uri: StellarUri) => void
+  openURI: (uri: string) => Promise<void>
 }
 
 const initialValues: ContextType = {
-  uri: null,
+  request: null,
   clearURI: () => undefined,
-  setURI: () => undefined
+  openURI: async () => undefined
 }
 
 const TransactionRequestContext = React.createContext<ContextType>(initialValues)
 
 export function TransactionRequestProvider(props: Props) {
-  const [uri, setURI] = React.useState<StellarUri | null>(null)
+  const [request, setRequest] = React.useState<VerifiedRequest | null>(null)
+  const requestVersion = React.useRef(0)
 
   const { t } = useTranslation()
 
-  const clearURI = React.useCallback(() => setURI(null), [])
-
-  const verifyStellarURI = React.useCallback(async (incomingURI: string) => {
-    try {
-      const parsedURI = await verifyTransactionRequest(incomingURI, { allowUnsafeTestnetURIs })
-
-      if (parsedURI.operation === StellarUriType.Transaction) {
-        // check if contained transaction is valid
-        const txURI = parsedURI as TransactionStellarUri
-        txURI.getTransaction()
-      }
-
-      setURI(parsedURI)
-    } catch (error) {
-      trackError(error)
-    }
+  const clearURI = React.useCallback(() => {
+    requestVersion.current++
+    setRequest(null)
   }, [])
 
-  React.useEffect(() => {
-    const unsubscribe = subscribeToDeepLinkURLs(async (incomingURI) => {
-      const url = new URL(incomingURI)
-      switch (url.pathname) {
-        case StellarUriType.Transaction:
-        case StellarUriType.Pay:
-          verifyStellarURI(incomingURI)
-          break
-        default:
-          trackError(
-            CustomError(
-              "UnexpectedStellarUriTypeError",
-              t("unexpected-stellar-uri-type-error", `Incoming uri ${incomingURI} does not match any expected type.`, {
-                incomingURI
-              })
-            )
-          )
-          break
+  const openURI = React.useCallback(async (incomingURI: string) => {
+    const version = ++requestVersion.current
+    try {
+      const { pathname } = new URL(incomingURI)
+      if (pathname !== StellarUriType.Transaction && pathname !== StellarUriType.Pay) {
+        throw CustomError(
+          "UnexpectedStellarUriTypeError",
+          t("unexpected-stellar-uri-type-error", `Incoming uri ${incomingURI} does not match any expected type.`, {
+            incomingURI
+          })
+        )
       }
-    })
-    return unsubscribe
-  }, [verifyStellarURI, t])
+
+      const verifiedRequest = await verifyTransactionRequest(incomingURI, { allowUnsafeTestnetURIs })
+      const { uri } = verifiedRequest
+      if (uri instanceof TransactionStellarUri) uri.getTransaction()
+      if (version === requestVersion.current) setRequest(verifiedRequest)
+    } catch (error) {
+      if (version === requestVersion.current) trackError(error)
+    }
+  }, [t])
+
+  React.useEffect(() => subscribeToDeepLinkURLs(openURI), [openURI])
 
   return (
-    <TransactionRequestContext.Provider value={{ uri, clearURI, setURI }}>
+    <TransactionRequestContext.Provider value={{ request, clearURI, openURI }}>
       {props.children}
     </TransactionRequestContext.Provider>
   )

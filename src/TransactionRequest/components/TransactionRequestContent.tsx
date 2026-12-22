@@ -13,6 +13,10 @@ import { Account } from "~App/contexts/accounts"
 import { trackError } from "~App/contexts/notifications"
 import { ActionButton, DialogActionsBox } from "~Generic/components/DialogActions"
 import Portal from "~Generic/components/Portal"
+import { getBaseAccountId } from "~Generic/lib/transaction"
+import { getTransactionReplacements, prepareTransactionRequest, prepareWebAuthRequest } from "../lib/replacements"
+import { bindWebAuth, isWebAuthCandidate } from "~Generic/lib/stellar-web-auth"
+import { workers } from "~Workers/worker-controller"
 import { RefStateObject } from "~Generic/hooks/userinterface"
 import { useTransactionTitle } from "~TransactionReview/components/TransactionReviewDialog"
 import TransactionSummary from "~TransactionReview/components/TransactionSummary"
@@ -32,6 +36,7 @@ const useStyles = makeStyles(() => ({
 }))
 
 interface TransactionRequestContentProps {
+  verifiedSigningKey?: string
   accounts: Account[]
   actionsRef: RefStateObject
   horizon: Horizon.Server
@@ -46,11 +51,23 @@ function TransactionRequestContent(props: TransactionRequestContentProps) {
   const { onAccountChange, onClose, sendTransaction } = props
   const { msg, pubkey, isTestNetwork: testnet } = props.txStellarUri
   const transaction = React.useMemo(() => props.txStellarUri.getTransaction(), [props.txStellarUri])
-  const replacements = React.useMemo(() => props.txStellarUri.getReplacements(), [props.txStellarUri])
-  const sourceAccountReplacement = React.useMemo(
-    () => replacements.find(replacement => replacement.path === "sourceAccount"),
-    [replacements]
-  )
+  const replacements = React.useMemo(() => {
+    try {
+      return getTransactionReplacements(props.txStellarUri, transaction)
+    } catch {
+      return null
+    }
+  }, [props.txStellarUri, transaction])
+  const [replacementError, setReplacementError] = React.useState(false)
+  const [authError, setAuthError] = React.useState(false)
+  const isAuth = isWebAuthCandidate(transaction)
+  const active = React.useRef(false)
+  React.useEffect(() => {
+    active.current = true
+    return () => {
+      active.current = false
+    }
+  }, [])
   const [txCreationPending, setTxCreationPending] = React.useState(false)
 
   const classes = useStyles()
@@ -67,9 +84,12 @@ function TransactionRequestContent(props: TransactionRequestContentProps) {
     }
   }, [props.accounts, pubkey])
 
+  const selectedAccount = props.selectedAccount
+  const canSelect = selectableAccounts.some(account => account.publicKey === selectedAccount?.publicKey)
+
   const getNewSeqNumber = React.useCallback(
-    async account => {
-      const fetchedSeqNum = await props.horizon.loadAccount(account).then(acc => acc.sequence)
+    async (account: string) => {
+      const fetchedSeqNum = await props.horizon.loadAccount(getBaseAccountId(account)).then(acc => acc.sequence)
       const newSeqNum = BigNumber(fetchedSeqNum)
         .add(1)
         .toString()
@@ -79,34 +99,32 @@ function TransactionRequestContent(props: TransactionRequestContentProps) {
   )
 
   const onSelect = React.useCallback(async () => {
+    if (!replacements || !selectedAccount || !canSelect || txCreationPending) return
+
     try {
+      setReplacementError(false)
+      setAuthError(false)
       setTxCreationPending(true)
-      const filledReplacements: { [key: string]: any } = {}
-      const seqNumReplacement = replacements.find(replacement => replacement.id === "seqNum")
-      if (seqNumReplacement) {
-        const sourceAccount =
-          sourceAccountReplacement && props.selectedAccount ? props.selectedAccount.publicKey : transaction.source
-        const newSeqNum = await getNewSeqNumber(sourceAccount)
-        filledReplacements[seqNumReplacement.id] = newSeqNum
+      const auth = isAuth
+        ? await prepareWebAuthRequest(
+            props.txStellarUri,
+            props.verifiedSigningKey,
+            selectedAccount,
+            async domain => (await workers).netWorker.fetchStellarToml(domain, { timeout: 10000 })
+          )
+        : null
+      if (isAuth && !auth) {
+        setAuthError(true)
+        return
       }
-      if (sourceAccountReplacement && props.selectedAccount) {
-        const sourceAccount =
-          sourceAccountReplacement && props.selectedAccount ? props.selectedAccount.publicKey : transaction.source
-        filledReplacements[sourceAccountReplacement.id] = props.selectedAccount.publicKey
-
-        if (!seqNumReplacement) {
-          // artificially add seqNum replacement to facilitate replacing seq number for new source account
-          const artificialSeqNumReplacement = { id: "SEQ", path: "seqNum", hint: "sequence number" }
-          props.txStellarUri.addReplacement(artificialSeqNumReplacement)
-          const newSeqNum = await getNewSeqNumber(sourceAccount)
-          filledReplacements[artificialSeqNumReplacement.id] = newSeqNum
-        }
+      const newTx = auth
+        ? auth.transaction
+        : await prepareTransactionRequest(transaction, replacements, selectedAccount.publicKey, getNewSeqNumber)
+      if (!active.current) return
+      if (!newTx) {
+        setReplacementError(true)
+        return
       }
-
-      const newTx =
-        Object.keys(filledReplacements).length > 0
-          ? props.txStellarUri.replace(filledReplacements).getTransaction()
-          : props.txStellarUri.getTransaction()
 
       // if the link has callback, create a signatureRequest so that it goes via multisig flow
       // multisig flow skips submission to the network now and that's what we want for SEP07 links with callbacks
@@ -114,7 +132,7 @@ function TransactionRequestContent(props: TransactionRequestContentProps) {
         const signatureRequest = {
           created_at: Date.now().toString(),
           cursor: "",
-          hash: props.txStellarUri.getTransaction().toXDR(),
+          hash: transaction.toXDR(),
           req: props.txStellarUri.toString(),
           status: MultisigTransactionStatus.pending,
           signed_by: [],
@@ -123,6 +141,7 @@ function TransactionRequestContent(props: TransactionRequestContentProps) {
           external: true
         }
 
+        if (auth) bindWebAuth(signatureRequest, auth.webAuth)
         sendTransaction(newTx, signatureRequest)
       } else {
         sendTransaction(newTx)
@@ -134,12 +153,15 @@ function TransactionRequestContent(props: TransactionRequestContentProps) {
     }
   }, [
     getNewSeqNumber,
+    isAuth,
+    props.verifiedSigningKey,
     props.txStellarUri,
-    props.selectedAccount,
+    selectedAccount,
     replacements,
-    sourceAccountReplacement,
+    canSelect,
     sendTransaction,
-    transaction.source
+    transaction,
+    txCreationPending
   ])
 
   const dialogActions = React.useMemo(
@@ -150,7 +172,7 @@ function TransactionRequestContent(props: TransactionRequestContentProps) {
         </ActionButton>
         <ActionButton
           icon={<SendIcon style={{ fontSize: 16 }} />}
-          disabled={!props.selectedAccount}
+          disabled={!replacements || !canSelect}
           loading={txCreationPending}
           onClick={onSelect}
           type="primary"
@@ -159,7 +181,7 @@ function TransactionRequestContent(props: TransactionRequestContentProps) {
         </ActionButton>
       </DialogActionsBox>
     ),
-    [onSelect, onClose, props.selectedAccount, t, txCreationPending]
+    [onSelect, onClose, canSelect, replacements, t, txCreationPending]
   )
 
   return (
@@ -169,50 +191,64 @@ function TransactionRequestContent(props: TransactionRequestContentProps) {
           <b>{t("transaction-request.transaction.uri-content.message")}:</b> {msg}
         </Typography>
       )}
-      <Typography className={classes.uriContainer} variant="h6">
-        <Typography variant="h6">{getTitle(transaction)}</Typography>
-        <TransactionSummary
-          account={null}
-          fullWidth
-          showSource={!sourceAccountReplacement}
-          canSubmit={false}
-          transaction={transaction}
-          testnet={testnet}
-        />
-      </Typography>
-      {sourceAccountReplacement ? (
-        selectableAccounts.length > 0 ? (
-          <>
-            <Typography variant="h6">
-              {t("transaction-request.transaction.account-selector.source-account")} <br />
-            </Typography>
-            {sourceAccountReplacement.hint && (
-              <Typography variant="body1">
-                <b>{t("transaction-request.transaction.hint")}:</b> {sourceAccountReplacement.hint}
-              </Typography>
-            )}
-            <AccountSelectionList
-              accounts={selectableAccounts}
-              selectedAccount={props.selectedAccount || undefined}
-              onChange={onAccountChange}
-              testnet={testnet}
-            />
-          </>
-        ) : pubkey ? (
-          <Typography align="center" color="error" variant="h6" style={{ paddingTop: 16 }}>
-            {t("transaction-request.transaction.error.signer-not-imported", { signer: pubkey })}
-          </Typography>
-        ) : (
-          <Typography align="center" color="error" variant="h6" style={{ paddingTop: 16 }}>
-            {t("transaction-request.transaction.error.no-eligible-account")}
-          </Typography>
-        )
-      ) : (
+      {authError && <Typography color="error">{t("transaction-request.transaction.error.web-auth")}</Typography>}
+      {!replacements || replacementError ? (
+        <Typography color="error">
+          {t(
+            replacements
+              ? "transaction-request.transaction.error.signed-replacement"
+              : "transaction-request.transaction.error.unsupported-replacement"
+          )}
+        </Typography>
+      ) : null}
+      {replacements && (
         <>
-          <Typography variant="h6">
-            {t("transaction-request.transaction.account-selector.signing-account")} <br />
-          </Typography>
-          <AccountSelectionList accounts={selectableAccounts} onChange={onAccountChange} testnet={testnet} />
+          <Box className={classes.uriContainer}>
+            <Typography variant="h6">
+              {isAuth ? t("transaction-request.transaction.auth-request") : getTitle(transaction)}
+            </Typography>
+            {!isAuth && (
+              <TransactionSummary
+                account={null}
+                fullWidth
+                showSource={!replacements.replaceTransactionSource}
+                canSubmit={false}
+                transaction={transaction}
+                testnet={testnet}
+              />
+            )}
+          </Box>
+          {selectableAccounts.length > 0 ? (
+            <>
+              <Typography variant="h6">
+                {t(
+                  replacements.sourceTargets.length > 1
+                    ? "transaction-request.transaction.account-selector.multiple-sources"
+                    : replacements.sourceTargets.length
+                      ? "transaction-request.transaction.account-selector.source-account"
+                      : "transaction-request.transaction.account-selector.signing-account"
+                )}
+              </Typography>
+              {replacements.hints.map(hint => (
+                <Typography key={hint} variant="body1">
+                  <b>{t("transaction-request.transaction.hint")}:</b> {hint}
+                </Typography>
+              ))}
+              <AccountSelectionList
+                accounts={selectableAccounts}
+                disabled={txCreationPending}
+                selectedAccount={props.selectedAccount || undefined}
+                onChange={onAccountChange}
+                testnet={testnet}
+              />
+            </>
+          ) : (
+            <Typography align="center" color="error" variant="h6" style={{ paddingTop: 16 }}>
+              {pubkey
+                ? t("transaction-request.transaction.error.signer-not-imported", { signer: pubkey })
+                : t("transaction-request.transaction.error.no-eligible-accounts")}
+            </Typography>
+          )}
         </>
       )}
       <Portal target={props.actionsRef.element}>{dialogActions}</Portal>

@@ -67,7 +67,7 @@ export function hasSigned(
   )
 }
 
-function getBaseAccountId(key: string) {
+export function getBaseAccountId(key: string) {
   return isMuxedAddress(key)
     ? MuxedAccount.fromAddress(key, "0")
         .baseAccount()
@@ -260,17 +260,6 @@ export function isPotentiallyDangerousTransaction(transaction: Transaction, trus
   // check if there is a source account that is not trusted
   const dangerous = getAllSources(transaction).some(source => trustedPublicKeys.indexOf(source) === -1)
   return dangerous
-}
-
-export function isStellarWebAuthTransaction(transaction: Transaction) {
-  const firstOperation = transaction.operations[0]
-
-  return (
-    String(transaction.sequence) === "0" &&
-    firstOperation &&
-    firstOperation.type === "manageData" &&
-    firstOperation.name.match(/ auth$/i)
-  )
 }
 
 export const DUST_THRESHOLD = BigNumber(0.01)

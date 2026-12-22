@@ -5,14 +5,14 @@ import { Operation, Transaction } from "@stellar/stellar-sdk"
 import Divider from "@material-ui/core/Divider"
 import useMediaQuery from "@material-ui/core/useMediaQuery"
 import { Account, AccountsContext } from "~App/contexts/accounts"
-import { SigningKeyCacheContext } from "~App/contexts/caches"
+import Typography from "@material-ui/core/Typography"
 import { useLiveAccountDataSet } from "~Generic/hooks/stellar-subscriptions"
 import { AccountData } from "~Generic/lib/account"
 import { MultisigTransactionResponse } from "~Generic/lib/multisig-service"
 import { getAllSources } from "~Generic/lib/stellar"
-import { isPotentiallyDangerousTransaction, isStellarWebAuthTransaction } from "~Generic/lib/transaction"
+import { reviewWebAuth, ValidatedWebAuth } from "~Generic/lib/stellar-web-auth"
+import { isPotentiallyDangerousTransaction } from "~Generic/lib/transaction"
 import { SingleBalance } from "~Account/components/AccountBalances"
-import { AccountName } from "~Generic/components/Fetchers"
 import { VerticalLayout } from "~Layout/components/Box"
 import { CopyableAddress } from "~Generic/components/PublicKey"
 import { SummaryDetailsField, SummaryItem } from "./SummaryItem"
@@ -167,17 +167,15 @@ function DefaultTransactionSummary(props: DefaultTransactionSummaryProps) {
 }
 
 interface WebAuthTransactionSummaryProps {
-  style?: React.CSSProperties
+  webAuth: ValidatedWebAuth
   testnet: boolean
   transaction: Transaction
 }
 
 function WebAuthTransactionSummary(props: WebAuthTransactionSummaryProps) {
-  const signingKeyCache = React.useContext(SigningKeyCacheContext).cache
   const { t } = useTranslation()
   const { timeBounds } = props.transaction
 
-  const domain = signingKeyCache.get(props.transaction.source)
   const manageDataOperation = props.transaction.operations.find((op) => op.type === "manageData")
   const maxTime = timeBounds ? Math.round(Number.parseInt(timeBounds.maxTime, 10) * 1000) : 0
 
@@ -187,14 +185,15 @@ function WebAuthTransactionSummary(props: WebAuthTransactionSummaryProps) {
 
   return (
     <VerticalLayout>
+      {props.webAuth.mode === "template" && <strong>{t("transaction-request.transaction.auth-template")}</strong>}
       <SummaryItem>
         <SummaryDetailsField
           label={t("account.transaction-review.summary.item.service.label")}
-          value={domain ? domain : <AccountName publicKey={props.transaction.source} testnet={props.testnet} />}
+          value={props.webAuth.domain}
         />
         <SummaryDetailsField
           label={t("account.transaction-review.summary.item.authenticating-account.label")}
-          value={<CopyableAddress address={manageDataOperation.source || ""} testnet={props.testnet} variant="short" />}
+          value={<CopyableAddress address={manageDataOperation.source || props.transaction.source} testnet={props.testnet} variant="short" />}
         />
       </SummaryItem>
       {maxTime ? (
@@ -223,7 +222,7 @@ interface TransactionSummaryProps {
   paymentSummaryIsEstimated?: boolean
 }
 
-function TransactionSummary(props: TransactionSummaryProps) {
+function DetailedTransactionSummary(props: TransactionSummaryProps) {
   const allTxSources = getAllSources(props.transaction)
   const { accounts } = React.useContext(AccountsContext)
   const accountDataSet = useLiveAccountDataSet(allTxSources, props.testnet)
@@ -249,12 +248,7 @@ function TransactionSummary(props: TransactionSummaryProps) {
     return props.signatureRequest && isPotentiallyDangerousTransaction(props.transaction, trustedKeys)
   }, [accounts, props.signatureRequest, props.transaction])
 
-  const wideScreen = useMediaQuery("(min-width:900px)")
-  const widthStyling = wideScreen ? { maxWidth: 700, minWidth: 320 } : { minWidth: "66vw" }
-
-  return isStellarWebAuthTransaction(props.transaction) ? (
-    <WebAuthTransactionSummary style={widthStyling} testnet={props.testnet} transaction={props.transaction} />
-  ) : (
+  return (
     <DefaultTransactionSummary
       {...props}
       accountData={accountData}
@@ -262,6 +256,19 @@ function TransactionSummary(props: TransactionSummaryProps) {
       showHash={props.showHash}
       showSigners={showSigners}
     />
+  )
+}
+
+function TransactionSummary(props: TransactionSummaryProps) {
+  const { t } = useTranslation()
+  const { allowed, webAuth } = reviewWebAuth(props.signatureRequest, props.transaction, props.account)
+  if (!allowed) {
+    return <Typography color="error">{t("transaction-request.transaction.error.web-auth")}</Typography>
+  }
+  return webAuth ? (
+    <WebAuthTransactionSummary testnet={props.testnet} transaction={props.transaction} webAuth={webAuth} />
+  ) : (
+    <DetailedTransactionSummary {...props} />
   )
 }
 

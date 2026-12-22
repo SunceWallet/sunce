@@ -31,7 +31,7 @@ import { InlineErrorBoundary, HideOnError } from "~Generic/components/ErrorBound
 import { DialogsContext } from "~App/contexts/dialogs"
 import { TransactionRequestContext } from "~App/contexts/transactionRequest"
 import { WalletConnectContext } from "~App/contexts/walletConnect"
-import { isStellarUri, parseStellarUri, StellarUriType } from "@suncewallet/stellar-uri"
+import { isStellarUri } from "@suncewallet/stellar-uri"
 import { isPublicKey, isStellarAddress } from "~Generic/lib/stellar-address"
 import QRImportDialog from "~Generic/components/QRImport"
 import { isWalletConnectURI } from "~WalletConnect/lib/stellar"
@@ -136,7 +136,7 @@ const AccountPageContent = React.memo(function AccountPageContent(props: Account
   )
 
   const { openSavedAddresses, openHiddenSenders } = React.useContext(DialogsContext)
-  const { setURI } = React.useContext(TransactionRequestContext)
+  const { openURI } = React.useContext(TransactionRequestContext)
   const walletConnect = React.useContext(WalletConnectContext)
 
   const showAccountCreation =
@@ -344,13 +344,9 @@ const AccountPageContent = React.memo(function AccountPageContent(props: Account
 
       // Handle SEP-07 URIs (both Pay and Transaction)
       if (isStellarUri(data)) {
-        const stellarUri = parseStellarUri(data)
-        if (stellarUri.operation === StellarUriType.Pay || stellarUri.operation === StellarUriType.Transaction) {
-          // Set the URI in the TransactionRequestContext to trigger the existing SEP-07 dialog
-          setURI(stellarUri)
-          closeQRScanner()
-          return
-        }
+        void openURI(data)
+        closeQRScanner()
+        return
       }
 
       // Handle plain address or Kraken-style URI (<destination>?dt=<memoid>)
@@ -367,7 +363,7 @@ const AccountPageContent = React.memo(function AccountPageContent(props: Account
       trackError(new Error(`Unrecognized QR code format: ${data}`))
       closeQRScanner()
     },
-    [closeQRScanner, props.account, setURI, walletConnect]
+    [closeQRScanner, openURI, props.account, walletConnect]
   )
 
   const creationTitle = props.testnet
