@@ -15,7 +15,8 @@ expose(Messages.ShowNotification, localNotification => {
   return new Promise<void>(resolve => {
     const notification = new Notification({
       body: localNotification.text,
-      ...localNotification
+      ...localNotification,
+      id: localNotification.id?.toString()
     })
 
     notification.show()
