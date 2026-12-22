@@ -114,3 +114,4 @@ jobs:
           run: npm run ${{ matrix.script }}
           env:
             GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+            VITE_WALLETCONNECT_PROJECT_ID: ${{ secrets.WALLETCONNECT_PROJECT_ID }}
