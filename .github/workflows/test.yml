@@ -1,0 +1,29 @@
+name: Test
+
+on:
+  pull_request:
+    branches: [master]
+  push:
+    branches: [master]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci --ignore-scripts
+
+      # Not `npm test`: its `tsc --noEmit` step already fails on master.
+      - run: npx vitest run --dir src
+
+      # Also runs the post-build checks on the production bundle.
+      - run: npm run build:web
