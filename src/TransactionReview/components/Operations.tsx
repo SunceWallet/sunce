@@ -466,21 +466,31 @@ function ManageOfferOperation(props: ManageOfferOperationProps) {
     />
   )
 
+  const [unitAsset, priceAsset] = action === "buy" ? [buying, selling] : [selling, buying]
+
   return (
     <SummaryItem heading={props.hideHeading ? undefined : getOperationTitle(props.operation)}>
       {action === "buy" ? buyField : sellField}
       {action === "buy" ? sellField : buyField}
       <SummaryDetailsField
-        fullWidth
-        label={t("trading.trading-price.label", { unit: action === "buy" ? buying.code : selling.code })}
-        value={
-          <OfferValue
-            assetCode={action === "buy" ? selling.code : buying.code}
-            previous={previous?.price}
-            value={values.price}
-          />
-        }
+        fullWidth={isTinyScreen}
+        label={t("trading.trading-price.label", { unit: unitAsset.code })}
+        value={<OfferValue assetCode={priceAsset.code} previous={previous?.price} value={values.price} />}
       />
+      {/* Transactions created elsewhere can have a price of zero */}
+      {values.price.gt(0) ? (
+        <SummaryDetailsField
+          fullWidth={isTinyScreen}
+          label={t("trading.trading-price.label", { unit: priceAsset.code })}
+          value={
+            <OfferValue
+              assetCode={unitAsset.code}
+              previous={previous && BigNumber(1).div(previous.price)}
+              value={BigNumber(1).div(values.price)}
+            />
+          }
+        />
+      ) : null}
     </SummaryItem>
   )
 }
