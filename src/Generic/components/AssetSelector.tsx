@@ -143,21 +143,13 @@ function AssetSelector(props: AssetSelectorProps) {
         requestAnimationFrame(() => setOpen(true))
         return
       }
-      const matchingAsset = assets.find(asset => asset.equals(child.props.asset))
-
-      if (matchingAsset) {
-        if (onChange) {
-          setSearchFieldValue("")
-          onChange(matchingAsset)
-        }
-      } else {
-        // tslint:disable-next-line no-console
-        console.error(
-          `Invariant violation: Trustline ${child.props.asset.getCode()} selected, but no matching asset found.`
-        )
+      // the search field's menu item has no asset
+      if (child.props.asset && onChange) {
+        setSearchFieldValue("")
+        onChange(child.props.asset)
       }
     },
-    [assets, onChange]
+    [onChange]
   )
 
   const [searchFieldValue, setSearchFieldValue] = React.useState("")
