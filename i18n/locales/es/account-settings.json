@@ -103,7 +103,7 @@
     },
     "preset-description": {
       "m-out-of-n": "Agregar o quitar firmantes de la cuenta. Cualquier firma autorizará las transacciones. ",
-      "m-out-of-n_plural": "Agregar o quitar firmantes de la cuenta. {{ count }} firmas autorizarán las transacciones",
+      "m-out-of-n_other": "Agregar o quitar firmantes de la cuenta. {{ count }} firmas autorizarán las transacciones",
       "one-out-of-n": "Agregar o quitar firmantes de la cuenta. Cualquier firmante puede autorizar transacciones.",
       "single-signature": "Escoge la clave que será la firma única de la cuenta."
     },

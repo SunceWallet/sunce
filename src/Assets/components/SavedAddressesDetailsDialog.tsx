@@ -71,10 +71,10 @@ function SavedAddressDetailsDialog(props: SavedAddressDetailsDialogProps) {
             style: { textOverflow: "ellipsis" }
           }}
           inputRef={form.register({
-            required: t<string>("account.saved-address-details.validation.no-address"),
+            required: t("account.saved-address-details.validation.no-address"),
             validate: value =>
               isValidAddress(value) ||
-              t<string>("account.saved-address-details.validation.invalid-address")
+              t("account.saved-address-details.validation.invalid-address")
           })}
           label={form.errors.address ? form.errors.address.message : t("account.saved-address-details.address.label")}
           margin="normal"
@@ -92,7 +92,7 @@ function SavedAddressDetailsDialog(props: SavedAddressDetailsDialogProps) {
             validate: {
               length: value =>
                 value.length <= 1024 ||
-                t<string>("account.saved-address-details.validation.label-too-long", { max: 1024 })
+                t("account.saved-address-details.validation.label-too-long", { max: 1024 })
             }
           })}
           onChange={event => {

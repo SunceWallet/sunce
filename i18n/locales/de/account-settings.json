@@ -103,7 +103,7 @@
     },
     "preset-description": {
       "m-out-of-n": "Fügen Sie Signer hinzu oder entfernen Sie diese. Eine einzelne Signatur autorisiert Transaktionen.",
-      "m-out-of-n_plural": "Fügen Sie Signer hinzu oder entfernen Sie diese. {{ count }} Signaturen autorisieren Transaktionen.",
+      "m-out-of-n_other": "Fügen Sie Signer hinzu oder entfernen Sie diese. {{ count }} Signaturen autorisieren Transaktionen.",
       "one-out-of-n": "Fügen Sie Signer hinzu oder entfernen Sie diese. Jeder einzelne Signer kann Transaktionen autorisieren.",
       "single-signature": "Wählen Sie den Schlüssel, der als einziger Signer des Kontos fungieren soll."
     },

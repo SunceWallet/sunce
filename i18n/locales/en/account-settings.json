@@ -103,7 +103,7 @@
     },
     "preset-description": {
       "m-out-of-n": "Add or remove signers from the account. Any single signature will authorize transactions.",
-      "m-out-of-n_plural": "Add or remove signers from the account. {{ count }} signatures will authorize transactions.",
+      "m-out-of-n_other": "Add or remove signers from the account. {{ count }} signatures will authorize transactions.",
       "one-out-of-n": "Add or remove signers from the account. Any single signer can authorize transactions.",
       "single-signature": "Choose the key that should be the account's single signer."
     },

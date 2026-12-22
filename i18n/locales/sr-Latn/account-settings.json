@@ -103,7 +103,8 @@
     },
     "preset-description": {
       "m-out-of-n": "Dodaj ili ukloni potpisnike sa računa. Bilo koji potpis će autorizovati transakcije.",
-      "m-out-of-n_plural": "Dodaj ili ukloni potpisnike sa računa. Potrebno je {{count}} potpisa za autorizaciju transakcija.",
+      "m-out-of-n_few": "Dodaj ili ukloni potpisnike sa računa. Potrebno je {{count}} potpisa za autorizaciju transakcija.",
+      "m-out-of-n_other": "Dodaj ili ukloni potpisnike sa računa. Potrebno je {{count}} potpisa za autorizaciju transakcija.",
       "one-out-of-n": "Dodaj ili ukloni potpisnike sa računa. Svaki pojedinačni potpisnik može autorizovati transakcije.",
       "single-signature": "Izaberi ključ koji će biti jedini potpisnik računa."
     },

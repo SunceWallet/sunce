@@ -240,12 +240,12 @@ const PaymentForm = React.memo(function PaymentForm(props: PaymentFormProps) {
           endAdornment: !Boolean(preselectedParams?.destination) ? qrReaderAdornment : undefined
         }}
         inputRef={form.register({
-          required: t<string>("payment.validation.no-destination"),
+          required: t("payment.validation.no-destination"),
           validate: (value) =>
             isPublicKey(value) ||
             isMuxedAddress(value) ||
             isStellarAddress(value) ||
-            t<string>("payment.validation.invalid-destination")
+            t("payment.validation.invalid-destination")
         })}
         label={form.errors.destination ? form.errors.destination.message : t("payment.inputs.destination.label")}
         margin="normal"
@@ -320,15 +320,15 @@ const PaymentForm = React.memo(function PaymentForm(props: PaymentFormProps) {
         disabled={!props.canChangePreselectedParams && !!preselectedParams?.amount}
         error={Boolean(form.errors.amount)}
         inputRef={form.register({
-          required: t<string>("payment.validation.no-price"),
+          required: t("payment.validation.no-price"),
           validate: (value) => {
             if (!form.getValues()["asset"]) {
-              return t<string>("payment.validation.asset-missing")
+              return t("payment.validation.asset-missing")
             }
             if (!isValidAmount(value) || FormBigNumber(value).eq(0)) {
-              return t<string>("payment.validation.invalid-price")
+              return t("payment.validation.invalid-price")
             } else if (!isOwnAsset && FormBigNumber(value).gt(spendableBalance)) {
-              return t<string>("payment.validation.not-enough-funds")
+              return t("payment.validation.not-enough-funds")
             } else {
               return undefined
             }
@@ -378,17 +378,17 @@ const PaymentForm = React.memo(function PaymentForm(props: PaymentFormProps) {
         inputRef={form.register({
           validate: (value) => {
             if (!value && requiredMemoType && memoType !== "none") {
-              return t<string>("payment.validation.memo-required", {
+              return t("payment.validation.memo-required", {
                 destination: matchingWellknownAccount?.name || formValues.destination
               })
             }
-            if (memoType === "id" && !/^\d+$/.test(value)) return t<string>("payment.validation.integer-memo-required")
+            if (memoType === "id" && !/^\d+$/.test(value)) return t("payment.validation.integer-memo-required")
             try {
               createPaymentMemo(memoType, value)
               return true
             } catch (error) {
               return memoType === "text"
-                ? t<string>("payment.validation.memo-too-long")
+                ? t("payment.validation.memo-too-long")
                 : String(error instanceof Error ? error.message : error)
             }
           }

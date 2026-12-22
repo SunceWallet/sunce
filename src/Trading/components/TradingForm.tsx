@@ -152,7 +152,7 @@ function TradingForm(props: Props) {
       if (!expanded) {
         setExpanded(true)
       }
-      return t<string>("trading.validation.invalid-price")
+      return t("trading.validation.invalid-price")
     }
   }, [defaultPrice, expanded, manualPrice, t])
 
@@ -272,13 +272,13 @@ function TradingForm(props: Props) {
             control={form.control}
             name="primaryAsset"
             rules={{
-              required: t<string>("trading.validation.primary-asset-missing")
+              required: t("trading.validation.primary-asset-missing")
             }}
           />
           <TextField
             name="primaryAmountString"
             inputRef={form.register({
-              required: t<string>("trading.validation.primary-amount-missing"),
+              required: t("trading.validation.primary-amount-missing"),
               validate: value => {
                 const amountInvalid = primaryAmount.lt(0) || (value.length > 0 && primaryAmount.eq(0))
                 if (isSellingOwnAsset) return true
@@ -287,9 +287,9 @@ function TradingForm(props: Props) {
                   (props.primaryAction === "buy" && secondaryBalance && secondaryAmount.gt(spendableSecondaryBalance))
 
                 if (amountInvalid) {
-                  return t<string>("trading.validation.invalid-amount")
+                  return t("trading.validation.invalid-amount")
                 } else if (exceedsBalance) {
-                  return t<string>("trading.validation.not-enough-balance")
+                  return t("trading.validation.not-enough-balance")
                 } else {
                   return true
                 }
@@ -357,7 +357,7 @@ function TradingForm(props: Props) {
             }
             control={form.control}
             name="secondaryAsset"
-            rules={{ required: t<string>("trading.validation.secondary-asset-missing") }}
+            rules={{ required: t("trading.validation.secondary-asset-missing") }}
           />
           <ReadOnlyTextfield
             disableUnderline
@@ -412,7 +412,7 @@ function TradingForm(props: Props) {
               rules={{
                 validate: value => {
                   const valid = isValidAmount(value)
-                  return valid || t<string>("trading.validation.invalid-price")
+                  return valid || t("trading.validation.invalid-price")
                 }
               }}
               valueName="manualPrice"

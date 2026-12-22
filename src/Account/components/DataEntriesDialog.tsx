@@ -657,37 +657,37 @@ function DataEntriesEditor(props: DataEntriesEditorProps) {
   const getRowIssueMessage = React.useCallback(
     (issue: DataEntryRowIssue) => {
       if (issue.type === "name-required") {
-        return t<string>("account.data-entries.validation.name-required")
+        return t("account.data-entries.validation.name-required")
       }
 
       if (issue.type === "name-length") {
-        return t<string>("account.data-entries.validation.name-length", { max: issue.max })
+        return t("account.data-entries.validation.name-length", { max: issue.max })
       }
 
       if (issue.type === "name-ascii") {
-        return t<string>("account.data-entries.validation.name-ascii")
+        return t("account.data-entries.validation.name-ascii")
       }
 
       if (issue.type === "value-required") {
-        return t<string>("account.data-entries.validation.value-required")
+        return t("account.data-entries.validation.value-required")
       }
 
       if (issue.type === "invalid-base64") {
-        return t<string>("account.data-entries.validation.invalid-base64")
+        return t("account.data-entries.validation.invalid-base64")
       }
 
       if (issue.type === "value-too-large") {
-        return t<string>("account.data-entries.validation.value-too-large", {
+        return t("account.data-entries.validation.value-too-large", {
           actual: issue.actual,
           max: issue.limit
         })
       }
 
       if (issue.type === "duplicate-existing") {
-        return t<string>("account.data-entries.validation.duplicate-existing")
+        return t("account.data-entries.validation.duplicate-existing")
       }
 
-      return t<string>("account.data-entries.validation.duplicate-new")
+      return t("account.data-entries.validation.duplicate-new")
     },
     [t]
   )
@@ -695,7 +695,7 @@ function DataEntriesEditor(props: DataEntriesEditorProps) {
   const getGeneralIssueMessage = React.useCallback(
     (issue: DataEntryGeneralIssue) => {
       if (issue.type === "subentries-limit") {
-        return t<string>("account.data-entries.validation.subentries-limit", {
+        return t("account.data-entries.validation.subentries-limit", {
           additions: issue.additionsCount,
           excess: issue.excess,
           max: issue.maxAdditionsBySubentries
@@ -703,7 +703,7 @@ function DataEntriesEditor(props: DataEntriesEditorProps) {
       }
 
       if (issue.type === "operations-limit") {
-        return t<string>("account.data-entries.validation.operations-limit", {
+        return t("account.data-entries.validation.operations-limit", {
           excess: issue.excess,
           max: issue.maxOperations,
           operations: issue.operationCount
@@ -711,13 +711,13 @@ function DataEntriesEditor(props: DataEntriesEditorProps) {
       }
 
       if (issue.type === "xlm-additions-limit") {
-        return t<string>("account.data-entries.validation.xlm-additions-limit", {
+        return t("account.data-entries.validation.xlm-additions-limit", {
           additions: issue.additionsCount,
           max: issue.maxAdditionsByXLM
         })
       }
 
-      return t<string>("account.data-entries.validation.insufficient-xlm")
+      return t("account.data-entries.validation.insufficient-xlm")
     },
     [t]
   )
@@ -725,22 +725,22 @@ function DataEntriesEditor(props: DataEntriesEditorProps) {
   const getStatusText = React.useCallback(
     (status: DataEntryStatus) => {
       if (status === "new") {
-        return t<string>("account.data-entries.status.new")
+        return t("account.data-entries.status.new")
       }
 
       if (status === "updated") {
-        return t<string>("account.data-entries.status.updated")
+        return t("account.data-entries.status.updated")
       }
 
       if (status === "deleted") {
-        return t<string>("account.data-entries.status.deleted")
+        return t("account.data-entries.status.deleted")
       }
 
       if (status === "invalid") {
-        return t<string>("account.data-entries.status.invalid")
+        return t("account.data-entries.status.invalid")
       }
 
-      return t<string>("account.data-entries.status.unchanged")
+      return t("account.data-entries.status.unchanged")
     },
     [t]
   )
@@ -893,7 +893,7 @@ function DataEntriesEditor(props: DataEntriesEditorProps) {
     updates: analysis.updatesCount
   })
 
-  const encodingTitle = t<string>("account.data-entries.field.encoding")
+  const encodingTitle = t("account.data-entries.field.encoding")
 
   return (
     <>
@@ -1041,7 +1041,7 @@ function DataEntriesEditor(props: DataEntriesEditorProps) {
                 <div className={classes.statusMeta}>
                   {typeof byteCount === "number" ? (
                     <Typography className={classes.statusText}>
-                      {t<string>("account.data-entries.hint.bytes", { count: byteCount })}
+                      {t("account.data-entries.hint.bytes", { count: byteCount })}
                     </Typography>
                   ) : null}
                   <Typography
@@ -1051,8 +1051,8 @@ function DataEntriesEditor(props: DataEntriesEditorProps) {
                     title={encodingTitle}
                   >
                     {row.valueMode === "text"
-                      ? t<string>("account.data-entries.encoding.text-short")
-                      : t<string>("account.data-entries.encoding.base64")}
+                      ? t("account.data-entries.encoding.text-short")
+                      : t("account.data-entries.encoding.base64")}
                   </Typography>
                 </div>
               </div>
@@ -1127,7 +1127,7 @@ function DataEntriesEditor(props: DataEntriesEditorProps) {
                 <div className={classes.statusMeta}>
                   {typeof byteCount === "number" ? (
                     <Typography className={classes.statusText}>
-                      {t<string>("account.data-entries.hint.bytes", { count: byteCount })}
+                      {t("account.data-entries.hint.bytes", { count: byteCount })}
                     </Typography>
                   ) : null}
                   <Typography
@@ -1136,8 +1136,8 @@ function DataEntriesEditor(props: DataEntriesEditorProps) {
                     title={encodingTitle}
                   >
                     {row.valueMode === "text"
-                      ? t<string>("account.data-entries.encoding.text-short")
-                      : t<string>("account.data-entries.encoding.base64")}
+                      ? t("account.data-entries.encoding.text-short")
+                      : t("account.data-entries.encoding.base64")}
                   </Typography>
                 </div>
               </div>
@@ -1207,7 +1207,7 @@ function DataEntriesEditor(props: DataEntriesEditorProps) {
                 const bytes = parsed?.bytes?.length
                 return typeof bytes === "number" ? (
                   <Typography className={classes.statusText}>
-                    {t<string>("account.data-entries.hint.bytes", { count: bytes })}
+                    {t("account.data-entries.hint.bytes", { count: bytes })}
                   </Typography>
                 ) : null
               })()}
@@ -1227,8 +1227,8 @@ function DataEntriesEditor(props: DataEntriesEditorProps) {
                 title={encodingTitle}
               >
                 {newEntry.valueMode === "text"
-                  ? t<string>("account.data-entries.encoding.text-short")
-                  : t<string>("account.data-entries.encoding.base64")}
+                  ? t("account.data-entries.encoding.text-short")
+                  : t("account.data-entries.encoding.base64")}
               </Typography>
             </div>
           </div>

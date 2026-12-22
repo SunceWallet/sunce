@@ -92,7 +92,7 @@ function TradingDialog(props: TradingDialogProps) {
       <HorizontalLayout justifyContent="center" margin="16px 0 0">
         <Box maxWidth={isMobile ? 500 : 640} width="100%">
           <Tabs
-            aria-label={t<string>("trading.title")}
+            aria-label={t("trading.title")}
             centered={!isMobile}
             indicatorColor="primary"
             onChange={(_, mode: TradeMode) => selectTradeMode(mode)}
