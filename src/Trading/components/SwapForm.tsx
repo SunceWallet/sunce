@@ -172,11 +172,10 @@ function SwapForm(props: Props) {
   const submitDisabled = Boolean(
     !formComplete || formError || status !== "success" || !quote || isSwapQuoteStale(quote) || pending || priceChanged
   )
-  const assets = props.accountData.balances
 
   const sourceSelector = (
     <AssetSelector
-      assets={assets}
+      accountData={props.accountData}
       disableUnderline
       showXLM
       testnet={props.account.testnet}
@@ -185,12 +184,11 @@ function SwapForm(props: Props) {
         setSourceAsset(asset)
         setPriceChanged(false)
       }}
-      accountId={props.accountData.account_id}
     />
   )
   const destinationSelector = (
     <AssetSelector
-      assets={assets}
+      accountData={props.accountData}
       disableUnderline
       showXLM
       testnet={props.account.testnet}
@@ -199,7 +197,6 @@ function SwapForm(props: Props) {
         setDestinationAsset(asset)
         setPriceChanged(false)
       }}
-      accountId={props.accountData.account_id}
     />
   )
 

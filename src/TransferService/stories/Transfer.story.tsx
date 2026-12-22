@@ -18,6 +18,7 @@ import { useWithdrawalState } from "../hooks/useWithdrawalState"
 import { TransferContent, TransferSidebar } from "../components/TransferContent"
 import WithdrawalProvider from "../components/WithdrawalProvider"
 import { Account } from "~App/contexts/accounts"
+import { AccountData, BalanceLine, createEmptyAccountData } from "~Generic/lib/account"
 
 const eurt = new Asset("EURT", "GAP5LETOV6YIE62YAM56STDANPRDO7ZFDBGSNHJQIYGGKSMOZAHOOS2S")
 const demoAssets = [eurt]
@@ -35,6 +36,20 @@ const account: Account = {
   signTransaction() {
     throw Error("Just a mock.")
   }
+}
+
+const accountData: AccountData = {
+  ...createEmptyAccountData(account.accountID),
+  balances: [
+    {
+      asset_type: "credit_alphanum4",
+      asset_code: eurt.getCode(),
+      asset_issuer: eurt.getIssuer(),
+      balance: "100.0000000",
+      buying_liabilities: "0.0000000",
+      selling_liabilities: "0.0000000"
+    } as BalanceLine
+  ]
 }
 
 const transferServer: TransferServer = {
@@ -97,6 +112,7 @@ function WithdrawalDemoState(props: { state: TransferState }) {
         <DesktopTwoColumns>
           <TransferContent
             account={account}
+            accountData={accountData}
             assetTransferInfos={assetTransferInfos}
             onClose={action("close dialog")}
             sendTransaction={action("send transaction") as any}

@@ -2,6 +2,7 @@ import { AssetTransferInfo } from "@suncewallet/stellar-transfer"
 import React from "react"
 import { Asset, Transaction } from "@stellar/stellar-sdk"
 import { Account } from "~App/contexts/accounts"
+import { AccountData } from "~Generic/lib/account"
 import { CustomError } from "~Generic/lib/errors"
 import { RefStateObject } from "~Generic/hooks/userinterface"
 import DepositSuccess from "./DepositSuccess"
@@ -17,6 +18,7 @@ import { TransferState } from "../util/statemachine"
 
 interface TransferContentProps {
   account: Account
+  accountData: AccountData
   active?: boolean
   assetTransferInfos: AssetTransferInfo[]
   dialogActionsRef?: RefStateObject
@@ -34,6 +36,7 @@ export const TransferContent = React.memo(function TransferContent(props: Transf
   if (state.step === "initial") {
     return (
       <TransferInitial
+        accountData={props.accountData}
         assetTransferInfos={assetTransferInfos}
         dialogActionsRef={props.dialogActionsRef}
         state={state}

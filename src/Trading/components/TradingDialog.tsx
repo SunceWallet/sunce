@@ -136,7 +136,6 @@ function TradingDialog(props: TradingDialogProps) {
               initialPrimaryAsset={preselectedAsset}
               primaryAction={tradeMode}
               sendTransaction={props.sendTransaction}
-              trustlines={trustlines}
             />
           )}
         </React.Suspense>
@@ -150,8 +149,7 @@ function TradingDialog(props: TradingDialogProps) {
       props.account,
       props.sendTransaction,
       t,
-      tradeMode,
-      trustlines
+      tradeMode
     ]
   )
 

@@ -5,9 +5,10 @@ import ListItemText from "@material-ui/core/ListItemText"
 import MenuItem from "@material-ui/core/MenuItem"
 import TextField, { TextFieldProps } from "@material-ui/core/TextField"
 import { makeStyles } from "@material-ui/core/styles"
+import { SingleBalance } from "~Account/components/AccountBalances"
 import AssetLogo from "~Assets/components/AssetLogo"
-import { BalanceLine } from "~Generic/lib/account"
-import { balancelineToAsset, stringifyAsset } from "../lib/stellar"
+import { AccountData } from "~Generic/lib/account"
+import { balancelineToAsset, getAccountMinimumBalance, getSpendableBalance, stringifyAsset } from "../lib/stellar"
 import { sortBalances } from "~Generic/lib/balances"
 import { useAssetSettings } from "~Generic/hooks/useAssetSettings"
 import { ListSubheader } from "@material-ui/core"
@@ -33,7 +34,9 @@ const useAssetItemStyles = makeStyles(theme => ({
 
 interface AssetItemProps {
   asset: Asset
+  balance: string
   disabled?: boolean
+  isOwnAsset: boolean
   testnet: boolean
   // key + value props are expected here from React/Material-ui validation mechanisms
   key: string
@@ -44,14 +47,15 @@ interface AssetItemProps {
 const AssetItem = React.memo(
   React.forwardRef(function AssetItem(props: AssetItemProps, ref: React.Ref<HTMLLIElement>) {
     const classes = useAssetItemStyles()
-    const { testnet, ...reducedProps } = props
+    const { balance, isOwnAsset, testnet, ...reducedProps } = props
 
     return (
       <MenuItem {...reducedProps} key={props.key} ref={ref} value={props.value}>
         <ListItemIcon className={classes.icon}>
           <AssetLogo asset={props.asset} className={classes.logo} testnet={props.testnet} />
         </ListItemIcon>
-        <ListItemText>{props.asset.getCode()}</ListItemText>
+        <ListItemText primaryTypographyProps={{ display: "block", noWrap: true }}>{props.asset.getCode()}</ListItemText>
+        <SingleBalance assetCode="" balance={balance} showInfinity={isOwnAsset} style={{ flexShrink: 0, marginLeft: 16 }} />
       </MenuItem>
     )
   })
@@ -78,8 +82,8 @@ const useAssetSelectorStyles = makeStyles({
 })
 
 interface AssetSelectorProps {
+  accountData: AccountData
   autoFocus?: TextFieldProps["autoFocus"]
-  assets: (Asset | BalanceLine)[]
   children?: React.ReactNode
   className?: string
   disabled?: boolean
@@ -94,22 +98,34 @@ interface AssetSelectorProps {
   onChange?: (asset: Asset) => void
   showXLM?: boolean
   style?: React.CSSProperties
-  accountId: string
   testnet: boolean
   value?: Asset
 }
 
 function AssetSelector(props: AssetSelectorProps) {
-  const { onChange } = props
+  const { accountData, onChange } = props
   const classes = useAssetSelectorStyles()
-  const { assetSettings } = useAssetSettings(props.accountId)
+  const { assetSettings } = useAssetSettings(accountData.account_id)
 
   const assets = React.useMemo(
-    () => sortBalances(props.assets, assetSettings).map(asset =>
-      "code" in asset && "issuer" in asset ? (asset as Asset) : balancelineToAsset(asset)
-    ),
-    [props.assets]
+    () => sortBalances(accountData.balances, assetSettings).map(balancelineToAsset),
+    [accountData.balances, assetSettings]
   )
+
+  const spendableBalances = React.useMemo(() => {
+    const minimumBalance = getAccountMinimumBalance(accountData)
+    return new Map(
+      accountData.balances.map(line => {
+        const spendable = getSpendableBalance(minimumBalance, line)
+        return [stringifyAsset(line), spendable.gt(0) ? spendable.toFixed(7) : "0"]
+      })
+    )
+  }, [accountData])
+
+  const getBalanceProps = (asset: Asset) => ({
+    balance: spendableBalances.get(stringifyAsset(asset)) || "0",
+    isOwnAsset: asset.getIssuer() === accountData.account_id
+  })
 
   const { t } = useTranslation()
 
@@ -117,11 +133,11 @@ function AssetSelector(props: AssetSelectorProps) {
 
   const visibleAssets = React.useMemo(() => {
     return assets.filter(asset => assetSettings[stringifyAsset(asset)]?.visibility !== "hidden")
-  }, [props.assets, assetSettings])
+  }, [assets, assetSettings])
 
   const hiddenAssets = React.useMemo(() => {
     return assets.filter(asset => assetSettings[stringifyAsset(asset)]?.visibility === "hidden")
-  }, [props.assets, assetSettings])
+  }, [assets, assetSettings])
 
   const hiddenAssetSelected = React.useMemo(() =>
     !!props.value && !!hiddenAssets.find(a => a.getCode() === props.value?.getCode())
@@ -229,6 +245,7 @@ function AssetSelector(props: AssetSelectorProps) {
       {visibleAndFilteredAssets
         .map(asset => (
           <AssetItem
+            {...getBalanceProps(asset)}
             asset={asset}
             disabled={props.disabledAssets && props.disabledAssets.some(someAsset => someAsset.equals(asset))}
             key={stringifyAsset(asset)}
@@ -238,6 +255,7 @@ function AssetSelector(props: AssetSelectorProps) {
         ))}
       {props.showXLM && matchesSearch(Asset.native()) ? (
         <AssetItem
+          {...getBalanceProps(Asset.native())}
           asset={Asset.native()}
           disabled={props.disabledAssets && props.disabledAssets.some(someAsset => someAsset.isNative())}
           key={stringifyAsset(Asset.native())}
@@ -254,6 +272,7 @@ function AssetSelector(props: AssetSelectorProps) {
           .filter(matchesSearch)
           .map(asset => (
             <AssetItem
+              {...getBalanceProps(asset)}
               asset={asset}
               disabled={props.disabledAssets && props.disabledAssets.some(someAsset => someAsset.equals(asset))}
               key={stringifyAsset(asset)}
