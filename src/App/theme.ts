@@ -15,7 +15,9 @@ export const brandColor = {
   light: "#f8e091"
 }
 
-export const primaryBackground = "linear-gradient(to left bottom, #ebbe2c, #d6a400)"
+// On Android the whole top edge has to match the status bar color set in cordova/config/config.template
+const gradientDirection = import.meta.env.VITE_PLATFORM === "android" ? "to bottom" : "to left bottom"
+export const primaryBackground = `linear-gradient(${gradientDirection}, #ebbe2c, #d6a400)`
 export const primaryBackgroundColor = "#f8ab5e"
 
 export const warningColor = amber["500"]
