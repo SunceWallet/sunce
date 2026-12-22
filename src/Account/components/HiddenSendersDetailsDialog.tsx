@@ -70,10 +70,10 @@ function HiddenSendersDetailsDialog(props: HiddenSendersDetailsDialogProps) {
             style: { textOverflow: "ellipsis" }
           }}
           inputRef={form.register({
-            required: t<string>("account.hidden-senders-details.validation.no-address"),
+            required: t("account.hidden-senders-details.validation.no-address"),
             validate: value =>
               isValidAddress(value) ||
-              t<string>("account.hidden-senders-details.validation.invalid-address")
+              t("account.hidden-senders-details.validation.invalid-address")
           })}
           label={form.errors.address ? form.errors.address.message : t("account.hidden-senders-details.address.label")}
           margin="normal"
@@ -91,7 +91,7 @@ function HiddenSendersDetailsDialog(props: HiddenSendersDetailsDialogProps) {
             validate: {
               length: value =>
                 value.length <= 1024 ||
-                t<string>("account.hidden-senders-details.validation.label-too-long", { max: 1024 })
+                t("account.hidden-senders-details.validation.label-too-long", { max: 1024 })
             }
           })}
           onChange={event => {

@@ -147,7 +147,7 @@ function SwapForm(props: Props) {
     }
   }, [primarySide, quote])
 
-  const invalidAmountError = primaryAmountInvalid ? t<string>("trading.swap.validation.invalid-amount") : undefined
+  const invalidAmountError = primaryAmountInvalid ? t("trading.swap.validation.invalid-amount") : undefined
   const sourceAmountForBalanceCheck =
     primarySide === "source" && primaryAmountIsValid ? sourceAmount : quote?.sourceAmount
   const sourceAmountExceedsBalance = Boolean(
@@ -157,13 +157,13 @@ function SwapForm(props: Props) {
     primarySide === "source" && invalidAmountError
       ? invalidAmountError
       : sourceAmountExceedsBalance
-        ? t<string>("trading.swap.validation.not-enough-balance", { asset: assetCode(sourceAsset) })
+        ? t("trading.swap.validation.not-enough-balance", { asset: assetCode(sourceAsset) })
         : undefined
   const destinationAmountError = primarySide === "destination" ? invalidAmountError : undefined
   const swapConstraintError = React.useMemo(() => {
     const receivingCapacity = destinationAsset ? getReceivingCapacity(props.accountData, destinationAsset) : undefined
     if (quote && receivingCapacity && BigNumber(quote.destinationAmount).gt(receivingCapacity)) {
-      return t<string>("trading.swap.validation.receiving-capacity-exceeded", { asset: assetCode(destinationAsset) })
+      return t("trading.swap.validation.receiving-capacity-exceeded", { asset: assetCode(destinationAsset) })
     }
     return undefined
   }, [destinationAsset, props.accountData, quote, t])
@@ -289,7 +289,7 @@ function SwapForm(props: Props) {
     const destinationAssetCode = assetCode(quote.destinationAsset)
     const rate = formatRate(quote)
     return keepAmountAssetTogether(
-      t<string>("trading.swap.quote.rate", {
+      t("trading.swap.quote.rate", {
         sourceAsset: sourceAssetCode,
         rate,
         destinationAsset: destinationAssetCode
@@ -306,7 +306,7 @@ function SwapForm(props: Props) {
   const sourceMaxSendHelperText =
     quote && quote.mode === "strict-receive" && allowedPriceChangeBound && !sourceAmountExceedsBalance
       ? keepAmountAssetTogether(
-          t<string>("trading.swap.inputs.source.max-send-helper", {
+          t("trading.swap.inputs.source.max-send-helper", {
             maxSend: allowedPriceChangeBoundAmount,
             sourceAsset: assetCode(quote.sourceAsset)
           }),
@@ -316,7 +316,7 @@ function SwapForm(props: Props) {
   const destinationMinReceivedHelperText =
     quote && quote.mode === "strict-send" && allowedPriceChangeBound
       ? keepAmountAssetTogether(
-          t<string>("trading.swap.inputs.destination.min-received-helper", {
+          t("trading.swap.inputs.destination.min-received-helper", {
             destinationAsset: assetCode(quote.destinationAsset),
             minReceived: allowedPriceChangeBoundAmount
           }),
@@ -452,7 +452,7 @@ function SwapForm(props: Props) {
               </MenuItem>
             ))}
             <MenuItem disabled style={{ whiteSpace: "normal", maxWidth: isMobile ? undefined : 280 }}>
-              {t<string>("trading.swap.allowed-price-change.helper")}
+              {t("trading.swap.allowed-price-change.helper")}
             </MenuItem>
           </Menu>
           {allowedPriceChange === 0.05 ? (
