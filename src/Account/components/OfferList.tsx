@@ -1,4 +1,3 @@
-import BigNumber from "big.js"
 import React from "react"
 import { Trans, useTranslation } from "react-i18next"
 import { Operation, Horizon, Transaction } from "@stellar/stellar-sdk"
@@ -24,6 +23,7 @@ import { horizonAssetToAsset } from "~Generic/lib/stellar"
 import { createTransaction } from "~Generic/lib/transaction"
 import { HorizontalLayout } from "~Layout/components/Box"
 import { List } from "~Layout/components/List"
+import { getOfferAction, getOfferAmounts } from "~Trading/lib/offer"
 import TransactionSender from "~Transaction/components/TransactionSender"
 import { SingleBalance } from "./AccountBalances"
 
@@ -64,7 +64,6 @@ function createDismissalTransaction(
 }
 
 interface OfferListItemProps {
-  accountPublicKey: string
   offer: Horizon.ServerApi.OfferRecord
   onCancel: () => void
   onEdit: () => void
@@ -74,6 +73,8 @@ interface OfferListItemProps {
 const OfferListItem = React.memo(function OfferListItem(props: OfferListItemProps) {
   const buying = horizonAssetToAsset(props.offer.buying)
   const selling = horizonAssetToAsset(props.offer.selling)
+  const action = getOfferAction(props.offer)
+  const { buyAmount, price, sellAmount } = getOfferAmounts(props.offer, action)
   const isSmallScreen = useIsMobile()
   const { t } = useTranslation()
   return (
@@ -87,23 +88,20 @@ const OfferListItem = React.memo(function OfferListItem(props: OfferListItemProp
       </ListItemIcon>
       <ListItemText
         primary={
-          // Horizon seems to always returns open offers in the format of us
-          // on the seller side, no matter if we submitted a buy or sell order,
-          // so we use the philosophy "i never 'sell XLM', 'i buy the <other asset>'"
-          props.offer.seller === props.accountPublicKey && !selling.isNative() ? (
+          action === "sell" ? (
             <span style={{ fontWeight: "bold" }}>
               <Trans i18nKey="account.transactions.offer-list.text.sell">
                 Sell
                 <SingleBalance
                   assetCode={selling.getCode()}
-                  balance={props.offer.amount}
+                  balance={sellAmount}
                   inline
                   style={{ marginLeft: "0.35em", marginRight: "0.35em" }}
                 />
                 for
                 <SingleBalance
                   assetCode={buying.getCode()}
-                  balance={String(BigNumber(props.offer.amount).mul(props.offer.price))}
+                  balance={buyAmount}
                   inline
                   style={{ marginLeft: "0.35em", marginRight: "0.35em" }}
                 />
@@ -115,14 +113,14 @@ const OfferListItem = React.memo(function OfferListItem(props: OfferListItemProp
                 Buy
                 <SingleBalance
                   assetCode={buying.getCode()}
-                  balance={String(BigNumber(props.offer.amount).mul(props.offer.price))}
+                  balance={buyAmount}
                   inline
                   style={{ marginLeft: "0.35em", marginRight: "0.35em" }}
                 />
                 for
                 <SingleBalance
                   assetCode={selling.getCode()}
-                  balance={props.offer.amount}
+                  balance={sellAmount}
                   inline
                   style={{ marginLeft: "0.35em", marginRight: "0.35em" }}
                 />
@@ -133,6 +131,9 @@ const OfferListItem = React.memo(function OfferListItem(props: OfferListItemProp
         primaryTypographyProps={{
           style: { overflow: "hidden", textOverflow: "ellipsis" }
         }}
+        secondary={`${t("trading.trading-price.label", {
+          unit: (action === "buy" ? buying : selling).getCode()
+        })}: ${price.round(7).toFixed()} ${(action === "buy" ? selling : buying).getCode()}`}
         style={{ paddingRight: isSmallScreen ? 0 : undefined }}
       />
       <ListItemText
@@ -246,7 +247,6 @@ function OfferList(props: Props & { sendTransaction: (tx: Transaction) => Promis
       {offerHistory.offers.map(offer => (
         <OfferListItem
           key={offer.id}
-          accountPublicKey={props.account.accountID}
           offer={offer}
           onCancel={() => onCancel(offer)}
           onEdit={() => props.onEdit(offer)}

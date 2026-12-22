@@ -3,7 +3,7 @@ import { Asset, Horizon, Keypair, Operation } from "@stellar/stellar-sdk"
 import { describe, expect, test } from "vitest"
 import { AccountData } from "~Generic/lib/account"
 import { getAccountMinimumBalance, getSpendableBalance } from "~Generic/lib/stellar"
-import { getOfferFormValues, releaseOffer } from "./offer"
+import { getOfferAmounts, getOfferFormValues, releaseOffer } from "./offer"
 
 const issuer = Keypair.random().publicKey()
 const token = new Asset("TOK", issuer)
@@ -14,6 +14,17 @@ function createOffer(selling: object, buying: object, amount: string, n: number,
   const price = BigNumber(n).div(d).toFixed(7)
   return { id: "123", amount, buying, price, price_r: { n, d }, selling } as Horizon.ServerApi.OfferRecord
 }
+
+describe("getOfferAmounts", () => {
+  test("denotes the price in the asset that is not bought or sold", () => {
+    const offer = createOffer(native, credit, "450.0000000", 1, 3)
+    const format = (action: "buy" | "sell") =>
+      Object.values(getOfferAmounts(offer, action)).map(value => value.toFixed(7))
+
+    expect(format("buy")).toEqual(["150.0000000", "3.0000000", "450.0000000"])
+    expect(format("sell")).toEqual(["150.0000000", "0.3333333", "450.0000000"])
+  })
+})
 
 describe("getOfferFormValues", () => {
   test("opens an offer selling a token as sell order", () => {

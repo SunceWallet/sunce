@@ -11,11 +11,11 @@ import { useIsSmallMobile } from "~Generic/hooks/userinterface"
 import { AccountData } from "~Generic/lib/account"
 import { formatBalance } from "~Generic/lib/balances"
 import {
-  horizonAssetToAsset,
   stringifyAssetToReadableString,
   trustlineLimitEqualsUnlimited
 } from "~Generic/lib/stellar"
 import { CopyableAddress } from "~Generic/components/PublicKey"
+import { getOfferAmounts } from "~Trading/lib/offer"
 import { SummaryItem, SummaryDetailsField } from "./SummaryItem"
 import { Account, AccountsContext } from "~App/contexts/accounts"
 import PersonAdd from "@material-ui/icons/PersonAdd"
@@ -393,131 +393,96 @@ function ManageDataOperation(props: ManageDataOperationProps) {
   )
 }
 
+interface OfferValueProps {
+  assetCode: string
+  previous?: BigNumber
+  value: BigNumber
+}
+
+function OfferValue(props: OfferValueProps) {
+  const balance = <SingleBalance assetCode={props.assetCode} balance={props.value} untrimmed />
+
+  return props.previous && props.previous.toFixed(7) !== props.value.toFixed(7) ? (
+    <span>
+      <span style={{ opacity: 0.6 }}>{props.previous.round(7).toFixed()}</span>
+      {" → "}
+      {balance}
+    </span>
+  ) : (
+    balance
+  )
+}
+
 interface ManageOfferOperationProps {
   accountData: AccountData
   hideHeading?: boolean
   operation: Operation.ManageBuyOffer | Operation.ManageSellOffer
   style?: React.CSSProperties
+  submitted: boolean
   testnet: boolean
 }
 
 function ManageOfferOperation(props: ManageOfferOperationProps) {
   const { buying, offerId, selling } = props.operation
+  const getOperationTitle = useOperationTitle()
   const isTinyScreen = useIsSmallMobile()
   const { t } = useTranslation()
 
-  // props.operation.price is for both operations denoted in 1 unit of selling in terms of buying
-
-  const buyAmount =
-    props.operation.type === "manageBuyOffer"
-      ? BigNumber(props.operation.buyAmount)
-      : BigNumber(props.operation.amount).mul(props.operation.price)
-  const sellAmount =
-    props.operation.type === "manageBuyOffer"
-      ? BigNumber(props.operation.buyAmount).mul(props.operation.price)
-      : BigNumber(props.operation.amount)
-
   const { offers } = useLiveAccountOffers(props.accountData.id, props.testnet)
+  const offer = offers.find((someOffer) => String(someOffer.id) === String(offerId))
 
-  if (offerId === "0") {
-    // Offer creation
-    return props.operation.type === "manageBuyOffer" ? (
-      <SummaryItem heading={props.hideHeading ? undefined : t("operations.manage-buy-offer.title.create")}>
-        <SummaryDetailsField
-          fullWidth={isTinyScreen}
-          label={t("operations.manage-offer.summary.buy")}
-          value={<SingleBalance assetCode={buying.code} balance={String(buyAmount)} untrimmed />}
-        />
-        <SummaryDetailsField
-          fullWidth={isTinyScreen}
-          label={t("operations.manage-offer.summary.sell")}
-          value={<SingleBalance assetCode={selling.code} balance={String(sellAmount)} untrimmed />}
-        />
-      </SummaryItem>
-    ) : (
-      <SummaryItem heading={props.hideHeading ? undefined : t("operations.manage-sell-offer.title.create")}>
-        <SummaryDetailsField
-          fullWidth={isTinyScreen}
-          label={t("operations.manage-offer.summary.sell")}
-          value={<SingleBalance assetCode={selling.code} balance={String(sellAmount)} untrimmed />}
-        />
-        <SummaryDetailsField
-          fullWidth={isTinyScreen}
-          label={t("operations.manage-offer.summary.buy")}
-          value={<SingleBalance assetCode={buying.code} balance={String(buyAmount)} untrimmed />}
-        />
-      </SummaryItem>
-    )
-  } else {
-    // Offer edit or deletion; a deletion has no amounts of its own, so show those of the open offer
-    const offer = buyAmount.eq(0) ? offers.find((someOffer) => String(someOffer.id) === String(offerId)) : undefined
-    const heading =
-      props.operation.type === "manageBuyOffer"
-        ? buyAmount.eq(0)
-          ? t("operations.manage-buy-offer.title.delete")
-          : t("operations.manage-buy-offer.title.update")
-        : buyAmount.eq(0)
-          ? t("operations.manage-sell-offer.title.delete")
-          : t("operations.manage-sell-offer.title.update")
+  const action = props.operation.type === "manageBuyOffer" ? "buy" : "sell"
+  const amount = BigNumber(
+    props.operation.type === "manageBuyOffer" ? props.operation.buyAmount : props.operation.amount
+  )
+  // props.operation.price is denoted in 1 unit of the asset that is bought (buy offer) or sold (sell offer)
+  const price = BigNumber(props.operation.price)
+  const openOffer = offer && getOfferAmounts(offer, action)
 
-    return offer ? (
-      props.operation.type === "manageBuyOffer" ? (
-        <SummaryItem heading={props.hideHeading ? undefined : heading}>
-          <SummaryDetailsField
-            label={t("operations.manage-offer.summary.buy")}
-            value={
-              <SingleBalance
-                assetCode={horizonAssetToAsset(offer.buying).getCode()}
-                balance={String(BigNumber(offer.amount).mul(offer.price))}
-              />
-            }
+  // A deletion has no amounts of its own, so show those of the open offer
+  const values =
+    openOffer && amount.eq(0)
+      ? openOffer
+      : {
+          buyAmount: action === "buy" ? amount : amount.mul(price),
+          price,
+          sellAmount: action === "buy" ? amount.mul(price) : amount
+        }
+  // Once submitted, the open offer is not the previous state of this update anymore
+  const previous = props.submitted ? undefined : openOffer
+
+  const buyField = (
+    <SummaryDetailsField
+      fullWidth={isTinyScreen}
+      label={t("operations.manage-offer.summary.buy")}
+      value={<OfferValue assetCode={buying.code} previous={previous?.buyAmount} value={values.buyAmount} />}
+    />
+  )
+  const sellField = (
+    <SummaryDetailsField
+      fullWidth={isTinyScreen}
+      label={t("operations.manage-offer.summary.sell")}
+      value={<OfferValue assetCode={selling.code} previous={previous?.sellAmount} value={values.sellAmount} />}
+    />
+  )
+
+  return (
+    <SummaryItem heading={props.hideHeading ? undefined : getOperationTitle(props.operation)}>
+      {action === "buy" ? buyField : sellField}
+      {action === "buy" ? sellField : buyField}
+      <SummaryDetailsField
+        fullWidth
+        label={t("trading.trading-price.label", { unit: action === "buy" ? buying.code : selling.code })}
+        value={
+          <OfferValue
+            assetCode={action === "buy" ? selling.code : buying.code}
+            previous={previous?.price}
+            value={values.price}
           />
-          <SummaryDetailsField
-            label={t("operations.manage-offer.summary.sell")}
-            value={<SingleBalance assetCode={horizonAssetToAsset(offer.selling).getCode()} balance={offer.amount} />}
-          />
-        </SummaryItem>
-      ) : (
-        <SummaryItem heading={props.hideHeading ? undefined : heading}>
-          <SummaryDetailsField
-            label={t("operations.manage-offer.summary.sell")}
-            value={<SingleBalance assetCode={horizonAssetToAsset(offer.selling).getCode()} balance={offer.amount} />}
-          />
-          <SummaryDetailsField
-            label={t("operations.manage-offer.summary.buy")}
-            value={
-              <SingleBalance
-                assetCode={horizonAssetToAsset(offer.buying).getCode()}
-                balance={String(BigNumber(offer.amount).mul(offer.price))}
-              />
-            }
-          />
-        </SummaryItem>
-      )
-    ) : props.operation.type === "manageBuyOffer" ? (
-      <SummaryItem heading={props.hideHeading ? undefined : heading}>
-        <SummaryDetailsField
-          label={t("operations.manage-offer.summary.buy")}
-          value={<SingleBalance assetCode={buying.code} balance={String(buyAmount)} untrimmed />}
-        />
-        <SummaryDetailsField
-          label={t("operations.manage-offer.summary.sell")}
-          value={<SingleBalance assetCode={selling.code} balance={String(sellAmount)} untrimmed />}
-        />
-      </SummaryItem>
-    ) : (
-      <SummaryItem heading={props.hideHeading ? undefined : heading}>
-        <SummaryDetailsField
-          label={t("operations.manage-offer.summary.sell")}
-          value={<SingleBalance assetCode={selling.code} balance={String(sellAmount)} untrimmed />}
-        />
-        <SummaryDetailsField
-          label={t("operations.manage-offer.summary.buy")}
-          value={<SingleBalance assetCode={buying.code} balance={String(buyAmount)} untrimmed />}
-        />
-      </SummaryItem>
-    )
-  }
+        }
+      />
+    </SummaryItem>
+  )
 }
 
 interface SetOptionsOperationProps {
@@ -695,6 +660,7 @@ interface Props {
   paymentSummaryIsEstimated?: boolean
   operation: Operation
   style?: React.CSSProperties
+  submitted: boolean
   testnet: boolean
   transaction: Transaction
 }
@@ -757,6 +723,7 @@ function OperationListItem(props: Props) {
         hideHeading={hideHeading}
         operation={props.operation}
         style={props.style}
+        submitted={props.submitted}
         testnet={props.testnet}
       />
     )

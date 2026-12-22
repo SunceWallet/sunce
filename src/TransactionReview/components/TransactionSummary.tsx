@@ -112,6 +112,7 @@ function DefaultTransactionSummary(props: DefaultTransactionSummaryProps) {
               : operation
           }
           style={noHPaddingStyle}
+          submitted={Boolean(props.submittedAt)}
           testnet={props.testnet}
           transaction={props.transaction}
         />
