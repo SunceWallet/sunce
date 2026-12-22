@@ -2,12 +2,15 @@ import BigNumber from "big.js"
 import React from "react"
 import { Trans, useTranslation } from "react-i18next"
 import { Operation, Horizon, Transaction } from "@stellar/stellar-sdk"
+import IconButton from "@material-ui/core/IconButton"
 import ListItem from "@material-ui/core/ListItem"
 import ListItemIcon from "@material-ui/core/ListItemIcon"
+import ListItemSecondaryAction from "@material-ui/core/ListItemSecondaryAction"
 import ListItemText from "@material-ui/core/ListItemText"
 import makeStyles from "@material-ui/core/styles/makeStyles"
 import ArrowRightIcon from "@material-ui/icons/ArrowRightAlt"
 import BarChartIcon from "@material-ui/icons/BarChart"
+import CloseIcon from "@material-ui/icons/Close"
 import { Account } from "~App/contexts/accounts"
 import { breakpoints } from "~App/theme"
 import { trackError } from "~App/contexts/notifications"
@@ -63,7 +66,8 @@ function createDismissalTransaction(
 interface OfferListItemProps {
   accountPublicKey: string
   offer: Horizon.ServerApi.OfferRecord
-  onCancel?: () => void
+  onCancel: () => void
+  onEdit: () => void
   style?: React.CSSProperties
 }
 
@@ -71,10 +75,11 @@ const OfferListItem = React.memo(function OfferListItem(props: OfferListItemProp
   const buying = horizonAssetToAsset(props.offer.buying)
   const selling = horizonAssetToAsset(props.offer.selling)
   const isSmallScreen = useIsMobile()
+  const { t } = useTranslation()
   return (
     <ListItem
-      button={Boolean(props.onCancel) as any}
-      onClick={props.onCancel}
+      button
+      onClick={props.onEdit}
       style={{ minHeight: isSmallScreen ? 58 : 72, ...props.style }}
     >
       <ListItemIcon style={{ marginRight: isSmallScreen ? 0 : undefined }}>
@@ -132,7 +137,7 @@ const OfferListItem = React.memo(function OfferListItem(props: OfferListItemProp
       />
       <ListItemText
         primaryTypographyProps={{ align: "right" }}
-        style={{ display: isSmallScreen ? "none" : undefined, flexShrink: 0, paddingRight: 0 }}
+        style={{ display: isSmallScreen ? "none" : undefined, flexShrink: 0, paddingRight: 24 }}
       >
         <HorizontalLayout alignItems="center" inline style={{ fontSize: "1.4rem" }}>
           <b>{selling.getCode()}</b>
@@ -142,6 +147,14 @@ const OfferListItem = React.memo(function OfferListItem(props: OfferListItemProp
           <b>{buying.getCode()}</b>
         </HorizontalLayout>
       </ListItemText>
+      <ListItemSecondaryAction>
+        <IconButton
+          aria-label={t("account.transactions.transaction-list.offer-description.prefix.cancel")}
+          onClick={props.onCancel}
+        >
+          <CloseIcon />
+        </IconButton>
+      </ListItemSecondaryAction>
     </ListItem>
   )
 })
@@ -171,6 +184,7 @@ const LoadMoreOffersListItem = React.memo(function LoadMoreOffersListItem(props:
 
 interface Props {
   account: Account
+  onEdit: (offer: Horizon.ServerApi.OfferRecord) => void
   title: React.ReactNode
 }
 
@@ -235,6 +249,7 @@ function OfferList(props: Props & { sendTransaction: (tx: Transaction) => Promis
           accountPublicKey={props.account.accountID}
           offer={offer}
           onCancel={() => onCancel(offer)}
+          onEdit={() => props.onEdit(offer)}
         />
       ))}
       {offerHistory.olderOffersAvailable ? (

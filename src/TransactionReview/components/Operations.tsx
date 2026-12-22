@@ -449,8 +449,8 @@ function ManageOfferOperation(props: ManageOfferOperationProps) {
       </SummaryItem>
     )
   } else {
-    // Offer edit
-    const offer = offers.find((someOffer) => String(someOffer.id) === String(offerId))
+    // Offer edit or deletion; a deletion has no amounts of its own, so show those of the open offer
+    const offer = buyAmount.eq(0) ? offers.find((someOffer) => String(someOffer.id) === String(offerId)) : undefined
     const heading =
       props.operation.type === "manageBuyOffer"
         ? buyAmount.eq(0)
@@ -498,22 +498,22 @@ function ManageOfferOperation(props: ManageOfferOperationProps) {
       <SummaryItem heading={props.hideHeading ? undefined : heading}>
         <SummaryDetailsField
           label={t("operations.manage-offer.summary.buy")}
-          value={<SingleBalance assetCode={buying.code} balance={String(buyAmount)} />}
+          value={<SingleBalance assetCode={buying.code} balance={String(buyAmount)} untrimmed />}
         />
         <SummaryDetailsField
           label={t("operations.manage-offer.summary.sell")}
-          value={<SingleBalance assetCode={selling.code} balance={String(sellAmount)} />}
+          value={<SingleBalance assetCode={selling.code} balance={String(sellAmount)} untrimmed />}
         />
       </SummaryItem>
     ) : (
       <SummaryItem heading={props.hideHeading ? undefined : heading}>
         <SummaryDetailsField
           label={t("operations.manage-offer.summary.sell")}
-          value={<SingleBalance assetCode={selling.code} balance={String(sellAmount)} />}
+          value={<SingleBalance assetCode={selling.code} balance={String(sellAmount)} untrimmed />}
         />
         <SummaryDetailsField
           label={t("operations.manage-offer.summary.buy")}
-          value={<SingleBalance assetCode={buying.code} balance={String(buyAmount)} />}
+          value={<SingleBalance assetCode={buying.code} balance={String(buyAmount)} untrimmed />}
         />
       </SummaryItem>
     )
