@@ -89,6 +89,7 @@ function TradingForm(props: Props) {
 
   const [expanded, setExpanded] = React.useState(Boolean(props.offerId))
   const [priceMode, setPriceMode] = React.useState<"primary" | "secondary">("secondary")
+  const [convertedPrice, setConvertedPrice] = React.useState<string>()
   const [pending, setPending] = React.useState(false)
 
   const form = useForm<TradingFormValues>({
@@ -153,8 +154,9 @@ function TradingForm(props: Props) {
     primaryAmount.eq(props.initialValues.primaryAmountString) &&
     effectivePrice.toPrecision(15) === BigNumber(props.initialValues.manualPrice).toPrecision(15)
 
-  // the field shows the default price until it is touched
-  const isPriceShown = effectivePrice.gt(0) && (!form.formState.touched.manualPrice || isPositiveAmount(manualPrice))
+  // show the rounded price until another one is entered, the form keeps the exact one
+  const showDefaultPrice = !form.formState.touched.manualPrice || manualPrice === convertedPrice
+  const isPriceShown = effectivePrice.gt(0) && (showDefaultPrice || isPositiveAmount(manualPrice))
   const inversePrice = isPriceShown
     ? (priceMode === "secondary" ? BigNumber(1).div(effectivePrice) : effectivePrice).round(7).toFixed()
     : undefined
@@ -162,7 +164,9 @@ function TradingForm(props: Props) {
   const changePriceMode = (mode: "primary" | "secondary") => {
     // keep the price of the existing offer, only denote it in the other asset
     if (props.offerId && mode !== priceMode && isPositiveAmount(manualPrice)) {
-      form.setValue("manualPrice", BigNumber(1).div(FormBigNumber(manualPrice)).toFixed())
+      const price = BigNumber(1).div(FormBigNumber(manualPrice)).toFixed()
+      form.setValue("manualPrice", price)
+      setConvertedPrice(price)
     }
     setPriceMode(mode)
   }
@@ -419,7 +423,7 @@ function TradingForm(props: Props) {
             <Controller
               as={
                 <TradingPrice
-                  defaultPrice={!form.formState.touched.manualPrice ? defaultPrice : undefined}
+                  defaultPrice={showDefaultPrice ? defaultPrice : undefined}
                   inputError={form.errors.manualPrice && form.errors.manualPrice.message}
                   inversePrice={inversePrice}
                   onSetPriceDenotedIn={changePriceMode}
