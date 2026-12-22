@@ -263,14 +263,13 @@ const PaymentForm = React.memo(function PaymentForm(props: PaymentFormProps) {
         as={
           <AssetSelector
             autoFocus={import.meta.env.VITE_PLATFORM !== "ios" && focused === "asset"}
-            assets={props.accountData.balances}
+            accountData={props.accountData}
             disableUnderline
             disabled={!props.canChangePreselectedParams && Boolean(asset || payStellarUri)}
             showXLM
             style={{ alignSelf: "center" }}
             testnet={props.testnet}
             value={formValues.asset || undefined}
-            accountId={props.accountData.account_id}
           />
         }
         control={form.control}
@@ -283,8 +282,7 @@ const PaymentForm = React.memo(function PaymentForm(props: PaymentFormProps) {
       formValues.asset,
       payStellarUri,
       asset,
-      props.accountData.balances,
-      props.accountData.account_id,
+      props.accountData,
       props.canChangePreselectedParams,
       props.testnet
     ]

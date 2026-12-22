@@ -1,7 +1,7 @@
 import React from "react"
 import { Controller, useForm } from "react-hook-form"
 import { useTranslation } from "react-i18next"
-import { Asset, Horizon, Operation, Transaction } from "@stellar/stellar-sdk"
+import { Asset, Operation, Transaction } from "@stellar/stellar-sdk"
 import Button from "@material-ui/core/Button"
 import ExpansionPanel from "@material-ui/core/ExpansionPanel"
 import ExpansionPanelDetails from "@material-ui/core/ExpansionPanelDetails"
@@ -26,7 +26,6 @@ import { RefStateObject, useIsMobile } from "~Generic/hooks/userinterface"
 import { AccountData } from "~Generic/lib/account"
 import { CustomError } from "~Generic/lib/errors"
 import {
-  balancelineToAsset,
   findMatchingBalanceLine,
   getAccountMinimumBalance,
   getSpendableBalance
@@ -73,7 +72,6 @@ interface Props {
   primaryAction: "buy" | "sell"
   sendTransaction: (transaction: Transaction) => void
   style?: React.CSSProperties
-  trustlines: Horizon.BalanceLineAsset[]
 }
 
 function TradingForm(props: Props) {
@@ -112,8 +110,6 @@ function TradingForm(props: Props) {
 
   const horizon = useHorizon(props.account.testnet)
   const tradePair = useLiveOrderbook(primaryAsset || Asset.native(), secondaryAsset, props.account.testnet)
-
-  const assets = React.useMemo(() => props.trustlines.map(balancelineToAsset), [props.trustlines])
 
   const calculation = useCalculation({
     accountData: props.accountData,
@@ -254,7 +250,7 @@ function TradingForm(props: Props) {
           <Controller
             as={
               <AssetSelector
-                assets={assets}
+                accountData={props.accountData}
                 inputError={form.errors.primaryAsset && form.errors.primaryAsset.message}
                 label={
                   props.primaryAction === "buy"
@@ -266,7 +262,6 @@ function TradingForm(props: Props) {
                 style={{ flexGrow: 1, marginRight: 24, maxWidth: 150, width: "25%" }}
                 testnet={props.account.testnet}
                 value={primaryAsset}
-                accountId={props.accountData.account_id}
               />
             }
             control={form.control}
@@ -341,7 +336,7 @@ function TradingForm(props: Props) {
           <Controller
             as={
               <AssetSelector
-                assets={assets}
+                accountData={props.accountData}
                 label={
                   props.primaryAction === "buy"
                     ? t("trading.inputs.secondary-asset-selector.label.buy")
@@ -352,7 +347,6 @@ function TradingForm(props: Props) {
                 style={{ flexGrow: 1, marginRight: 24, maxWidth: 150, width: "25%" }}
                 testnet={props.account.testnet}
                 value={secondaryAsset}
-                accountId={props.accountData.account_id}
               />
             }
             control={form.control}

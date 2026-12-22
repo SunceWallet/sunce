@@ -8,6 +8,7 @@ import TextField from "@material-ui/core/TextField"
 import { makeStyles } from "@material-ui/core/styles"
 import { AssetTransferInfo } from "@suncewallet/stellar-transfer"
 import { trackError } from "~App/contexts/notifications"
+import { AccountData } from "~Generic/lib/account"
 import { CustomError } from "~Generic/lib/errors"
 import { useIsSmallMobile, RefStateObject } from "~Generic/hooks/userinterface"
 import { useLoadingState } from "~Generic/hooks/util"
@@ -35,6 +36,7 @@ interface FormValues {
 }
 
 interface TransferInitialProps {
+  accountData: AccountData
   assetTransferInfos: AssetTransferInfo[]
   dialogActionsRef: RefStateObject | undefined
   state: TransferStates.SelectType
@@ -149,7 +151,7 @@ function TransferInitial(props: TransferInitialProps) {
     <form id={formID} noValidate onSubmit={handleSubmit}>
       <FormLayout>
         <AssetSelector
-          assets={props.trustedAssets}
+          accountData={props.accountData}
           disabledAssets={nontransferableAssets}
           label={
             isTinyScreen
@@ -163,7 +165,6 @@ function TransferInitial(props: TransferInitialProps) {
           showXLM={props.type === "deposit"}
           testnet={account.testnet}
           value={formValues.asset || undefined}
-          accountId={account.accountID}
         >
           {props.transferableAssets.length === 0 ? (
             <MenuItem disabled value="">

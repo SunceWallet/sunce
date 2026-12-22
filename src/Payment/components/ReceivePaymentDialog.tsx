@@ -153,7 +153,7 @@ function ReceivePaymentDialog(props: Props) {
         {advancedMode ? (
           <Box margin="8px auto 0" style={{ maxWidth: isSmallScreen ? 320 : 360 }}>
             <AssetSelector
-              assets={accountData.balances}
+              accountData={accountData}
               label={t("payment.receive-form.inputs.asset.label")}
               margin="normal"
               onChange={(asset) =>
@@ -166,7 +166,6 @@ function ReceivePaymentDialog(props: Props) {
               style={{ width: "100%" }}
               testnet={props.account.testnet}
               value={selectedAsset}
-              accountId={props.account.accountID}
             />
             <TextField
               fullWidth
