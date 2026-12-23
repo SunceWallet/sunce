@@ -9,7 +9,6 @@ import { Cancellation, CustomError } from "~Generic/lib/errors"
 import { observableFromAsyncFactory } from "~Generic/lib/observables"
 import { horizonProbeAccountID, resolveHorizonEndpointURL } from "~Generic/lib/horizon-servers"
 import { parseAssetID } from "~Generic/lib/stellar"
-import { max } from "~Generic/lib/strings"
 import { createReconnectingSSE } from "../lib/event-source"
 import { parseJSONResponse } from "../lib/rest"
 import { resetSubscriptions, subscribeToUpdatesAndPoll } from "../lib/subscription"
@@ -536,8 +535,11 @@ function subscribeToOpenOrdersUncached(horizonURLs: string[], accountID: string)
   const horizonURL = getRandomURL(horizonURLs)
   const serviceID = getServiceID(horizonURL)
 
-  let latestCursor: string | undefined
   let latestSet: Horizon.ServerApi.OfferRecord[] = []
+
+  // An updated or partially filled offer keeps its ID and paging token, only `last_modified_ledger` changes
+  const getRevision = (offers: Horizon.ServerApi.OfferRecord[]) =>
+    offers.map(offer => `${offer.id}:${offer.last_modified_ledger}`).join()
 
   const fetchUpdate = async () => {
     debug(`Fetching account's open orders…`)
@@ -553,14 +555,6 @@ function subscribeToOpenOrdersUncached(horizonURLs: string[], accountID: string)
       async applyUpdate(update) {
         debug(`Received updated open orders:`, update)
 
-        if (update.length > 0) {
-          const latestID = max(
-            update.map(offer => String(offer.id)),
-            "0"
-          )
-          latestCursor = update.find(offer => String(offer.id) === latestID)!.paging_token
-        }
-
         latestSet = update
         return update
       },
@@ -569,21 +563,11 @@ function subscribeToOpenOrdersUncached(horizonURLs: string[], accountID: string)
         debug(`Subscribing to open orders…`)
         const records = await fetchUpdate()
 
-        if (records.length > 0) {
-          latestCursor = records[0].paging_token
-        }
-
         latestSet = records
         return records
       },
       shouldApplyUpdate(update) {
-        const latestUpdateCursor = max(
-          update.map(record => record.paging_token),
-          "0"
-        )
-        const emptySet = update.length === 0
-        const latestSetEmpty = latestSet.length === 0
-        return emptySet !== latestSetEmpty || (!emptySet && latestUpdateCursor !== latestCursor)
+        return getRevision(update) !== getRevision(latestSet)
       },
       subscribeToUpdates() {
         const handleNewOptimisticUpdate = (newOptimisticUpdate: OptimisticOfferUpdate) => {

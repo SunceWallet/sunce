@@ -9,6 +9,7 @@ import TextField from "@material-ui/core/TextField"
 interface TradingPriceProps {
   defaultPrice?: string
   inputError?: string
+  inversePrice?: string
   manualPrice?: string
   onBlur?: () => void
   onChange?: (event: React.ChangeEvent) => void
@@ -24,7 +25,10 @@ const TradingPrice = React.forwardRef(function TradingPrice(props: TradingPriceP
   const isDisabled = !props.primaryAsset || !props.secondaryAsset
   const { t } = useTranslation()
 
-  const priceUnit = props.priceDenotedIn === "primary" ? props.secondaryAsset?.getCode() : props.primaryAsset?.getCode()
+  const [priceUnit, priceAsset] =
+    props.priceDenotedIn === "primary"
+      ? [props.secondaryAsset?.getCode(), props.primaryAsset?.getCode()]
+      : [props.primaryAsset?.getCode(), props.secondaryAsset?.getCode()]
 
   const label = priceUnit
     ? t("trading.trading-price.label", { unit: priceUnit })
@@ -59,6 +63,11 @@ const TradingPrice = React.forwardRef(function TradingPrice(props: TradingPriceP
       InputProps={{ endAdornment }}
       inputRef={ref}
       error={Boolean(props.inputError)}
+      helperText={
+        props.inversePrice && priceUnit && priceAsset
+          ? `${t("trading.trading-price.label", { unit: priceAsset })}: ${props.inversePrice} ${priceUnit}`
+          : undefined
+      }
       label={props.inputError || label}
       onBlur={props.onBlur}
       onChange={props.onChange}

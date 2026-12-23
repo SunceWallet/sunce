@@ -23,6 +23,7 @@ import DialogBody from "~Layout/components/DialogBody"
 import { HorizontalLayout, VerticalLayout } from "~Layout/components/Box"
 import TransactionSender, { SendTransaction } from "~Transaction/components/TransactionSender"
 import OfferList from "~Account/components/OfferList"
+import { getOfferFormValues, releaseOffer } from "../lib/offer"
 import SwapForm from "./SwapForm"
 import TradingForm from "./TradingForm"
 
@@ -57,11 +58,13 @@ function TradingDialog(props: TradingDialogProps) {
   const router = useRouter()
   const isMobile = useIsMobile()
   const [preselectedAsset, setPreselectedAsset] = React.useState<Asset | undefined>()
+  const [editedOffer, setEditedOffer] = React.useState<Horizon.ServerApi.OfferRecord | undefined>()
   const { t } = useTranslation()
 
   React.useEffect(() => {
     const asset = getAssetFromPath(router.location.pathname)
     setPreselectedAsset(asset)
+    setEditedOffer(undefined)
   }, [router.location.pathname])
 
   const trustlines = React.useMemo(
@@ -111,14 +114,32 @@ function TradingDialog(props: TradingDialogProps) {
     [isMobile, selectTradeMode, t, tradeMode]
   )
 
+  const offerForm = React.useMemo(() => {
+    if (!editedOffer) return undefined
+    const { primaryAction, ...initialValues } = getOfferFormValues(editedOffer)
+    return { accountData: releaseOffer(accountData, editedOffer), initialValues, offerId: editedOffer.id, primaryAction }
+  }, [accountData, editedOffer])
+
   const MainContent = React.useMemo(
     () => (
       <VerticalLayout>
         {ModeSelector}
         <React.Suspense fallback={<ViewLoading />}>
-          {tradeMode === "orders" ? (
+          {tradeMode === "orders" && offerForm ? (
+            <TradingForm
+              {...offerForm}
+              key={offerForm.offerId} // don't share form state with the buy and sell tabs
+              account={props.account}
+              dialogActionsRef={dialogActionsRef}
+              sendTransaction={props.sendTransaction}
+            />
+          ) : tradeMode === "orders" ? (
             <Box margin="24px 0 0">
-              <OfferList account={props.account} title={t("account.transactions.offer-list.title")} />
+              <OfferList
+                account={props.account}
+                onEdit={setEditedOffer}
+                title={t("account.transactions.offer-list.title")}
+              />
             </Box>
           ) : tradeMode === "swap" ? (
             <SwapForm
@@ -145,6 +166,7 @@ function TradingDialog(props: TradingDialogProps) {
       ModeSelector,
       accountData,
       dialogActionsRef,
+      offerForm,
       preselectedAsset,
       props.account,
       props.sendTransaction,
@@ -184,13 +206,19 @@ function TradingDialog(props: TradingDialogProps) {
                 {props.account.testnet ? <TestnetBadge style={{ marginLeft: 8 }} /> : null}
               </span>
             }
-            onBack={tradeMode === "buy" || tradeMode === "sell" || tradeMode === "orders" ? navigateToSwap : props.onClose}
+            onBack={
+              editedOffer
+                ? () => setEditedOffer(undefined)
+                : tradeMode === "buy" || tradeMode === "sell" || tradeMode === "orders"
+                ? navigateToSwap
+                : props.onClose
+            }
           />
           <ScrollableBalances account={props.account} compact />
         </>
       }
       actions={dialogActionsRef}
-      actionsPosition={tradeMode === "orders" ? undefined : "bottom"}
+      actionsPosition={tradeMode === "orders" && !editedOffer ? undefined : "bottom"}
     >
       <InlineErrorBoundary>{trustlines.length > 0 ? MainContent : LinkToManageAssets}</InlineErrorBoundary>
     </DialogBody>

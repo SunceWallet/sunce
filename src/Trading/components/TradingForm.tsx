@@ -1,3 +1,4 @@
+import BigNumber from "big.js"
 import React from "react"
 import { Controller, useForm } from "react-hook-form"
 import { useTranslation } from "react-i18next"
@@ -69,10 +70,15 @@ interface Props {
   className?: string
   dialogActionsRef: RefStateObject | null
   initialPrimaryAsset?: Asset
+  initialValues?: TradingFormValues
+  /** Updates this offer instead of creating a new one */
+  offerId?: number | string
   primaryAction: "buy" | "sell"
   sendTransaction: (transaction: Transaction) => void
   style?: React.CSSProperties
 }
+
+const isPositiveAmount = (value: string) => Boolean(value) && isValidAmount(value) && FormBigNumber(value).gt(0)
 
 function TradingForm(props: Props) {
   const classes = useStyles()
@@ -81,12 +87,13 @@ function TradingForm(props: Props) {
   const isSmallScreenXY = isSmallScreen || isSmallHeightScreen
   const { t } = useTranslation()
 
-  const [expanded, setExpanded] = React.useState(false)
+  const [expanded, setExpanded] = React.useState(Boolean(props.offerId))
   const [priceMode, setPriceMode] = React.useState<"primary" | "secondary">("secondary")
+  const [convertedPrice, setConvertedPrice] = React.useState<string>()
   const [pending, setPending] = React.useState(false)
 
   const form = useForm<TradingFormValues>({
-    defaultValues: {
+    defaultValues: props.initialValues || {
       primaryAsset: props.initialPrimaryAsset,
       primaryAmountString: "",
       secondaryAsset: Asset.native(),
@@ -141,6 +148,29 @@ function TradingForm(props: Props) {
     form.setValue("primaryAmountString", maxPrimaryAmount.toFixed(7))
   }
 
+  // ignore the rounding error of switching the price unit back and forth
+  const isUnchanged =
+    props.initialValues !== undefined &&
+    primaryAmount.eq(props.initialValues.primaryAmountString) &&
+    effectivePrice.toPrecision(15) === BigNumber(props.initialValues.manualPrice).toPrecision(15)
+
+  // show the rounded price until another one is entered, the form keeps the exact one
+  const showDefaultPrice = !form.formState.touched.manualPrice || manualPrice === convertedPrice
+  const isPriceShown = effectivePrice.gt(0) && (showDefaultPrice || isPositiveAmount(manualPrice))
+  const inversePrice = isPriceShown
+    ? (priceMode === "secondary" ? BigNumber(1).div(effectivePrice) : effectivePrice).round(7).toFixed()
+    : undefined
+
+  const changePriceMode = (mode: "primary" | "secondary") => {
+    // keep the price of the existing offer, only denote it in the other asset
+    if (props.offerId && mode !== priceMode && isPositiveAmount(manualPrice)) {
+      const price = BigNumber(1).div(FormBigNumber(manualPrice)).toFixed()
+      form.setValue("manualPrice", price)
+      setConvertedPrice(price)
+    }
+    setPriceMode(mode)
+  }
+
   const validateManualPrice = React.useCallback(() => {
     const value = FormBigNumber(manualPrice).gt(0) ? manualPrice : defaultPrice
     const valid = isValidAmount(value) && FormBigNumber(value).gt(0)
@@ -184,16 +214,16 @@ function TradingForm(props: Props) {
             ? Operation.manageBuyOffer({
                 buyAmount: primaryAmount.toFixed(7),
                 buying: primaryAsset,
-                offerId: 0,
-                price: effectivePrice.toFixed(7),
+                offerId: props.offerId || 0,
+                price: effectivePrice.toFixed(),
                 selling: secondaryAsset,
                 withMuxing: true
               })
             : Operation.manageSellOffer({
                 amount: primaryAmount.toFixed(7),
                 buying: secondaryAsset,
-                offerId: 0,
-                price: effectivePrice.toFixed(7),
+                offerId: props.offerId || 0,
+                price: effectivePrice.toFixed(),
                 selling: primaryAsset,
                 withMuxing: true
               })
@@ -217,6 +247,7 @@ function TradingForm(props: Props) {
     primaryAsset,
     props.account,
     props.accountData,
+    props.offerId,
     props.primaryAction,
     primaryAmount,
     secondaryAsset,
@@ -251,6 +282,7 @@ function TradingForm(props: Props) {
             as={
               <AssetSelector
                 accountData={props.accountData}
+                disabled={Boolean(props.offerId)}
                 inputError={form.errors.primaryAsset && form.errors.primaryAsset.message}
                 label={
                   props.primaryAction === "buy"
@@ -274,16 +306,15 @@ function TradingForm(props: Props) {
             name="primaryAmountString"
             inputRef={form.register({
               required: t("trading.validation.primary-amount-missing"),
-              validate: value => {
-                const amountInvalid = primaryAmount.lt(0) || (value.length > 0 && primaryAmount.eq(0))
+              validate: () => {
+                // an amount of zero would cancel the offer when updating it
+                if (primaryAmount.lt("0.0000001")) return t("trading.validation.invalid-amount")
                 if (isSellingOwnAsset) return true
                 const exceedsBalance =
                   (props.primaryAction === "sell" && primaryBalance && primaryAmount.gt(spendablePrimaryBalance)) ||
                   (props.primaryAction === "buy" && secondaryBalance && secondaryAmount.gt(spendableSecondaryBalance))
 
-                if (amountInvalid) {
-                  return t("trading.validation.invalid-amount")
-                } else if (exceedsBalance) {
+                if (exceedsBalance) {
                   return t("trading.validation.not-enough-balance")
                 } else {
                   return true
@@ -337,6 +368,7 @@ function TradingForm(props: Props) {
             as={
               <AssetSelector
                 accountData={props.accountData}
+                disabled={Boolean(props.offerId)}
                 label={
                   props.primaryAction === "buy"
                     ? t("trading.inputs.secondary-asset-selector.label.buy")
@@ -376,7 +408,7 @@ function TradingForm(props: Props) {
         <ExpansionPanel
           className={classes.expansionPanel}
           elevation={0}
-          expanded={expanded}
+          expanded={expanded || Boolean(form.errors.manualPrice)}
           onChange={() => setExpanded(!expanded)}
         >
           <ExpansionPanelSummary
@@ -391,9 +423,10 @@ function TradingForm(props: Props) {
             <Controller
               as={
                 <TradingPrice
-                  defaultPrice={!form.formState.touched.manualPrice ? defaultPrice : undefined}
+                  defaultPrice={showDefaultPrice ? defaultPrice : undefined}
                   inputError={form.errors.manualPrice && form.errors.manualPrice.message}
-                  onSetPriceDenotedIn={setPriceMode}
+                  inversePrice={inversePrice}
+                  onSetPriceDenotedIn={changePriceMode}
                   priceDenotedIn={priceMode}
                   primaryAsset={primaryAsset}
                   secondaryAsset={secondaryAsset}
@@ -405,7 +438,8 @@ function TradingForm(props: Props) {
               name="manualPrice"
               rules={{
                 validate: value => {
-                  const valid = isValidAmount(value)
+                  // zero stands for the market price, which must not silently replace the price of an existing offer
+                  const valid = props.offerId ? isPositiveAmount(value) : Boolean(value) && isValidAmount(value)
                   return valid || t("trading.validation.invalid-price")
                 }
               }}
@@ -431,8 +465,16 @@ function TradingForm(props: Props) {
         ) : null}
         <Portal target={props.dialogActionsRef?.element}>
           <DialogActionsBox desktopStyle={{ marginTop: 0 }}>
-            <ActionButton loading={pending} icon={<GavelIcon />} onClick={form.handleSubmit(submitForm)} type="primary">
-              {t("trading.action.submit")}
+            <ActionButton
+              disabled={isUnchanged}
+              loading={pending}
+              icon={<GavelIcon />}
+              onClick={form.handleSubmit(submitForm)}
+              type="primary"
+            >
+              {props.offerId
+                ? t("account.transactions.transaction-list.offer-description.prefix.update")
+                : t("trading.action.submit")}
             </ActionButton>
           </DialogActionsBox>
         </Portal>
