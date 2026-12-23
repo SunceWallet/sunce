@@ -2,6 +2,7 @@ import { createStore, KeysData } from "key-store"
 import { Networks, Keypair, Transaction } from "@stellar/stellar-sdk"
 import { Messages } from "../../shared/ipc"
 import { WrongPasswordError } from "../../Generic/lib/errors"
+import { isUpdateAvailable, startUpdate } from "./web-updater"
 
 type CallHandler = (...args: any) => any
 
@@ -43,8 +44,8 @@ export function subscribeToMessages<Message extends keyof IPC.MessageType>(
 callHandlers[Messages.CopyToClipboard] = (text: string) => (navigator as any).clipboard.writeText(text)
 callHandlers[Messages.OpenLink] = (href: string) => window.open(href, "_blank")
 
-callHandlers[Messages.CheckUpdateAvailability] = () => false
-callHandlers[Messages.StartUpdate] = () => undefined
+callHandlers[Messages.CheckUpdateAvailability] = isUpdateAvailable
+callHandlers[Messages.StartUpdate] = startUpdate
 
 callHandlers[Messages.NotificationPermission] = () => window.Notification.permission
 callHandlers[Messages.RequestNotificationPermission] = window.Notification.requestPermission
