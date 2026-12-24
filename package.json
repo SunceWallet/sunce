@@ -18,6 +18,11 @@
     "storybook": "storybook dev -p 9001 -c .storybook",
     "storybook:build": "storybook build -c .storybook",
     "test": "vitest run --dir src && tsc --noEmit && eslint",
+    "test:unit": "vitest run --dir src",
+    "test:e2e": "playwright test --config e2e --grep-invert \"@perf|@live\"",
+    "test:perf": "playwright test --config e2e --grep @perf --repeat-each 5 --workers 1",
+    "test:live": "playwright test --config e2e --grep @live --pass-with-no-tests",
+    "check": "node scripts/check-baseline.mjs",
     "clean:dist": "rimraf dist/*",
     "clean:electron:ts": "rimraf electron/lib/*",
     "prebuild:electron:bundle": "cross-env NODE_ENV=production vite build -m production",
@@ -99,6 +104,7 @@
     "threads": "^1.7.0"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
     "@storybook/addon-actions": "^8.6.18",
     "@storybook/react": "^8.6.18",
     "@storybook/react-vite": "^8.6.18",

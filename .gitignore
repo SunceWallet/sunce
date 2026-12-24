@@ -5,6 +5,7 @@
 dist/
 node_modules/
 storybook-static/
+test-results/
 .DS_Store
 Thumbs.db
 *.env

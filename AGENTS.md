@@ -20,12 +20,16 @@ Node 22 (CI uses 22). Java 19 for Android (`.java-version`).
 npm ci
 npm run dev:web      # Vite dev server on :3000 (browser)
 npm run dev          # Electron + Vite
-npm test             # vitest + tsc --noEmit + eslint — run before finishing
+npm run test:unit    # vitest
+npm run test:e2e     # Playwright: the production web build in Chrome against fake Horizon servers. Takes a file name
+npm run check        # type and lint errors that are not in scripts/check-baseline.json
 npm run build:web    # production web build, then post-build checks
 npm run storybook    # component stories on :9001
 ```
 
-`npm test` is the whole test suite. Unit tests use Vitest and sit next to the code as `src/**/*.test.ts`; run one with `npx vitest run <path>`. Mock modules with `vi.mock("~Feature/...")`. Tests run in Node; there is no DOM environment installed. `scripts/stellar-toml.test.ts` checks the production bundle, so it needs `dist/` and runs from `postbuild:web`, not `npm test`.
+Run all three before finishing. Do not use `npm test`: its type check already fails on `master`, and its lint step checks no files. Unit tests use Vitest and sit next to the code as `src/**/*.test.ts`; run one with `npx vitest run <path>`. Mock modules with `vi.mock("~Feature/...")`. Tests run in Node; there is no DOM environment installed. `scripts/stellar-toml.test.ts` checks the production bundle, so it needs `dist/` and runs from `postbuild:web`, not `test:unit`.
+
+End-to-end tests are in `e2e/` and need Google Chrome. `startApp` and `horizon` from `e2e/app.ts` start the app and control the fake servers, see `e2e/harness.spec.ts` for examples. No other host can be reached from them.
 
 ## Layout
 

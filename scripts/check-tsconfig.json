@@ -1,0 +1,15 @@
+{
+  "extends": "../tsconfig.json",
+  "include": ["../**/*"],
+  // Everything Git ignores, so that the result is the same on every machine
+  "exclude": [
+    "../**/node_modules",
+    "../cordova/platforms",
+    "../cordova/plugins",
+    "../cordova/www",
+    "../dist",
+    "../electron/lib",
+    "../storybook-static",
+    "../test-results"
+  ]
+}
