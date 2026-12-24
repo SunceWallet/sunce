@@ -4,7 +4,7 @@ import Dialog from "@material-ui/core/Dialog"
 import DialogContent from "@material-ui/core/DialogContent"
 import { QRReader, isFullscreenQRPreview } from "~Platform/components"
 import { ActionButton, DialogActionsBox } from "./DialogActions"
-import jsQR from "jsqr"
+import { decodeQRCode } from "../lib/qr-code"
 import { Drawer, List, ListItem, ListItemIcon, ListItemText } from "@material-ui/core"
 import { Publish, CameraAlt } from "@material-ui/icons"
 
@@ -88,18 +88,19 @@ function QRImportDialog(props: Props) {
           canvas.width = img.width
           canvas.height = img.height
 
-          // Draw the image on the canvas
+          // Draw the image on the canvas. Transparent parts would count as black
+          ctx.fillStyle = "white"
+          ctx.fillRect(0, 0, canvas.width, canvas.height)
           ctx.drawImage(img, 0, 0, img.width, img.height)
 
           // Get image data from canvas
           const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height)
 
-          // Use jsQR to decode the QR code
           try {
-            const code = jsQR(imageData.data, imageData.width, imageData.height)
+            const content = decodeQRCode(imageData)
 
-            if (code) {
-              props.onScan(code.data)
+            if (content) {
+              props.onScan(content)
             } else {
               props.onError(new Error("No QR code found in the selected image"))
             }
