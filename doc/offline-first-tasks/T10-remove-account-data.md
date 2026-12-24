@@ -1,7 +1,7 @@
 ---
 id: T10
 title: Delete cached data with the account
-status: todo
+status: done
 needs: [T00, T07]
 spec: ["6.3 (life cycle)"]
 meets: [A11]

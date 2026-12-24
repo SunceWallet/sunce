@@ -2,6 +2,7 @@ import React from "react"
 import { Keypair, Transaction } from "@stellar/stellar-sdk"
 import { CustomError, WrongPasswordError } from "~Generic/lib/errors"
 import getKeyStore, { KeyStoreAPI } from "~Platform/key-store"
+import { deleteCachedData } from "../lib/account-data"
 import { trackError } from "./notifications"
 
 export interface Account {
@@ -205,6 +206,12 @@ export function AccountsProvider(props: Props) {
     const keyStore = await getKeyStore()
     await keyStore.removeKey(accountID)
     setAccounts(prevAccounts => prevAccounts.filter(account => account.id !== accountID))
+
+    const removed = accounts.find(account => account.id === accountID)
+    if (removed) {
+      // Not awaited, as a blocked database must not keep the account on the screen
+      deleteCachedData(removed, accounts)
+    }
   }
 
   const changePassword = async (accountID: string, prevPassword: string, nextPassword: string) => {

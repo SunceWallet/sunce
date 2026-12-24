@@ -30,6 +30,8 @@ const CreateTestnetAccount = () => (
 function Stage2() {
   React.useEffect(() => {
     appIsLoaded()
+    // Asks the browser not to delete our storage when space runs low. Old browsers don't have it
+    navigator.storage?.persist?.().catch(() => undefined)
   }, [])
   return (
     <>
