@@ -344,6 +344,7 @@
     }
   },
   "context-menu": {
+    "label": "Account menu",
     "account-settings": {
       "label": "Account Settings"
     },

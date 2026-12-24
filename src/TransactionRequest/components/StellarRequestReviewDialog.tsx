@@ -78,14 +78,14 @@ function ConnectedStellarRequestReviewDialog(props: Pick<StellarRequestReviewDia
   const { accounts } = React.useContext(AccountsContext)
   const testnet = props.stellarUri.isTestNetwork
   const accountsForNetwork = React.useMemo(() => accounts.filter(acc => acc.testnet === testnet), [accounts, testnet])
-  const [selectedAccount, setSelectedAccount] = React.useState<Account | null>(
-    accountsForNetwork.length > 0 ? accountsForNetwork[0] : null
-  )
+  const [chosenAccount, setChosenAccount] = React.useState<Account | null>(null)
+  // Not stored, as the dialog can open before the accounts are loaded
+  const selectedAccount = chosenAccount || accountsForNetwork[0]
 
   const dialogActionsRef = useDialogActions()
 
   return accountsForNetwork.length > 0 ? (
-    <TransactionSender account={selectedAccount || accountsForNetwork[0]} onSubmissionCompleted={props.onClose}>
+    <TransactionSender account={selectedAccount} onSubmissionCompleted={props.onClose}>
       {({ sendTransaction }) => (
         <StellarRequestReviewDialog {...props} actionsRef={dialogActionsRef}>
           {props.stellarUri.operation === StellarUriType.Pay ? (
@@ -93,7 +93,7 @@ function ConnectedStellarRequestReviewDialog(props: Pick<StellarRequestReviewDia
               accounts={accountsForNetwork}
               actionsRef={dialogActionsRef}
               selectedAccount={selectedAccount}
-              onAccountChange={setSelectedAccount}
+              onAccountChange={setChosenAccount}
               sendTransaction={sendTransaction}
               onClose={props.onClose}
               payStellarUri={props.stellarUri as PayStellarUri}
@@ -103,7 +103,7 @@ function ConnectedStellarRequestReviewDialog(props: Pick<StellarRequestReviewDia
               accounts={accountsForNetwork}
               actionsRef={dialogActionsRef}
               selectedAccount={selectedAccount}
-              onAccountChange={setSelectedAccount}
+              onAccountChange={setChosenAccount}
               sendTransaction={sendTransaction}
               onClose={props.onClose}
               txStellarUri={props.stellarUri as TransactionStellarUri}
