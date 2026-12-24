@@ -80,7 +80,13 @@ export function subscribeToUpdatesAndPoll<ValueT, UpdateT = ValueT>(
         }
       }
 
-      const fetchAndApplyUpdate = async (streamedUpdate?: UpdateT, retry: number = 0): Promise<void> => {
+      // A streamed update announces a change that a server which is behind may not have yet, so it is worth retrying.
+      // The update itself does not tell where it came from, as a streamed one can be `null` or `undefined`, too.
+      const fetchAndApplyUpdate = async (
+        streamedUpdate: UpdateT | undefined,
+        retryOnNoUpdate: boolean,
+        retry: number = 0
+      ): Promise<void> => {
         try {
           let update: UpdateT | undefined
 
@@ -93,10 +99,10 @@ export function subscribeToUpdatesAndPoll<ValueT, UpdateT = ValueT>(
           if (update && implementation.shouldApplyUpdate(update)) {
             const applied = await implementation.applyUpdate(update)
             observer.next(applied)
-          } else if (retryFetchOnNoUpdate && retry < 5) {
+          } else if (retryOnNoUpdate && retry < 5) {
             // tslint:disable-next-line no-bitwise
             await delay(500 * (1 << retry))
-            return fetchAndApplyUpdate(streamedUpdate, retry + 1)
+            return fetchAndApplyUpdate(streamedUpdate, retryOnNoUpdate, retry + 1)
           }
         } catch (error) {
           handleUnexpectedError(error)
@@ -105,7 +111,7 @@ export function subscribeToUpdatesAndPoll<ValueT, UpdateT = ValueT>(
 
       const interval = createIntervalRunner(() => {
         if (navigator.onLine !== false) {
-          fetchAndApplyUpdate()
+          fetchAndApplyUpdate(undefined, false)
         }
       }, 60_000)
 
@@ -122,7 +128,7 @@ export function subscribeToUpdatesAndPoll<ValueT, UpdateT = ValueT>(
 
         const subscription = implementation.subscribeToUpdates().subscribe(
           update => {
-            fetchAndApplyUpdate(update).catch(handleUnexpectedError)
+            fetchAndApplyUpdate(update, retryFetchOnNoUpdate).catch(handleUnexpectedError)
             interval.reset()
           },
           error => {
