@@ -5,7 +5,7 @@ PLATFORM="$2"
 TEMPLATE_FILE="config.template"
 
 if [ $PLATFORM == "android" ]; then
-  export BUNDLE_ID="org.montelibero.sunce"
+  export BUNDLE_ID="org.montelibero.sunce.storagecheck"
 else
   export BUNDLE_ID="app.sunce"
 fi

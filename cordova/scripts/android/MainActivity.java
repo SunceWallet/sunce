@@ -17,7 +17,7 @@
        under the License.
  */
 
-package org.montelibero.sunce;
+package org.montelibero.sunce.storagecheck;
 
 import android.graphics.Color;
 import android.os.Build;
