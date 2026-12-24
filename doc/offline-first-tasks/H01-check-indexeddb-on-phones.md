@@ -38,8 +38,8 @@ The builds come from the branch `offline/T08-phone-storage-check`, which is neve
 
 | Platform | First start | After force-quit | After phone restart | After app update | After 7 days | `persist()` |
 |---|---|---|---|---|---|---|
-| iOS (version: ) | | | | | | |
-| Android (version: ) | | | | | | |
+| iOS (version: 15.8.2, iPhone 6s) | PASS | PASS | PASS | | | `true` |
+| Android (version: 13) | PASS | PASS | PASS | PASS | | `false` |
 
 ## Done when
 
