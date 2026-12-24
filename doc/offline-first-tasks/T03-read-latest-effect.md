@@ -1,7 +1,7 @@
 ---
 id: T03
 title: Read the latest account effect correctly
-status: todo
+status: done
 needs: [T00]
 spec: ["3.1 (B6)", "8 (traps)"]
 meets: [A7 in part]
