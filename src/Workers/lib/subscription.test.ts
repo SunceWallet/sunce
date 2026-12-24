@@ -1,5 +1,5 @@
-import { Subject } from "observable-fns"
-import { afterEach, beforeEach, expect, test, vi } from "vitest"
+import { Observable, Subject } from "observable-fns"
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest"
 import { ServiceID } from "../net-worker/errors"
 import { subscribeToUpdatesAndPoll } from "./subscription"
 
@@ -91,4 +91,93 @@ test("a streamed update is not retried if the subscription opts out", async () =
   updates.next("event")
   await vi.advanceTimersByTimeAsync(allRetries)
   expect(fetchUpdate).toHaveBeenCalledTimes(1)
+})
+
+describe("a failing setup", () => {
+  const scope = new EventTarget()
+
+  function setupFailing(implementation: Partial<Parameters<typeof subscribeToUpdatesAndPoll>[0]> = {}) {
+    vi.stubGlobal("self", scope)
+    vi.spyOn(Math, "random").mockReturnValue(0)
+    const init = vi.fn(async (): Promise<string> => {
+      throw Error("No server")
+    })
+    const fetchUpdate = vi.fn(async () => undefined)
+    const emitted: unknown[] = []
+    const subscription = subscribeToUpdatesAndPoll<any>(
+      {
+        applyUpdate: async update => update,
+        fetchUpdate,
+        init,
+        shouldApplyUpdate: () => true,
+        subscribeToUpdates: () => new Subject(),
+        ...implementation
+      },
+      ServiceID.HorizonPublic
+    ).subscribe(value => emitted.push(value))
+    unsubscribe = () => subscription.unsubscribe()
+    return { emitted, fetchUpdate, init }
+  }
+
+  afterEach(() => {
+    unsubscribe()
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
+
+  test("is retried after 1, 2, 4 … 60 s", async () => {
+    const { emitted, init } = setupFailing()
+    await vi.advanceTimersByTimeAsync(0)
+    let calls = 1
+
+    for (const seconds of [1, 2, 4, 8, 16, 32, 60, 60]) {
+      await vi.advanceTimersByTimeAsync(seconds * 1000 - 1)
+      expect(init).toHaveBeenCalledTimes(calls)
+      await vi.advanceTimersByTimeAsync(1)
+      expect(init).toHaveBeenCalledTimes(++calls)
+    }
+
+    init.mockResolvedValue("loaded")
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(emitted).toEqual(["loaded"])
+  })
+
+  test.each([
+    ["online", () => new Event("online")],
+    ["app:resume", () => new MessageEvent("message", { data: "app:resume" })]
+  ])("is retried at once on %s, and only once", async (_, createEvent) => {
+    const { emitted, init } = setupFailing()
+    await vi.advanceTimersByTimeAsync(20_000)
+    const calls = init.mock.calls.length
+
+    init.mockResolvedValue("loaded")
+    scope.dispatchEvent(createEvent())
+    await vi.advanceTimersByTimeAsync(0)
+    expect(emitted).toEqual(["loaded"])
+    await vi.advanceTimersByTimeAsync(pollInterval * 2)
+    expect(init).toHaveBeenCalledTimes(calls + 1)
+  })
+
+  test("is not retried after unsubscribing, and not polled either", async () => {
+    const { fetchUpdate, init } = setupFailing()
+    await vi.advanceTimersByTimeAsync(0)
+    unsubscribe()
+    scope.dispatchEvent(new Event("online"))
+    await vi.advanceTimersByTimeAsync(pollInterval * 2)
+    expect(init).toHaveBeenCalledTimes(1)
+    expect(fetchUpdate).not.toHaveBeenCalled()
+  })
+
+  test("updates that end with an error are set up again", async () => {
+    let attempts = 0
+    const { emitted } = setupFailing({
+      init: async () => `setup ${++attempts}`,
+      subscribeToUpdates: () =>
+        new Observable(observer => {
+          if (attempts === 1) setTimeout(() => observer.error(Error("Broken")), 0)
+        })
+    })
+    await vi.advanceTimersByTimeAsync(5000)
+    expect(emitted).toEqual(["setup 1", "setup 2"])
+  })
 })

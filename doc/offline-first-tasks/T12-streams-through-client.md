@@ -1,7 +1,7 @@
 ---
 id: T12
 title: Let streams change servers
-status: todo
+status: done
 needs: [T02, T09]
 spec: ["6.1 (streams)", "3.2"]
 meets: [A3, A2]

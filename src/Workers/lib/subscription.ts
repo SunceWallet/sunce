@@ -1,7 +1,7 @@
 import { multicast, Observable, Subject, Subscription } from "observable-fns"
-import { whenBackOnline } from "~Generic/lib/stream"
+import { retryDelay } from "~Generic/lib/retry-delay"
 import { raiseConnectionError, ServiceID } from "../net-worker/errors"
-import { createIntervalRunner } from "./connection"
+import { createIntervalRunner, handleConnectionState } from "./connection"
 
 const subscriptionReset = new Subject<void>()
 
@@ -35,10 +35,14 @@ export function subscribeToUpdatesAndPoll<ValueT, UpdateT = ValueT>(
   return multicast(
     new Observable<ValueT>(observer => {
       let cancelled = false
+      let failedSetups = 0
+      let stopWaitingForSetup = () => undefined as void
       let resetSubscription: Subscription<void> = { unsubscribe: () => undefined } as any
 
       let unsubscribe = () => {
         cancelled = true
+        interval.stop()
+        stopWaitingForSetup()
         resetSubscription.unsubscribe()
       }
 
@@ -73,10 +77,17 @@ export function subscribeToUpdatesAndPoll<ValueT, UpdateT = ValueT>(
 
         handleConnectionError(error)
 
-        if (navigator.onLine === false) {
-          whenBackOnline(() => setup().catch(handleSetupError))
-        } else {
-          setTimeout(() => setup().catch(handleSetupError), Date.now() - lastConnectionErrorTime < 3000 ? 2000 : 500)
+        const retry = () => {
+          stopWaitingForSetup()
+          setup().catch(handleSetupError)
+        }
+        const timer = setTimeout(retry, retryDelay(failedSetups))
+        const unsubscribeFromConnectionState = handleConnectionState({ onOnline: retry })
+        failedSetups += 1
+
+        stopWaitingForSetup = () => {
+          clearTimeout(timer)
+          unsubscribeFromConnectionState()
         }
       }
 
@@ -128,16 +139,12 @@ export function subscribeToUpdatesAndPoll<ValueT, UpdateT = ValueT>(
 
         const subscription = implementation.subscribeToUpdates().subscribe(
           update => {
+            failedSetups = 0
             fetchAndApplyUpdate(update, retryFetchOnNoUpdate).catch(handleUnexpectedError)
             interval.reset()
           },
-          error => {
-            handleConnectionError(error)
-            unsubscribe()
-
-            // Re-initialize stream
-            setup().catch(handleSetupError)
-          },
+          // The updates have ended, so start again
+          handleSetupError,
           () => {
             observer.complete()
             unsubscribe()
@@ -149,6 +156,7 @@ export function subscribeToUpdatesAndPoll<ValueT, UpdateT = ValueT>(
         unsubscribe = () => {
           cancelled = true
           interval.stop()
+          stopWaitingForSetup()
           resetSubscription.unsubscribe()
           subscription.unsubscribe()
         }
