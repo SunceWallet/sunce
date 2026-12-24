@@ -21,6 +21,7 @@ import { AppModeContext } from "~App/contexts/appMode"
 import { SettingsContextType } from "~App/contexts/settings"
 import { useLiveAccountData } from "~Generic/hooks/stellar-subscriptions"
 import { useIsMobile } from "~Generic/hooks/userinterface"
+import { useBlockedReason } from "~Generic/components/AccountActionButton"
 import ContextMenu, { AnchorRenderProps } from "~Generic/components/ContextMenu"
 import QRReaderIcon from "~Icons/components/QRReader"
 
@@ -45,6 +46,7 @@ interface ItemProps {
   icon: React.ReactElement<any>
   label: string
   onClick: () => void
+  title?: string
 }
 
 const AccountContextMenuItem = React.memo(
@@ -55,7 +57,12 @@ const AccountContextMenuItem = React.memo(
       return null
     }
     return (
-      <MenuItem className={props.disabled ? classes.disabled : ""} disabled={props.disabled} onClick={props.onClick}>
+      <MenuItem
+        className={props.disabled ? classes.disabled : ""}
+        disabled={props.disabled}
+        onClick={props.onClick}
+        title={props.title}
+      >
         <ListItemIcon className={classes.icon}>{props.icon}</ListItemIcon>
         <ListItemText ref={ref}>{props.label}</ListItemText>
       </MenuItem>
@@ -92,6 +99,7 @@ function LiveAccountContextMenuItems(
   const isFunded = accountData.balances.length > 0
   const isSigner = accountData.signers.some(signer => signer.key === props.account.publicKey)
   const activated = isFunded && isSigner
+  const blockedReason = useBlockedReason(props.account)
   const { t } = useTranslation()
   const { noDexMode } = React.useContext(AppModeContext)
 
@@ -99,10 +107,11 @@ function LiveAccountContextMenuItems(
     <>
       {noDexMode ? null : (
         <AccountContextMenuItem
-          disabled={!activated || !props.onTrade}
+          disabled={!activated || !props.onTrade || Boolean(blockedReason)}
           icon={<SwapHorizIcon style={{ transform: "scale(1.2)" }} />}
           label={t("account.context-menu.trade.label")}
           onClick={closeAndCall(props.onTrade)}
+          title={blockedReason}
         />
       )}
       {/* Temporarily hidden due to underdeveloped functionality and potential Apple moderation complexity */}

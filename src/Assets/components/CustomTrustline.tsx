@@ -11,6 +11,7 @@ import { DialogsContext } from "~App/contexts/dialogs"
 import { useSavedAddressesSyncOnMount } from "~App/contexts/savedAddresses"
 import { AccountData } from "~Generic/lib/account"
 import DialogBody from "~Layout/components/DialogBody"
+import { AccountActionButton } from "~Generic/components/AccountActionButton"
 import { ActionButton, DialogActionsBox } from "~Generic/components/DialogActions"
 import MainTitle from "~Generic/components/MainTitle"
 
@@ -102,7 +103,8 @@ function CustomTrustlineDialog(props: Props) {
         {/* Not in the DialogBody's `actions` prop as it's not a fullscreen dialog */}
         <DialogActionsBox preventMobileActionsBox>
           <ActionButton onClick={props.onClose}>{t("account-settings.custom-trustline.action.cancel")}</ActionButton>
-          <ActionButton
+          <AccountActionButton
+            account={props.account}
             icon={<VerifiedUserIcon />}
             loading={props.txCreationPending}
             onClick={addCustomAsset}
@@ -111,7 +113,7 @@ function CustomTrustlineDialog(props: Props) {
             {isWidthMax450
               ? t("account-settings.custom-trustline.action.trust.short")
               : t("account-settings.custom-trustline.action.trust.long")}
-          </ActionButton>
+          </AccountActionButton>
         </DialogActionsBox>
       </form>
     </DialogBody>

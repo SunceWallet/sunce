@@ -82,6 +82,10 @@ export function isWrongPasswordError(error: any) {
   return error && error.name === "WrongPasswordError"
 }
 
+export function UnconfirmedAccountError() {
+  return CustomError("UnconfirmedAccountError", "Account data is not up to date.")
+}
+
 function toKebabCase(value: string) {
   return value
     .replace(/([A-Z])([A-Z])/g, "$1-$2")

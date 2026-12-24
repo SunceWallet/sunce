@@ -29,7 +29,6 @@ function DialogContainer(props: DialogContainerProps) {
           })
         ],
         {
-          accountData,
           walletAccount: props.account
         }
       )

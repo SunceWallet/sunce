@@ -53,7 +53,6 @@ async function createWithdrawalTransaction(
   ]
 
   return createTransaction(operations, {
-    accountData,
     memo,
     walletAccount: account
   })

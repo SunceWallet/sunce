@@ -9,10 +9,11 @@ import DeleteIcon from "@material-ui/icons/Delete"
 import WarnIcon from "@material-ui/icons/Warning"
 import AccountSelectionList from "~Account/components/AccountSelectionList"
 import { Account, AccountsContext } from "~App/contexts/accounts"
-import { NotificationsContext } from "~App/contexts/notifications"
+import { NotificationsContext, trackError } from "~App/contexts/notifications"
 import { createTransaction } from "~Generic/lib/transaction"
 import { useLiveAccountData } from "~Generic/hooks/stellar-subscriptions"
 import { useIsMobile, useIsSmallMobile } from "~Generic/hooks/userinterface"
+import { AccountActionButton } from "~Generic/components/AccountActionButton"
 import { ActionButton, ConfirmDialog, DialogActionsBox } from "~Generic/components/DialogActions"
 import MainTitle from "~Generic/components/MainTitle"
 import MergeIcon from "~Icons/components/Merge"
@@ -131,7 +132,7 @@ function AccountDeletionDialog(props: AccountDeletionDialogProps) {
     if (selectedMergeAccount) {
       const transaction = await createTransaction(
         [buildAccountMergeOperation(props.account, selectedMergeAccount)],
-        { accountData, walletAccount: props.account }
+        { walletAccount: props.account }
       )
 
       await props.sendTransaction(transaction)
@@ -141,7 +142,7 @@ function AccountDeletionDialog(props: AccountDeletionDialogProps) {
   const onConfirm = () => {
     setConfirmationPending(false)
     if (mergeAccountEnabled) {
-      onMerge()
+      onMerge().catch(trackError)
     } else {
       props.onDelete()
     }
@@ -207,7 +208,8 @@ function AccountDeletionDialog(props: AccountDeletionDialogProps) {
       actions={
         <DialogActionsBox>
           {mergeAccountEnabled ? (
-            <ActionButton
+            <AccountActionButton
+              account={props.account}
               autoFocus
               disabled={!selectedMergeAccount}
               icon={<MergeIcon />}
@@ -217,7 +219,7 @@ function AccountDeletionDialog(props: AccountDeletionDialogProps) {
               {isTinyScreen
                 ? t("account-settings.account-deletion.action.merge.short")
                 : t("account-settings.account-deletion.action.merge.long")}
-            </ActionButton>
+            </AccountActionButton>
           ) : (
             <ActionButton autoFocus icon={<DeleteIcon />} onClick={requestConfirmation} type="primary">
               {t("account-settings.account-deletion.action.delete")}

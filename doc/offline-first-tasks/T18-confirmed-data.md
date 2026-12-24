@@ -1,7 +1,7 @@
 ---
 id: T18
 title: Build transactions only from confirmed data
-status: todo
+status: done
 needs: [T13, T15]
 spec: ["6.5"]
 meets: [A10]

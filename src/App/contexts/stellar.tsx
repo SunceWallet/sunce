@@ -1,4 +1,5 @@
 import React from "react"
+import { clearConfirmations, markChecked } from "~Generic/lib/confirmed-accounts"
 import { useNetworkCacheReset } from "~Generic/hooks/stellar-subscriptions"
 import {
   defaultMainnetHorizonURLs,
@@ -54,6 +55,29 @@ export function StellarProvider(props: Props) {
   const [contextValue, setContextValue] = React.useState<ContextType>(initialValues)
   const resetNetworkCaches = useNetworkCacheReset()
   const configuredURLs = React.useRef<string[] | undefined>()
+
+  // Before the first request, so that none is missed
+  React.useEffect(() => {
+    const checks = workers.then(({ netWorker }) =>
+      // The time of arrival, as the worker's clock may differ
+      netWorker
+        .subscribeToAccountChecks()
+        .subscribe(({ accountID, testnet }) => markChecked(testnet, accountID, Date.now()))
+    )
+    checks.catch(trackError)
+
+    const handleMessage = (event: MessageEvent) => {
+      if (event.data === "app:resume") {
+        clearConfirmations()
+      }
+    }
+    window.addEventListener("message", handleMessage)
+
+    return () => {
+      window.removeEventListener("message", handleMessage)
+      checks.then(subscription => subscription.unsubscribe()).catch(() => undefined)
+    }
+  }, [])
 
   React.useEffect(() => {
     // Until then we don't know if the user allows only their own server. The worker's requests wait for `configureHorizon`

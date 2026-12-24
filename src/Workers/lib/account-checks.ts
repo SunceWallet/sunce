@@ -6,6 +6,8 @@ import { handleConnectionState } from "./connection"
 const CHECK_INTERVAL = 60_000
 /** For the account on screen while it does not exist, as the user probably waits for its first payment */
 const MISSING_ACCOUNT_INTERVAL = 5000
+/** For the account on screen after a failed check, as nothing can be sent until one succeeds. 1, 2, 4, 4 … s */
+const MAX_VISIBLE_RETRY = 2
 const VISIBLE_REFRESH_INTERVAL = 10 * 60_000
 /** One transaction causes several effects, which a stream sends one by one */
 const STREAM_BATCH_TIME = 100
@@ -185,8 +187,8 @@ export function createAccountChecks(dependencies: Dependencies) {
     if (account.stopped || account.runs !== run) return
 
     const interval =
-      account.state === "unknown"
-        ? retryDelay(account.failures - 1)
+      account.failures > 0
+        ? retryDelay(Math.min(account.failures - 1, isVisible(account) ? MAX_VISIBLE_RETRY : Infinity))
         : account.state === "missing" && isVisible(account)
         ? MISSING_ACCOUNT_INTERVAL
         : isFirst
@@ -217,6 +219,15 @@ export function createAccountChecks(dependencies: Dependencies) {
 
     /** To be called after each successful fetch of an account */
     reportCheck,
+
+    refresh(testnet: boolean, accountID: string) {
+      const account = accounts.get(createKey(testnet, accountID))
+      // Not if the first check is still running. And each button of a dialog may ask for the same refresh
+      const isUseful = account && (account.state !== "unknown" || account.failures > 0)
+      if (account && isUseful && Date.now() - account.lastRefresh > 1000) {
+        refreshNow(account)
+      }
+    },
 
     /** Completes what `watch` returned. Those who still need an account have to watch it again */
     reset() {

@@ -13,11 +13,11 @@ import CloseIcon from "@material-ui/icons/Close"
 import { Account } from "~App/contexts/accounts"
 import { breakpoints } from "~App/theme"
 import { trackError } from "~App/contexts/notifications"
+import { useBlockedReason } from "~Generic/components/AccountActionButton"
 import { ActionButton } from "~Generic/components/DialogActions"
 import { useLoadingState } from "~Generic/hooks/util"
-import { useLiveAccountData, useLiveAccountOffers, useOlderOffers } from "~Generic/hooks/stellar-subscriptions"
+import { useLiveAccountOffers, useOlderOffers } from "~Generic/hooks/stellar-subscriptions"
 import { useIsMobile } from "~Generic/hooks/userinterface"
-import { AccountData } from "~Generic/lib/account"
 import { horizonAssetToAsset } from "~Generic/lib/stellar"
 import { createTransaction } from "~Generic/lib/transaction"
 import { HorizontalLayout } from "~Layout/components/Box"
@@ -28,7 +28,6 @@ import { SingleBalance } from "./AccountBalances"
 
 function createDismissalTransaction(
   account: Account,
-  accountData: AccountData,
   offer: Horizon.ServerApi.OfferRecord
 ): Promise<Transaction> {
   const buying = horizonAssetToAsset(offer.buying)
@@ -45,7 +44,7 @@ function createDismissalTransaction(
             selling,
           })
         ],
-        { accountData, walletAccount: account }
+        { walletAccount: account }
       )
     : createTransaction(
         [
@@ -57,11 +56,12 @@ function createDismissalTransaction(
             selling,
           })
         ],
-        { accountData, walletAccount: account }
+        { walletAccount: account }
       )
 }
 
 interface OfferListItemProps {
+  cancelBlockedReason?: string
   offer: Horizon.ServerApi.OfferRecord
   onCancel: () => void
   onEdit: () => void
@@ -149,7 +149,10 @@ const OfferListItem = React.memo(function OfferListItem(props: OfferListItemProp
       <ListItemSecondaryAction>
         <IconButton
           aria-label={t("account.transactions.transaction-list.offer-description.prefix.cancel")}
+          disabled={Boolean(props.cancelBlockedReason)}
           onClick={props.onCancel}
+          style={{ pointerEvents: "auto" }}
+          title={props.cancelBlockedReason}
         >
           <CloseIcon />
         </IconButton>
@@ -220,7 +223,7 @@ const useStyles = makeStyles({
 })
 
 function OfferList(props: Props & { sendTransaction: (tx: Transaction) => Promise<void> }) {
-  const accountData = useLiveAccountData(props.account.accountID, props.account.testnet)
+  const cancelBlockedReason = useBlockedReason(props.account)
   const offerHistory = useLiveAccountOffers(props.account.accountID, props.account.testnet)
   const [moreTxsLoadingState, handleMoreTxsFetch] = useLoadingState()
   const fetchMoreOffers = useOlderOffers(props.account.accountID, props.account.testnet)
@@ -232,7 +235,7 @@ function OfferList(props: Props & { sendTransaction: (tx: Transaction) => Promis
 
   const onCancel = async (offer: Horizon.ServerApi.OfferRecord) => {
     try {
-      const tx = await createDismissalTransaction(props.account, accountData, offer)
+      const tx = await createDismissalTransaction(props.account, offer)
       await props.sendTransaction(tx)
     } catch (error) {
       trackError(error)
@@ -244,6 +247,7 @@ function OfferList(props: Props & { sendTransaction: (tx: Transaction) => Promis
       {offerHistory.offers.map(offer => (
         <OfferListItem
           key={offer.id}
+          cancelBlockedReason={cancelBlockedReason}
           offer={offer}
           onCancel={() => onCancel(offer)}
           onEdit={() => props.onEdit(offer)}

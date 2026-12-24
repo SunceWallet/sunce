@@ -158,6 +158,11 @@ export function setVisibleAccount(testnet: boolean, accountID: string | null): v
   accountChecks.setVisible(testnet, accountID)
 }
 
+/** Without waiting for the next check */
+export function refreshAccount(testnet: boolean, accountID: string): void {
+  accountChecks.refresh(testnet, accountID)
+}
+
 /** After each successful check, changed or not, and after each successful account fetch */
 export const subscribeToAccountChecks = () => accountChecks.checks()
 
