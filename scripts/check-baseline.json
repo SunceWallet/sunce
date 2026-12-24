@@ -121,7 +121,6 @@
   "src/TransferService/components/TransferDetailsForm.tsx @typescript-eslint/no-shadow": 2,
   "src/TransferService/components/TransferDialogLayout.tsx @typescript-eslint/no-shadow": 1,
   "src/TransferService/components/TransferKYCPending.tsx no-console": 1,
-  "src/Workers/lib/event-source.ts no-console": 1,
   "src/Workers/lib/subscription.ts @typescript-eslint/no-shadow": 1,
   "src/Workers/lib/subscription.ts TS2345": 2,
   "src/Workers/lib/subscription.ts no-bitwise": 1,

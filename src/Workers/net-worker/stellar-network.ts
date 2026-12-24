@@ -5,7 +5,6 @@ import qs from "qs"
 import { Asset, Horizon, Networks, Transaction } from "@stellar/stellar-sdk"
 import pkg from "../../../package.json"
 import { Cancellation, CustomError } from "~Generic/lib/errors"
-import { observableFromAsyncFactory } from "~Generic/lib/observables"
 import { horizonProbeAccountID, resolveHorizonEndpointURL } from "~Generic/lib/horizon-servers"
 import { applyTimeout } from "~Generic/lib/promise"
 import { parseAssetID } from "~Generic/lib/stellar"
@@ -268,27 +267,29 @@ function subscribeToAccountEffectsUncached(testnet: boolean, accountID: string) 
         }
 
         return multicast(
-          observableFromAsyncFactory<Horizon.ServerApi.EffectRecord>(async observer => {
-            const horizonURL = await horizonClient.pickServer(testnet)
-            return createReconnectingSSE(() => createURL(horizonURL), {
-              onMessage(message) {
-                const effect: Horizon.ServerApi.EffectRecord = JSON.parse(message.data)
+          new Observable<Horizon.ServerApi.EffectRecord>(observer =>
+            createReconnectingSSE(
+              { testnet, createURL, getCursor: () => latestCursor },
+              {
+                onMessage(message) {
+                  const effect: Horizon.ServerApi.EffectRecord = JSON.parse(message.data)
 
-                // Don't update latestCursor cursor here – if we do it too early it might cause
-                // shouldApplyUpdate() to return false, since it compares the new effect with itself
-                observer.next(effect)
+                  // Don't update latestCursor cursor here – if we do it too early it might cause
+                  // shouldApplyUpdate() to return false, since it compares the new effect with itself
+                  observer.next(effect)
 
-                if (effect.type === "account_removed" && effect.account === accountID) {
-                  debug(`Closing subscription as account has been merged.`)
-                  observer.complete()
+                  if (effect.type === "account_removed" && effect.account === accountID) {
+                    debug(`Closing subscription as account has been merged.`)
+                    observer.complete()
+                  }
+                },
+                onUnexpectedError(error) {
+                  debug(`Unexpected error:`, error)
+                  observer.error(error)
                 }
-              },
-              onUnexpectedError(error) {
-                debug(`Unexpected error:`, error)
-                observer.error(error)
               }
-            })
-          })
+            )
+          )
         )
       }
     },
@@ -622,19 +623,21 @@ function subscribeToOrderbookUncached(testnet: boolean, sellingAsset: string, bu
         return snapshot !== latestKnownSnapshot
       },
       subscribeToUpdates() {
-        return observableFromAsyncFactory<Horizon.ServerApi.OrderbookRecord>(async observer => {
-          const horizonURL = await horizonClient.pickServer(testnet)
-          return createReconnectingSSE(() => createURL(horizonURL), {
-            onMessage(message) {
-              const record: Horizon.ServerApi.OrderbookRecord = JSON.parse(message.data)
-              observer.next(record)
-            },
-            onUnexpectedError(error) {
-              debug(`Unexpected error:`, error)
-              observer.error(error)
+        return new Observable<Horizon.ServerApi.OrderbookRecord>(observer =>
+          createReconnectingSSE(
+            { testnet, createURL },
+            {
+              onMessage(message) {
+                const record: Horizon.ServerApi.OrderbookRecord = JSON.parse(message.data)
+                observer.next(record)
+              },
+              onUnexpectedError(error) {
+                debug(`Unexpected error:`, error)
+                observer.error(error)
+              }
             }
-          })
-        })
+          )
+        )
       }
     },
     serviceID
