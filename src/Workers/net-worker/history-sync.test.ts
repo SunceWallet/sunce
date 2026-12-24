@@ -1,32 +1,21 @@
 import "fake-indexeddb/auto"
-import { beforeEach, describe, expect, test, vi } from "vitest"
+import { beforeEach, describe, expect, test } from "vitest"
 import * as cacheDB from "~Generic/lib/cache-db"
-import type { StoredTransaction } from "~Generic/lib/cache-db"
+import type { StoredHistoryEntry } from "~Generic/lib/cache-db"
 import { CustomError } from "~Generic/lib/errors"
 import { createMemoryHistoryStore } from "../lib/memory-history-store"
 import { createHistorySync, HistoryStore } from "./history-sync"
-
-const delays: number[] = []
-vi.mock("~Generic/lib/promise", () => ({
-  delay: async (ms: number) => {
-    delays.push(ms)
-    onDelay()
-  }
-}))
-let onDelay = () => undefined as void
 
 let lastAccount = 0
 let accountID = ""
 
 beforeEach(() => {
   accountID = `G${++lastAccount}`
-  delays.length = 0
-  onDelay = () => undefined
 })
 
 /** Oldest first. The tokens have different lengths */
 function createServer(count: number) {
-  const history: StoredTransaction[] = []
+  const history: StoredHistoryEntry[] = []
   const server = {
     history,
     /** How many of the latest it does not know yet */
@@ -36,18 +25,12 @@ function createServer(count: number) {
     /** Decides for each request whether it fails */
     fail: (() => undefined) as (request: number) => Error | undefined,
     requests: 0,
+    pageSize: (limit: number) => limit,
 
     add(more: number) {
       for (let i = 0; i < more; i++) {
         const pagingToken = String((history.length + 1) * 7)
-        history.push({
-          hash: `${accountID}-${pagingToken}`,
-          pagingToken,
-          envelopeXdr: "",
-          createdAt: "",
-          sourceAccount: "",
-          sourceAccountSequence: ""
-        })
+        history.push({ pagingToken, createdAt: "", effects: [] })
       }
     },
 
@@ -59,13 +42,19 @@ function createServer(count: number) {
         throw CustomError("HistoryUnavailableError", "No Horizon server has the history from this time anymore")
       }
 
+      if (order === "desc" && position !== undefined && position >= history.length - server.lag) {
+        throw Error("The server is behind the cursor")
+      }
+
       const known = history.slice(server.elder, Math.max(history.length - server.lag, server.elder))
       const following =
         order === "asc"
           ? known.slice(position === undefined ? 0 : position + 1 - server.elder)
           : known.slice(0, position === undefined ? undefined : position - server.elder).reverse()
-      const transactions = following.slice(0, limit)
-      return { transactions, endOfHistory: order === "desc" && transactions.length < limit }
+      // Anything from a single one to more than the limit, as real pages depend on the effects
+      const entries = following.slice(0, server.pageSize(limit))
+      const moreAvailable = entries.length < following.length
+      return { entries, endOfHistory: order === "desc" && !moreAvailable, moreAvailable }
     }
   }
   server.add(count)
@@ -86,11 +75,12 @@ describe.each(stores)("with %s", (_, createStore) => {
     return { server, store, sync: restart(), restart }
   }
 
-  /** The saved hashes are one unbroken part of the server's list. Returns it as indexes of the first and last one */
+  /** The saved tokens are one unbroken part of the server's list. Returns it as indexes of the first and last one */
   async function savedPart({ history, elder }: Server, store: HistoryStore) {
-    const saved = (await store.readTransactions(accountID, { limit: 1e6 })).map(({ hash }) => hash).reverse()
-    const start = saved.length > 0 ? history.findIndex(({ hash }) => hash === saved[0]) : 0
-    expect(saved).toEqual(history.slice(start, start + saved.length).map(({ hash }) => hash))
+    const newestFirst = await store.readTransactions(accountID, { limit: 1e6 })
+    const saved = newestFirst.map(({ pagingToken }) => pagingToken).reverse()
+    const start = saved.length > 0 ? history.findIndex(({ pagingToken }) => pagingToken === saved[0]) : 0
+    expect(saved).toEqual(history.slice(start, start + saved.length).map(({ pagingToken }) => pagingToken))
 
     const range = await store.readHistoryRange(accountID)
     expect(range.newest).toBe(history[start + saved.length - 1]?.pagingToken)
@@ -115,6 +105,17 @@ describe.each(stores)("with %s", (_, createStore) => {
     expect(await sync.syncNewer(accountID)).toEqual({ added: 0, restarted: false })
   })
 
+  test("goes on after a small page, and stops after a big one, as the page says", async () => {
+    const { server, store, sync } = setup(10)
+    await sync.syncNewer(accountID)
+    server.add(130)
+    const sizes = [1, 80, 49]
+    server.pageSize = () => sizes.shift()!
+    expect(await sync.syncNewer(accountID)).toEqual({ added: 130, restarted: false })
+    expect(await savedPart(server, store)).toEqual([0, 139])
+    expect(sizes).toEqual([])
+  })
+
   test("continues after an interruption, also in a new session", async () => {
     const { restart, server, store, sync } = setup(10)
     await sync.syncNewer(accountID)
@@ -125,25 +126,6 @@ describe.each(stores)("with %s", (_, createStore) => {
 
     expect(await restart().syncNewer(accountID)).toEqual({ added: 80, restarted: false })
     expect(await savedPart(server, store)).toEqual([0, 139])
-  })
-
-  test("tries again until the expected transaction arrives", async () => {
-    const { server, store, sync } = setup(10)
-    await sync.syncNewer(accountID)
-    server.add(1)
-    server.lag = 1
-    onDelay = () => void (server.lag = delays.length < 2 ? 1 : 0)
-    expect(await sync.syncNewer(accountID, server.history[10].hash)).toEqual({ added: 1, restarted: false })
-    expect(delays).toEqual([500, 1000])
-    expect(await savedPart(server, store)).toEqual([0, 10])
-  })
-
-  test("gives up waiting for a transaction after 5 more attempts", async () => {
-    const { server, store, sync } = setup(10)
-    expect(await sync.syncNewer(accountID, "missing")).toEqual({ added: 10, restarted: false })
-    expect(delays).toEqual([500, 1000, 2000, 4000, 8000])
-    expect(server.requests).toBe(6)
-    expect(await savedPart(server, store)).toEqual([0, 9])
   })
 
   test("a failed write leaves no hole", async () => {
@@ -269,6 +251,7 @@ describe.each(stores)("with %s", (_, createStore) => {
         if (random(8) === 0) throw Error("The disk is full")
         return save(...args)
       }
+      server.pageSize = limit => 1 + random(2 * limit)
       server.fail = () => (random(8) === 0 ? Error("Connection lost") : undefined)
       let sync = restart()
 
@@ -280,13 +263,8 @@ describe.each(stores)("with %s", (_, createStore) => {
           if (random(2) === 0) server.add(random(4) === 0 ? random(150) : random(5))
           if (random(5) === 0) sync = restart()
 
-          const latest = server.history[server.history.length - 1]?.hash
-          const actions = [
-            () => sync.syncNewer(accountID),
-            () => sync.syncNewer(accountID, latest),
-            () => sync.loadOlder(accountID)
-          ]
-          await Promise.allSettled(Array.from({ length: 1 + random(3) }, () => actions[random(3)]()))
+          const actions = [() => sync.syncNewer(accountID), () => sync.loadOlder(accountID)]
+          await Promise.allSettled(Array.from({ length: 1 + random(3) }, () => actions[random(2)]()))
         }
         // Not after every step, as reading everything from the fake database is slow
         await savedPart(server, store)

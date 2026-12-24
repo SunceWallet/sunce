@@ -19,12 +19,16 @@ test("failing servers are not asked for history again and again", async ({ horiz
   // The account cannot be opened before its balance is there
   await expect(page.getByRole("button", { name: "Alice" })).toContainText("115.00 XLM")
   horizon.setMode("all", { status: 500 })
+  const requestsBefore = horizon.requests.length
   await page.getByRole("button", { name: "Alice" }).click()
 
-  await expect.poll(() => horizon.requests.filter(isHistoryRequest).length).toBeGreaterThan(0)
+  // Each attempt asks for the latest ledger first, and gets no further
+  const attempts = () => horizon.requests.slice(requestsBefore).filter(({ path, server }) => server === "sdf" && path === "/")
+  await expect.poll(() => attempts().length).toBeGreaterThan(0)
   await page.waitForTimeout(10_000)
   // The error boundary tries again after 1, 2, 4 … s
-  expect(horizon.requests.filter(isHistoryRequest).length).toBeLessThanOrEqual(5)
+  expect(attempts().length).toBeLessThanOrEqual(5)
+  expect(horizon.requests.filter(isHistoryRequest)).toEqual([])
 })
 
 test("a failed request for older history is not repeated", async ({ horizon, startApp }) => {

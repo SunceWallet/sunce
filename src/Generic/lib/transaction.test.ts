@@ -8,6 +8,7 @@ import {
   Operation,
   TransactionBuilder
 } from "@stellar/stellar-sdk"
+import BigNumber from "big.js"
 import { beforeEach, describe, expect, test, vi } from "vitest"
 import errorTexts from "../../../i18n/locales/en/generic.json"
 import { clearConfirmations, markChecked } from "./confirmed-accounts"
@@ -15,6 +16,7 @@ import { getErrorTranslation } from "./errors"
 import {
   createPaymentOperation,
   createTransaction,
+  isDustTransaction,
   isForeignClaimableBalance,
   requiresRemoteSignatures
 } from "./transaction"
@@ -303,5 +305,55 @@ describe("isForeignClaimableBalance", () => {
     })
     operations.forEach(operation => builder.addOperation(operation))
     expect(isForeignClaimableBalance(builder.setTimeout(0).build(), { accountID: wallet })).toBe(expected)
+  })
+})
+
+describe("isDustTransaction", () => {
+  const [wallet, other] = [Keypair.random().publicKey(), Keypair.random().publicKey()]
+  const token = new Asset("TOK", other)
+  const amounts = (...changes: [Asset, string][]) =>
+    changes.map(([asset, amount]) => ({ asset, balanceChange: BigNumber(amount), publicKeys: [] }))
+  const build = (source: string, ...operations: ReturnType<typeof Operation.payment>[]) => {
+    const builder = new TransactionBuilder(new Account(source, "0"), {
+      fee: "100",
+      networkPassphrase: Networks.TESTNET
+    })
+    operations.forEach(operation => builder.addOperation(operation))
+    return builder.setTimeout(0).build()
+  }
+  const swapToXLM = (sendAsset: Asset, recipient: string) =>
+    Operation.pathPaymentStrictSend({
+      sendAsset,
+      sendAmount: "50",
+      destination: recipient,
+      destAsset: Asset.native(),
+      destMin: "0.0000001",
+      path: []
+    })
+  const account = { accountID: wallet }
+
+  test("a tiny payment is dust", () => {
+    const tx = build(other, Operation.payment({ destination: wallet, asset: Asset.native(), amount: "0.0001" }))
+    expect(isDustTransaction(tx, account)).toBe(true)
+    expect(isDustTransaction(tx, account, amounts([Asset.native(), "0.0001"]))).toBe(true)
+  })
+
+  test("a path payment with a tiny minimum is not, if more has arrived", () => {
+    const tx = build(other, swapToXLM(token, wallet))
+    expect(isDustTransaction(tx, account, amounts([Asset.native(), "500"]))).toBe(false)
+    expect(isDustTransaction(tx, account, amounts([Asset.native(), "0.001"]))).toBe(true)
+  })
+
+  test("a swap that only gets a little XLM is not, whatever comes first", () => {
+    const tx = build(wallet, swapToXLM(token, wallet))
+    expect(isDustTransaction(tx, account, amounts([Asset.native(), "0.001"], [token, "-50"]))).toBe(false)
+  })
+
+  test("an own order that trades a little is not", () => {
+    const tx = build(
+      wallet,
+      Operation.manageSellOffer({ selling: Asset.native(), buying: token, amount: "0.001", price: "1" })
+    )
+    expect(isDustTransaction(tx, account, amounts([Asset.native(), "-0.001"], [token, "0.001"]))).toBe(false)
   })
 })

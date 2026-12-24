@@ -54,12 +54,6 @@ export function createSavedHistoryStore(
     readTransactions: (accountID, options) => run(accountID, store => store.readTransactions(accountID, options)),
     saveTransactions: (accountID, transactions, options) =>
       run(accountID, store => store.saveTransactions(accountID, transactions, options)),
-    clearHistory: accountID => run(accountID, store => store.clearHistory(accountID)),
-
-    /** Also fails if the transaction is gone, which says nothing about the database */
-    async saveTransactionEffects(accountID, pagingToken, effects) {
-      const store = isBroken || !(await mayBeSaved(accountID)) ? memory : database
-      await store.saveTransactionEffects(accountID, pagingToken, effects)
-    }
+    clearHistory: accountID => run(accountID, store => store.clearHistory(accountID))
   }
 }

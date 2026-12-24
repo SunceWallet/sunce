@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest"
-import { createHorizonClient } from "./horizon-client"
+import { createHorizonClient, HorizonClient } from "./horizon-client"
 
 const sdf = "https://horizon.stellar.org"
 const stellarx = "https://horizon.stellarx.com"
@@ -216,6 +216,49 @@ describe("choosing a server", () => {
   })
 })
 
+describe("onOneServer", () => {
+  const task: Parameters<HorizonClient["onOneServer"]>[2] = async (request, server) => {
+    await request("accounts/G/transactions")
+    await request("accounts/G/effects")
+    return server
+  }
+
+  test("starts again with the next server if any request fails", async () => {
+    const client = createClient()
+    const result = client.onOneServer(false, undefined, async (request, server) => {
+      await request("accounts/G/transactions")
+      if (server === sdf) behaviour = { [sdf]: 500 }
+      await request("accounts/G/effects")
+      return server
+    })
+    expect(await result).toBe(stellarx)
+    expect(askedForData()).toEqual([sdf, sdf, stellarx, stellarx])
+  })
+
+  test("starts again with the next server if the answers do not fit together", async () => {
+    const client = createClient()
+    const result = client.onOneServer(false, undefined, async (request, server) => {
+      await request("accounts/G/effects")
+      if (server === sdf) throw Error("Too far behind")
+      return server
+    })
+    expect(await result).toBe(stellarx)
+    // It did answer, so it is still the preferred one
+    expect(await client.pickServer(false)).toBe(sdf)
+    await expect(client.onOneServer(false, undefined, () => Promise.reject(Error("Never")))).rejects.toThrow("Never")
+  })
+
+  test("needs a server whose history reaches back to the cursor", async () => {
+    elderLedgers = { [sdf]: 50, [stellarx]: 5, [lobstr]: 50 }
+    const client = createClient()
+    expect(await client.onOneServer(false, cursorIn(10), task)).toBe(stellarx)
+    behaviour = { [stellarx]: 410 }
+    await expect(client.onOneServer(false, cursorIn(10), task)).rejects.toMatchObject({
+      name: "HistoryUnavailableError"
+    })
+  })
+})
+
 describe("withServer", () => {
   const badGateway = Object.assign(Error(""), { response: "<html>" })
   const tooManyRequests = Object.assign(Error("Too Many Requests"), { response: { status: 429 } })
@@ -319,6 +362,23 @@ describe("history", () => {
     await vi.advanceTimersByTimeAsync(30_000)
     expect(await client.isEndOfHistory(false, sdf)).toBe(false)
     expect(await client.isEndOfHistory(false, stellarx)).toBe(true)
+  })
+
+  test("a failed request for newer infos does not lose the known ones", async () => {
+    const client = createClient(servers)
+    expect(await client.isEndOfHistory(false, sdf)).toBe(true)
+    behaviour = { [lobstr]: 500, [sdf]: 500, [stellarx]: 500 }
+    // The second one starts while the first one is still running
+    const failing = [client.getServerInfo(stellarx, 0), client.getServerInfo(stellarx, 0)]
+    expect((await Promise.allSettled(failing)).map(({ status }) => status)).toEqual(["rejected", "rejected"])
+    expect(await client.isEndOfHistory(false, sdf)).toBe(true)
+
+    // And a failure is never kept
+    await vi.advanceTimersByTimeAsync(3_600_000)
+    await expect(client.getServerInfo(stellarx)).rejects.toThrow()
+    await expect(client.getServerInfo(stellarx)).rejects.toThrow()
+    behaviour = {}
+    expect((await client.getServerInfo(stellarx)).elderLedger).toBe(50)
   })
 
   test("keeps server infos for an hour, or as long as requested", async () => {

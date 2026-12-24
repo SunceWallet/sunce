@@ -2,18 +2,16 @@ import "fake-indexeddb/auto"
 import { IDBFactory } from "fake-indexeddb"
 import { deleteDB, openDB } from "idb"
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest"
-import type { Snapshot, StoredTransaction } from "./cache-db"
+import type { Snapshot, StoredHistoryEntry } from "./cache-db"
 
 type CacheDB = typeof import("./cache-db")
 let db: CacheDB
 
-const transaction = (pagingToken: string, more: Partial<StoredTransaction> = {}): StoredTransaction => ({
-  hash: `hash-${pagingToken}`,
+const transaction = (pagingToken: string, more: Partial<StoredHistoryEntry> = {}): StoredHistoryEntry => ({
   pagingToken,
-  envelopeXdr: "AAAA",
   createdAt: "2026-01-01T00:00:00Z",
-  sourceAccount: "GA",
-  sourceAccountSequence: "1",
+  effects: [{ operation: 1, amounts: [{ asset: "XLM", amount: "1" }] }],
+  transaction: { hash: `hash-${pagingToken}`, envelopeXdr: "AAAA" },
   ...more
 })
 const snapshot = (accountID: string, ledger: number, value: unknown = `ledger ${ledger}`): Snapshot => ({
@@ -68,19 +66,10 @@ describe("history", () => {
     expect(await db.readHistoryRange("GA")).toEqual({ newest: undefined, oldest: undefined, endReached: false })
   })
 
-  test("keeps effects that were added later, also when a page overlaps", async () => {
-    const effects = [{ id: "1", type: "account_credited" }] as any
+  test("pages can overlap", async () => {
     await db.saveTransactions("GA", [transaction("5")])
-    expect((await db.readTransactions("GA", { limit: 1 }))[0].effects).toBe(undefined)
-
-    await db.saveTransactionEffects("GA", "5", effects)
     await db.saveTransactions("GA", [transaction("5"), transaction("6")])
-    expect(await db.readTransactions("GA", { limit: 2 })).toEqual([transaction("6"), transaction("5", { effects })])
-  })
-
-  test("rejects effects of a transaction that is not saved", async () => {
-    await expect(db.saveTransactionEffects("GA", "5", [])).rejects.toThrow("not saved")
-    expect(await tokens("GA")).toEqual([])
+    expect(await db.readTransactions("GA", { limit: 3 })).toEqual([transaction("6"), transaction("5")])
   })
 
   test("a page that cannot be saved completely changes nothing", async () => {
@@ -143,7 +132,6 @@ describe("without a usable database", () => {
     await db.saveSnapshot(snapshot("GA", 5))
     expect(await db.readSnapshots("account", ["GA"])).toEqual([])
     await expect(db.saveTransactions("GA", [transaction("1")])).rejects.toThrow()
-    await expect(db.saveTransactionEffects("GA", "1", [])).rejects.toThrow()
     await expect(db.clearHistory("GA")).rejects.toThrow()
   })
 
@@ -159,8 +147,8 @@ describe("without a usable database", () => {
 
 test("lets another tab upgrade the database while it is in use", async () => {
   await db.saveSnapshot(snapshot("GA", 5))
-  const newer = await openDB("sunce-cache", 2)
-  expect(newer.version).toBe(2)
+  const newer = await openDB("sunce-cache", 3)
+  expect(newer.version).toBe(3)
 
   // This tab has the old version of the app, and goes on without the database
   expect(await db.readSnapshots("account", ["GA"])).toEqual([])
@@ -168,4 +156,29 @@ test("lets another tab upgrade the database while it is in use", async () => {
   await deleteDB("sunce-cache")
   await db.saveSnapshot(snapshot("GA", 6))
   expect(await db.readSnapshots("account", ["GA"])).toEqual([snapshot("GA", 6)])
+})
+
+test("an update from version 1 keeps balances and orders, but no history", async () => {
+  const old = await openDB("sunce-cache", 1, {
+    upgrade(database) {
+      database.createObjectStore("snapshots")
+      database.createObjectStore("transactions")
+    }
+  })
+  for (const accountID of ["GA", "GB"]) {
+    await old.put("snapshots", snapshot(accountID, 5), ["account", accountID])
+    await old.put("snapshots", { ...snapshot(accountID, 5), type: "offers" }, ["offers", accountID])
+    await old.put("snapshots", { type: "historyEnd", accountID }, ["historyEnd", accountID])
+    await old.put("transactions", { hash: "a", pagingToken: "5" }, [accountID, "5".padStart(20, "0")])
+  }
+  old.close()
+
+  for (const accountID of ["GA", "GB"]) {
+    expect(await db.readHistoryRange(accountID)).toEqual({ newest: undefined, oldest: undefined, endReached: false })
+    expect(await tokens(accountID)).toEqual([])
+  }
+  expect(await db.readSnapshots("account", ["GA", "GB"])).toEqual([snapshot("GA", 5), snapshot("GB", 5)])
+  expect(await db.readSnapshots("offers", ["GA", "GB"])).toHaveLength(2)
+  await db.saveTransactions("GA", [transaction("7")])
+  expect(await tokens("GA")).toEqual(["7"])
 })

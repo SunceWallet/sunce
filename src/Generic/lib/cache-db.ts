@@ -1,5 +1,4 @@
 import { DBSchema, IDBPDatabase, IDBPTransaction, openDB } from "idb"
-import type { Horizon } from "@stellar/stellar-sdk"
 
 export type SnapshotType = "account" | "offers"
 
@@ -11,17 +10,6 @@ export interface Snapshot<T = unknown> {
   ledger: number
 }
 
-export interface StoredTransaction {
-  hash: string
-  pagingToken: string
-  envelopeXdr: string // base64
-  createdAt: string
-  sourceAccount: string
-  sourceAccountSequence: string
-  /** This account's own effects. Missing until fetched successfully */
-  effects?: Horizon.ServerApi.EffectRecord[]
-}
-
 export interface BalanceEffect {
   /** Position in the transaction, starting with 1 */
   operation: number
@@ -31,7 +19,7 @@ export interface BalanceEffect {
   amounts: { asset: string; amount: string }[]
 }
 
-/** Will replace `StoredTransaction`, see doc/trades-in-history.md */
+/** One transaction that concerns the account. Never changes */
 export interface StoredHistoryEntry {
   pagingToken: string
   createdAt: string
@@ -56,7 +44,7 @@ interface HistoryEnd {
 /** Mainnet only, so the keys have no network */
 interface Schema extends DBSchema {
   snapshots: { key: [string, string]; value: Snapshot | HistoryEnd } // type, account
-  transactions: { key: [string, string]; value: StoredTransaction } // account, padded paging token
+  transactions: { key: [string, string]; value: StoredHistoryEntry } // account, padded paging token
 }
 
 type Table = "snapshots" | "transactions"
@@ -75,10 +63,16 @@ function connect() {
 
 // Async, as a missing `indexedDB` makes `openDB` throw at once
 async function openConnection(onClose: () => void) {
-  const db = await openDB<Schema>("sunce-cache", 1, {
-    upgrade(database) {
-      database.createObjectStore("snapshots")
-      database.createObjectStore("transactions")
+  const db = await openDB<Schema>("sunce-cache", 2, {
+    async upgrade(database, oldVersion, _, tx) {
+      if (oldVersion === 0) {
+        database.createObjectStore("snapshots")
+        database.createObjectStore("transactions")
+      } else {
+        // Version 1 did not know which orders were filled, so all of the history has to be loaded again
+        await tx.objectStore("transactions").clear()
+        await tx.objectStore("snapshots").delete(IDBKeyRange.bound(["historyEnd"], ["historyEnd", []]))
+      }
     },
     blocking() {
       // Another tab has a newer version of the app, and cannot upgrade the database until we close it
@@ -168,12 +162,12 @@ export async function readHistoryRange(accountID: string): Promise<HistoryRange>
 export async function readTransactions(
   accountID: string,
   { before, limit }: { before?: string; limit: number }
-): Promise<StoredTransaction[]> {
+): Promise<StoredHistoryEntry[]> {
   const { store } = (await connect()).transaction("transactions")
   const range = before
     ? IDBKeyRange.bound([accountID], [accountID, padToken(before)], false, true)
     : accountRange(accountID)
-  const transactions: StoredTransaction[] = []
+  const transactions: StoredHistoryEntry[] = []
   let cursor = limit > 0 ? await store.openCursor(range, "prev") : null
 
   while (cursor) {
@@ -185,40 +179,17 @@ export async function readTransactions(
 
 export async function saveTransactions(
   accountID: string,
-  transactions: StoredTransaction[],
+  transactions: StoredHistoryEntry[],
   { endReached = false }: { endReached?: boolean } = {}
 ): Promise<void> {
   await write(async tx => {
     const store = tx.objectStore("transactions")
-    const saveTransaction = async (transaction: StoredTransaction) => {
-      const key: [string, string] = [accountID, padToken(transaction.pagingToken)]
-      // Pages overlap. A saved transaction never changes, but may have got its effects since
-      if (transaction.effects || (await store.getKey(key)) === undefined) {
-        await store.put(transaction, key)
-      }
-    }
 
     await Promise.all([
-      ...transactions.map(saveTransaction),
+      // Async, as `put` throws at once if something cannot be stored, and nobody would wait for the others then
+      ...transactions.map(async entry => store.put(entry, [accountID, padToken(entry.pagingToken)])),
       endReached && tx.objectStore("snapshots").put({ type: "historyEnd", accountID }, ["historyEnd", accountID])
     ])
-  })
-}
-
-export async function saveTransactionEffects(
-  accountID: string,
-  pagingToken: string,
-  effects: Horizon.ServerApi.EffectRecord[]
-): Promise<void> {
-  await write(async tx => {
-    const store = tx.objectStore("transactions")
-    const key: [string, string] = [accountID, padToken(pagingToken)]
-    const transaction = await store.get(key)
-
-    if (!transaction) {
-      throw Error(`Transaction ${pagingToken} is not saved`)
-    }
-    await store.put({ ...transaction, effects }, key)
   })
 }
 

@@ -16,7 +16,7 @@ test.beforeEach(({ horizon }) => {
 /** Which accounts the cache has records of, after adding some */
 function cachedAccounts(page: Page, add: string[] = []) {
   return page.evaluate(async accountIDs => {
-    const open = indexedDB.open("sunce-cache", 1)
+    const open = indexedDB.open("sunce-cache")
     await new Promise(resolve => (open.onsuccess = resolve))
     const writing = open.result.transaction(["snapshots", "transactions"], "readwrite")
     for (const accountID of accountIDs) {

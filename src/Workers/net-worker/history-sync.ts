@@ -1,27 +1,26 @@
-import type { StoredTransaction } from "~Generic/lib/cache-db"
-import { delay } from "~Generic/lib/promise"
+import type { LoadedHistoryPage } from "./history-page"
 
 const PAGE_SIZE = 50
-const MAX_RETRIES = 5
 
 // The history functions of cache-db.ts, so either can be passed in
 export type HistoryStore = Pick<
   typeof import("~Generic/lib/cache-db"),
-  "readHistoryRange" | "readTransactions" | "saveTransactions" | "saveTransactionEffects" | "clearHistory"
+  "readHistoryRange" | "readTransactions" | "saveTransactions" | "clearHistory"
 >
 
-export interface HistoryPage {
-  transactions: StoredTransaction[]
-  /** Only true when the client's isEndOfHistory confirmed it */
-  endOfHistory: boolean
+export type HistoryPage = Pick<LoadedHistoryPage, "endOfHistory" | "entries" | "moreAvailable">
+
+interface PageOptions {
+  cursor?: string
+  limit: number
+  order: "asc" | "desc"
+  /** When the sync started. What the servers knew before is too old for it */
+  startedAt: number
 }
 
 interface Dependencies {
   store: HistoryStore
-  fetchPage(
-    accountID: string,
-    options: { cursor?: string; limit: number; order: "asc" | "desc" }
-  ): Promise<HistoryPage>
+  fetchPage(accountID: string, options: PageOptions): Promise<HistoryPage>
 }
 
 const isHistoryUnavailable = (error: unknown) => (error as Error)?.name === "HistoryUnavailableError"
@@ -46,30 +45,32 @@ export function createHistorySync({ store, fetchPage }: Dependencies) {
     return result
   }
 
-  const fetchNewestPage = (accountID: string) => fetchPage(accountID, { limit: PAGE_SIZE, order: "desc" })
+  const fetchNewestPage = (accountID: string) =>
+    fetchPage(accountID, { limit: PAGE_SIZE, order: "desc", startedAt: Date.now() })
 
   /** Only for an account without saved history */
-  async function saveNewestPage(accountID: string, { transactions, endOfHistory }: HistoryPage) {
-    // Without transactions there is no oldest one that the end could refer to. Remembering it anyway would make the list
+  async function saveNewestPage(accountID: string, { entries, endOfHistory }: HistoryPage) {
+    // Without entries there is no oldest one that the end could refer to. Remembering it anyway would make the list
     // look complete once the account has more than one page
-    if (transactions.length > 0) {
-      await store.saveTransactions(accountID, transactions, { endReached: endOfHistory })
+    if (entries.length > 0) {
+      await store.saveTransactions(accountID, entries, { endReached: endOfHistory })
     }
-    return transactions.length
+    return entries.length
   }
 
   async function extendToNewest(accountID: string, newest: string) {
+    const startedAt = Date.now()
     let added = 0
     let cursor = newest
 
     while (true) {
-      const { transactions } = await fetchPage(accountID, { cursor, limit: PAGE_SIZE, order: "asc" })
-      if (transactions.length > 0) {
-        await store.saveTransactions(accountID, transactions)
-        added += transactions.length
-        cursor = transactions[transactions.length - 1].pagingToken
+      const page = await fetchPage(accountID, { cursor, limit: PAGE_SIZE, order: "asc", startedAt })
+      if (page.entries.length > 0) {
+        await store.saveTransactions(accountID, page.entries)
+        added += page.entries.length
+        cursor = page.entries[page.entries.length - 1].pagingToken
       }
-      if (transactions.length < PAGE_SIZE) {
+      if (!page.moreAvailable) {
         return added
       }
     }
@@ -95,27 +96,10 @@ export function createHistorySync({ store, fetchPage }: Dependencies) {
     }
   }
 
-  async function isSaved(accountID: string, hash: string) {
-    const latest = await store.readTransactions(accountID, { limit: PAGE_SIZE })
-    return latest.some(transaction => transaction.hash === hash)
-  }
-
   return {
-    /** First time: newest page. Later: everything newer than the saved range. `until`: hash that must be included */
-    async syncNewer(accountID: string, until?: string): Promise<{ added: number; restarted: boolean }> {
-      const total = { added: 0, restarted: false }
-
-      for (let retry = 0; ; retry++) {
-        const { added, restarted } = await runAlone(accountID, () => syncOnce(accountID))
-        total.added = restarted ? added : total.added + added
-        total.restarted = total.restarted || restarted
-
-        if (!until || retry === MAX_RETRIES || (await isSaved(accountID, until))) {
-          return total
-        }
-        // The server is behind. Others may use the history in the meantime
-        await delay(500 * 2 ** retry)
-      }
+    /** First time: newest page. Later: everything newer than the saved range */
+    syncNewer(accountID: string): Promise<{ added: number; restarted: boolean }> {
+      return runAlone(accountID, () => syncOnce(accountID))
     },
 
     /** One page older than the saved range */
@@ -132,9 +116,10 @@ export function createHistorySync({ store, fetchPage }: Dependencies) {
         }
 
         try {
-          const page = await fetchPage(accountID, { cursor: oldest, limit: PAGE_SIZE, order: "desc" })
-          await store.saveTransactions(accountID, page.transactions, { endReached: page.endOfHistory })
-          return { added: page.transactions.length, endReached: page.endOfHistory }
+          const options = { cursor: oldest, limit: PAGE_SIZE, order: "desc" as const, startedAt: Date.now() }
+          const page = await fetchPage(accountID, options)
+          await store.saveTransactions(accountID, page.entries, { endReached: page.endOfHistory })
+          return { added: page.entries.length, endReached: page.endOfHistory }
         } catch (error) {
           if (isHistoryUnavailable(error)) {
             // The saved history reaches back further than that of any server. That is no reason to delete it, and not

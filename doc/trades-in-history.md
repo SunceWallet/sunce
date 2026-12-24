@@ -1,6 +1,6 @@
 # Trades in the transaction history
 
-Status: approved on 2026-12-24 and revised the same day after a review against the code and mainnet. Tasks 1 and 2 are done. For [SunceWallet/sunce#135](https://github.com/SunceWallet/sunce/issues/135).
+Status: approved on 2026-12-24 and revised the same day after a review against the code and mainnet. All three tasks are done. For [SunceWallet/sunce#135](https://github.com/SunceWallet/sunce/issues/135).
 Written 2026-12-24 against `abb8d2e4`. Builds on the saved history of the [offline-first data layer](offline-first-data-layer.md), called "the data layer spec" below.
 
 ## 1. Summary
@@ -57,7 +57,7 @@ Measured on mainnet on 2026-12-24, on `horizon.stellar.org` unless noted. Sample
 | F11 | Claiming a claimable balance has `account_credited`, creating one has `account_debited` | 5 of 5 and 2 of 2 |
 | F12 | A 404 does not mean that an account is unknown, or that the server is behind | 14 dormant EURMTL holders: 7 had history on SDF, but a 404 for both endpoints on LOBSTR. 4 had a 404 on both, although the accounts exist. A 404 has no `Latest-Ledger` |
 | F13 | The dust filter hides real payments today | It reads the minimum from the envelope. An incoming path payment of 500 XLM with a tiny minimum counts as dust |
-| F14 | The history endpoints do not send `Latest-Ledger` | None of the 3 default servers sends it with `/transactions`, `/effects` or the root page, only with accounts and orders. The fake Horizon sends it everywhere |
+| F14 | The history endpoints do not send `Latest-Ledger` | None of the 3 default servers sends it with `/transactions`, `/effects` or the root page, only with accounts and orders. The fake Horizon sent it everywhere until task 3 |
 | F15 | Two answers can differ even on one server | 187 pairs of requests: once, `/effects` had a ledger that `/transactions` did not have yet. The `history_latest_ledger` of the root page, asked just before, was never ahead of either |
 
 ## 4. Design
@@ -121,7 +121,7 @@ export interface StoredHistoryEntry {
 
 **Where it comes from.** Not from the header, as it is missing (F14). Instead, ask the server's root page **before** the two lists and take its `history_latest_ledger`. What closes later is left for the next sync. An older value is safe too, as it only covers less, so one per server is enough while catching up on many pages.
 
-**One server per page.** The root page only tells about its own server, so all requests of a page go to the same one. If one of them fails, the whole page is repeated with the next server. `horizon-client.ts` needs a way to do that for a cursor, `withServer` does not take one yet.
+**One server per page.** The root page only tells about its own server, so all requests of a page go to the same one. If one of them fails, the whole page is repeated with the next server. `onOneServer` in `horizon-client.ts` does that.
 
 **Cursors,** for an entry with token `T`:
 
@@ -175,14 +175,14 @@ The amounts are a pure function in `src/Generic/lib/paymentSummary.ts`, with `bi
 A fill looks like the other rows:
 
 ```
-⇄  Your order: sold XLM for USDC                 - 10 XLM
+⇄  Order: sold XLM for USDC                      - 10 XLM
    5 minutes ago                                 1.2 USDC
 ```
 
 - It uses the icon for swaps and the existing grid for amounts.
 - It cannot be opened, so it is not a button.
 - The text does not say "filled", because the order may still be partly open.
-- New key in `i18n/locales/en/account.json`: `account.transactions.transaction-list.item.order-trade`, `"Your order: sold {{soldCode}} for {{boughtCode}}"`. Other languages fall back to English.
+- New key in `i18n/locales/en/account.json`: `account.transactions.transaction-list.item.order-trade`, `"Order: sold {{soldCode}} for {{boughtCode}}"`. Other languages fall back to English.
 - Rows are identified by paging token, and fills also by their assets. Today it is the hash, which fills do not have. This includes `applyAccountTransactionsUpdate`, which removes duplicates.
 - **"Load more" has to watch the paging token too.** It starts again when the hash of the oldest row changes. If two loads in a row ended with a fill, that would stay `undefined`, and scrolling would stop loading.
 
@@ -288,6 +288,6 @@ Added by the review on 2026-12-24:
 7. **The filter for claimable balances no longer hides the user's own** (4.5). Without this, R8 would need a changed setting.
 8. **No order matching in the fake Horizon** (task 1). Tests say which trades happen.
 
-Added during task 2, **not agreed yet**:
+Added during task 2, and agreed on the same day:
 
 9. **Ask for the latest ledger before each sync, and use one server per page** (4.2). Costs one small request per sync. Without it, history could get permanent holes on the real network.
