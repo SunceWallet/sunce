@@ -1,7 +1,7 @@
 ---
 id: T08
 title: Check IndexedDB in browsers and Electron
-status: todo
+status: done
 needs: [T00]
 spec: ["8 (check before step 4)", "9"]
 meets: []
@@ -24,9 +24,11 @@ Know whether IndexedDB works and survives a restart in browsers and Electron, an
 
 | Platform | Page | Worker | After restart | `persist()` |
 |---|---|---|---|---|
-| Chromium | | | | |
-| WebKit | | | | |
-| Electron, `file://` | | | | |
+| Chromium | PASS | PASS | PASS | `false` |
+| WebKit | PASS | PASS | PASS | `false` |
+| Electron, `file://` | PASS | PASS | PASS | `true` |
+
+Chrome and Electron on macOS, WebKit as built by Playwright for Linux, in CI. `false` means that the browser did not promise to keep the data, which it usually does only for sites that are used often or installed.
 
 ## Done when
 

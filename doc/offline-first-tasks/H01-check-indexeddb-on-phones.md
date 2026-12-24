@@ -26,6 +26,10 @@ From public documentation and the current WebKit source, not from a phone:
 
 Use the storage check build from T08. It shows PASS or FAIL for each line, so nothing has to be interpreted.
 
+The builds come from the branch `offline/T08-phone-storage-check`, which is never merged. A maintainer starts "Build Android artifacts" and "Build iPhone artifact" on it, each twice. The second build automatically has a higher version.
+
+**On an iPhone, use one without Sunce Wallet, or back up all secret keys first:** the check build replaces the app there. On Android it is a separate app.
+
 1. Install it, open it, wait for "Written".
 2. Force-quit the app, open it again, and copy the result.
 3. Restart the phone and repeat.
