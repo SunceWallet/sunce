@@ -364,6 +364,23 @@ describe("history", () => {
     expect(await client.isEndOfHistory(false, stellarx)).toBe(true)
   })
 
+  test("a failed request for newer infos does not lose the known ones", async () => {
+    const client = createClient(servers)
+    expect(await client.isEndOfHistory(false, sdf)).toBe(true)
+    behaviour = { [lobstr]: 500, [sdf]: 500, [stellarx]: 500 }
+    // The second one starts while the first one is still running
+    const failing = [client.getServerInfo(stellarx, 0), client.getServerInfo(stellarx, 0)]
+    expect((await Promise.allSettled(failing)).map(({ status }) => status)).toEqual(["rejected", "rejected"])
+    expect(await client.isEndOfHistory(false, sdf)).toBe(true)
+
+    // And a failure is never kept
+    await vi.advanceTimersByTimeAsync(3_600_000)
+    await expect(client.getServerInfo(stellarx)).rejects.toThrow()
+    await expect(client.getServerInfo(stellarx)).rejects.toThrow()
+    behaviour = {}
+    expect((await client.getServerInfo(stellarx)).elderLedger).toBe(50)
+  })
+
   test("keeps server infos for an hour, or as long as requested", async () => {
     const client = createClient(servers)
     expect(await client.getServerInfo(sdf)).toEqual({

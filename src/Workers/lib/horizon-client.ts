@@ -97,6 +97,8 @@ export function createHorizonClient(deps: { fetch?: typeof fetch; now?: () => nu
   const queues = new Map<string, PromiseQueue>()
   const pauses = new Map<string, { duration: number; until: number }>()
   const infos = new Map<string, { info: Promise<ServerInfo>; requestedAt: number }>()
+  /** The last ones that did not fail */
+  const answeredInfos: typeof infos = new Map()
   const latestLedgers: { mainnet?: number; testnet?: number } = {}
 
   const getServers = (testnet: boolean) => servers[testnet ? "testnet" : "mainnet"]
@@ -212,8 +214,19 @@ export function createHorizonClient(deps: { fetch?: typeof fetch; now?: () => nu
 
     const entry = { info: fetchServerInfo(server), requestedAt: now() }
     infos.set(server, entry)
-    // Never remember a failure, but don't remove a newer entry either
-    entry.info.catch(() => infos.get(server) === entry && infos.delete(server))
+    entry.info.then(
+      () => answeredInfos.set(server, entry),
+      () => {
+        // Never remember a failure, but don't remove a newer entry either. What the server said before is still true
+        if (infos.get(server) !== entry) return
+        const answered = answeredInfos.get(server)
+        if (answered) {
+          infos.set(server, answered)
+        } else {
+          infos.delete(server)
+        }
+      }
+    )
     return entry.info
   }
 
@@ -260,6 +273,7 @@ export function createHorizonClient(deps: { fetch?: typeof fetch; now?: () => nu
         if (reply.response.status === 410 && getCursorLedger(cursor) !== undefined) {
           // It has removed old history since we asked for its oldest ledger
           infos.delete(server)
+          answeredInfos.delete(server)
           isTooShort = true
           throw Error(`${server} does not have the history from this time anymore`)
         }
