@@ -1,7 +1,7 @@
 ---
 id: T01
 title: Stop the endless history loop
-status: todo
+status: done
 needs: [T00]
 spec: ["3.1 (B1)", "8 (traps)"]
 meets: [A7 in part]

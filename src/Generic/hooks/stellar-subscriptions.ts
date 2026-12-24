@@ -6,6 +6,7 @@ import { Asset, FeeBumpTransaction, Horizon, Networks, TransactionBuilder } from
 import { Account } from "~App/contexts/accounts"
 import { createEmptyAccountData, AccountData, BalanceLine } from "../lib/account"
 import { FixedOrderbookRecord } from "../lib/orderbook"
+import { Page } from "../lib/fetch-until"
 import { getPaymentSummary, getPaymentSummaryFromEffects } from "../lib/paymentSummary"
 import { stringifyAsset } from "../lib/stellar"
 import { mapSuspendables } from "../lib/suspense"
@@ -317,11 +318,7 @@ function applyAccountTransactionsUpdate(prev: TransactionHistory, update: Decode
       }
 }
 
-export function useLiveRecentTransactions(
-  accountID: string,
-  testnet: boolean,
-  refetchKey: number = 0
-): TransactionHistory {
+export function useLiveRecentTransactions(accountID: string, testnet: boolean): TransactionHistory {
   const horizonURLs = useHorizonURLs(testnet)
   const netWorker = useNetWorker()
   const network = testnet ? Networks.TESTNET : Networks.PUBLIC
@@ -362,7 +359,7 @@ export function useLiveRecentTransactions(
         )
       }
     }
-  }, [accountID, horizonURLs, netWorker, network, refetchKey])
+  }, [accountID, horizonURLs, netWorker, network])
 
   return useDataSubscription(applyAccountTransactionsUpdate, get, set, observe)
 }
@@ -374,36 +371,20 @@ export function useOlderTransactions(accountID: string, testnet: boolean) {
   const network = testnet ? Networks.TESTNET : Networks.PUBLIC
 
   const fetchMoreTransactions = React.useCallback(
-    async function fetchMoreTransactions() {
-      let fetched: CollectionPage<Horizon.HorizonApi.TransactionResponse>
-
+    async function fetchMoreTransactions(): Promise<Page<DecodedTransactionResponse>> {
       const selector = [horizonURLs, accountID] as const
       const history = accountTransactionsCache.get(selector)
 
       const limit = 15
       const prevTransactions = history?.transactions || []
 
-      if (prevTransactions.length > 0) {
-        try {
-          fetched = await netWorker.fetchAccountTransactions(horizonURLs, accountID, {
-            emptyOn404: true,
-            emptyOn410: true,
-            cursor: prevTransactions[prevTransactions.length - 1].paging_token,
-            limit: 15,
-            order: "desc"
-          })
-        } catch (e) {
-          fetched = ({ _embedded: { records: [] } } as unknown) as CollectionPage<Horizon.HorizonApi.TransactionResponse>
-        }
-      } else {
-        fetched = await netWorker.fetchAccountTransactions(horizonURLs, accountID, {
-          emptyOn404: true,
-          emptyOn410: true,
-          limit,
-          order: "desc"
-        })
-      }
-
+      const fetched = await netWorker.fetchAccountTransactions(horizonURLs, accountID, {
+        emptyOn404: true,
+        emptyOn410: true,
+        cursor: prevTransactions[prevTransactions.length - 1]?.paging_token,
+        limit,
+        order: "desc"
+      })
       const fetchedTransactions: Horizon.HorizonApi.TransactionResponse[] = fetched._embedded.records
 
       const transactions = await Promise.all(
@@ -412,19 +393,20 @@ export function useOlderTransactions(accountID: string, testnet: boolean) {
           .map(tx => withExactPaymentSummary(tx, { accountID, horizonURLs, netWorker, network }))
       )
 
+      // not an accurate science right now…
+      const olderTransactionsAvailable = fetchedTransactions.length === limit
+      // New transactions may have arrived in the meantime
+      const latestTransactions = accountTransactionsCache.get(selector)?.transactions || prevTransactions
+
       accountTransactionsCache.set(
         selector,
-        {
-          // not an accurate science right now…
-          olderTransactionsAvailable: fetchedTransactions.length === limit,
-          transactions: [...prevTransactions, ...transactions]
-        },
+        { olderTransactionsAvailable, transactions: [...latestTransactions, ...transactions] },
         true
       )
 
       // hacky…
       forceRerender()
-      return transactions
+      return { items: transactions, moreAvailable: olderTransactionsAvailable }
     },
     [accountID, forceRerender, horizonURLs, netWorker, network]
   )

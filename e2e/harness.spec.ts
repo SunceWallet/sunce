@@ -144,7 +144,6 @@ test.describe("app", () => {
     await expect(fresh.getByRole("button", { name: "Alice" })).toHaveCount(0)
   })
 
-  // The marks come after the setup, so that a broken setup does not pass for the bug
   test("B1: a short history is not requested again and again", async ({ horizon, startApp }) => {
     horizon.addAccount({ id: alice.publicKey(), balance: "100" })
     horizon.addPayments(alice.publicKey(), ["1", "2", "3", "4", "5"].map(amount => ({ amount })))
@@ -153,10 +152,10 @@ test.describe("app", () => {
     await page.getByRole("button", { name: "Alice" }).click()
     await expect(page.getByText("5.00", { exact: true })).toBeVisible()
     await page.waitForTimeout(10_000)
-    test.fail() // T01 removes this
     expect(historyRequests(horizon, alice.publicKey()).length).toBeLessThanOrEqual(2)
   })
 
+  // The mark comes after the setup, so that a broken setup does not pass for the bug
   test("B2: one dead server does not hide the balance", async ({ horizon, startApp }) => {
     horizon.addAccount({ id: alice.publicKey(), balance: "100" })
     horizon.setMode("sdf", "down")
