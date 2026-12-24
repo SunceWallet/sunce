@@ -38,6 +38,9 @@ export function startEventStream(res: Response, headers: Record<string, string> 
  * HTTP/2 as the real servers use, since browsers allow only 6 connections per host with HTTP/1.1.
  */
 export class FakeServer {
+  /** Counts up, so that a new server never takes the port of one that is down. Starts anywhere, for parallel test runs */
+  private static nextPort = Math.floor(Math.random() * 1000)
+
   port = 0
   private readonly sockets = new Set<Socket>()
   private server?: http2.Http2SecureServer
@@ -48,7 +51,7 @@ export class FakeServer {
     // Below the range systems use for outgoing connections, and another range for each worker, so nothing takes the port
     // while the server is down. The app would ask the servers of another test then
     const firstPort = 10_000 + (Number(process.env.TEST_PARALLEL_INDEX || 0) % 20) * 1000
-    const port = this.port || firstPort + Math.floor(Math.random() * 1000)
+    const port = this.port || firstPort + (FakeServer.nextPort++ % 1000)
     const server = http2.createSecureServer({ key: this.pem, cert: this.pem, allowHTTP1: true })
     this.server = server
 

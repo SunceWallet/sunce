@@ -2,6 +2,7 @@ import { Page } from "@playwright/test"
 import { Account, Asset, Keypair, Networks, Operation, TransactionBuilder } from "@stellar/stellar-sdk"
 import { expect, test } from "./app"
 import { FakeHorizon } from "./fake-horizon"
+import { FakeServer } from "./fake-server"
 
 const servers = {
   sdf: "https://horizon.stellar.org",
@@ -235,6 +236,22 @@ test.describe("fake servers", () => {
 
     horizon.setMode("all", "up")
     expect(await request(page, url)).toMatchObject({ status: 200 })
+  })
+
+  test("a new server does not take the port of one that is down", async ({ pem }) => {
+    const random = Math.random
+    // The same pick for both servers
+    Math.random = () => 0.5
+    const servers = [1, 2].map(() => new FakeServer(pem, async () => undefined))
+    try {
+      await servers[0].start()
+      servers[0].stop()
+      await servers[1].start()
+      await servers[0].start()
+    } finally {
+      Math.random = random
+      servers.forEach(server => server.stop())
+    }
   })
 
   test("lose-replies applies a transaction once", async ({ horizon, startApp }) => {
