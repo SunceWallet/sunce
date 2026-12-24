@@ -18,7 +18,10 @@ import {
   optimisticallyUpdateAccountData,
   removeStaleOptimisticUpdates
 } from "./optimistic-updates/index"
+import { saveWalletSnapshot } from "./snapshots"
 import { AssetRecord } from "stellar-sdk/lib/types/assets"
+
+export { setWalletAccounts } from "./snapshots"
 
 export interface CollectionPage<T> {
   _embedded: {
@@ -299,16 +302,7 @@ export const subscribeToAccountTransactions = cachify(
 
 function subscribeToOpenOrdersUncached(testnet: boolean, accountID: string) {
   return subscribeToLiveData<Horizon.ServerApi.OfferRecord[]>(testnet, accountID, {
-    async fetch() {
-      // All of them, as otherwise deleted ones could not be noticed
-      const { response, ledger } = await requestOpenOrders(testnet, accountID, { order: "desc" })
-
-      if (response.status === 404) {
-        return { data: undefined }
-      }
-      const page = await parseJSONResponse<CollectionPage<Horizon.ServerApi.OfferRecord>>(response)
-      return { data: page._embedded.records, ledger }
-    },
+    fetch: () => requestOpenOrders(testnet, accountID),
     // An updated or partially filled offer keeps its ID and paging token, only `last_modified_ledger` changes
     getRevision: offers => offers.map(offer => `${offer.id}:${offer.last_modified_ledger}`).join(),
     // Creating or cancelling an order has no effects
@@ -508,6 +502,7 @@ async function requestAccountData(
       ...accountData.balances.filter(b => b.asset_type !== "liquidity_pool_shares"),
       ...issuedAssets
     ]
+    saveWalletSnapshot("account", testnet, accountID, accountData, ledger)
   }
 
   accountChecks.reportCheck(testnet, accountID)
@@ -647,22 +642,41 @@ export async function fetchAccountTransactions(
   return (await requestAccountTransactions(testnet, accountID, options)).page
 }
 
-function requestOpenOrders(testnet: boolean, accountID: string, options: PaginationOptions) {
-  return horizonClient.request(
-    testnet,
-    `accounts/${accountID}/offers?${qs.stringify({ ...identification, ...options })}`,
-    { priority: 1 }
-  )
+async function requestOpenOrders(
+  testnet: boolean,
+  accountID: string
+): Promise<{ data: Horizon.ServerApi.OfferRecord[] | undefined; ledger?: number }> {
+  const limit = 200
+  const offers: Horizon.ServerApi.OfferRecord[] = []
+  // The oldest one of all pages, as they can come from different servers
+  let oldestLedger = Infinity
+
+  for (;;) {
+    const cursor = offers[offers.length - 1]?.paging_token
+    const query = qs.stringify({ ...identification, cursor, limit, order: "desc" })
+    // The client is not told about the cursor, as it is no position in the history
+    const { ledger = NaN, response } = await horizonClient.request(testnet, `accounts/${accountID}/offers?${query}`, {
+      priority: 1
+    })
+
+    if (response.status === 404) {
+      return { data: undefined }
+    }
+    const { records } = (await parseJSONResponse<CollectionPage<Horizon.ServerApi.OfferRecord>>(response))._embedded
+    offers.push(...records)
+    oldestLedger = Math.min(oldestLedger, ledger)
+
+    if (records.length < limit) {
+      const knownLedger = Number.isNaN(oldestLedger) ? undefined : oldestLedger
+      saveWalletSnapshot("offers", testnet, accountID, offers, knownLedger)
+      return { data: offers, ledger: knownLedger }
+    }
+  }
 }
 
-export async function fetchAccountOpenOrders(
-  testnet: boolean,
-  accountID: string,
-  options: PaginationOptions = {}
-) {
-  const { response } = await requestOpenOrders(testnet, accountID, options)
-
-  return parseJSONResponse<CollectionPage<Horizon.ServerApi.OfferRecord>>(response)
+/** All of them, newest first */
+export async function fetchAccountOpenOrders(testnet: boolean, accountID: string) {
+  return (await requestOpenOrders(testnet, accountID)).data || []
 }
 
 export async function fetchFeeStats(testnet: boolean): Promise<FeeStats> {

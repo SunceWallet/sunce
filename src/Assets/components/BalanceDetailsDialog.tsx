@@ -38,7 +38,6 @@ interface TrustedAssetsProps {
   hpadding: string | number
   onOpenAssetDetails: (asset: Asset) => void
   openOffers: Horizon.ServerApi.OfferRecord[]
-  olderOffersAvailable?: boolean
   isEditMode: boolean
   assetSettings: Platform.AssetSettingsMap
   searchFieldValue: string
@@ -69,13 +68,12 @@ const TrustedAssets = React.memo(function TrustedAssets(props: TrustedAssetsProp
             (offer.buying.asset_code === asset.code && offer.buying.asset_issuer === asset.issuer) ||
             (offer.selling.asset_code === asset.code && offer.selling.asset_issuer === asset.issuer)
         )
-        const badgeCount = props.olderOffersAvailable && openOffers.length >= 10 ? "10+" : openOffers.length
         const visibilityMode = props.assetSettings[stringifyAsset(asset)]?.visibility
 
         return (
           <BalanceDetailsListItem
             key={stringifyAsset(asset)}
-            badgeCount={badgeCount}
+            badgeCount={openOffers.length}
             balance={balance!}
             onClick={() => props.onOpenAssetDetails(asset)}
             style={{
@@ -151,10 +149,7 @@ interface BalanceDetailsProps {
 
 function BalanceDetailsDialog(props: BalanceDetailsProps) {
   const accountData = useLiveAccountData(props.account.accountID, props.account.testnet)
-  const { offers: openOrders, olderOffersAvailable } = useLiveAccountOffers(
-    props.account.accountID,
-    props.account.testnet
-  )
+  const { offers: openOrders } = useLiveAccountOffers(props.account.accountID, props.account.testnet)
   const isSmallScreen = useIsMobile()
   const router = useRouter()
   const { t } = useTranslation()
@@ -252,7 +247,6 @@ function BalanceDetailsDialog(props: BalanceDetailsProps) {
           hpadding={itemHPadding}
           onOpenAssetDetails={openAssetDetails}
           openOffers={openOrders}
-          olderOffersAvailable={olderOffersAvailable}
           isEditMode={isEditMode}
           assetSettings={assetSettings}
           searchFieldValue={searchFieldValue}

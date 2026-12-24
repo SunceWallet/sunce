@@ -1,9 +1,11 @@
 import { beforeEach, expect, test, vi } from "vitest"
-import { deleteCachedData, isCachedDataUnused } from "./account-data"
+import { deleteCachedData, isCachedDataUnused, updateSavedAccounts } from "./account-data"
 
 const deleteAccountData = vi.hoisted(() => vi.fn())
+const setWalletAccounts = vi.hoisted(() => vi.fn())
 const trackError = vi.hoisted(() => vi.fn())
 vi.mock("~Generic/lib/cache-db", () => ({ deleteAccountData }))
+vi.mock("~Workers/worker-controller", () => ({ workers: Promise.resolve({ netWorker: { setWalletAccounts } }) }))
 vi.mock("../contexts/notifications", () => ({ trackError }))
 
 const entry = (id: string, accountID: string, testnet = false) => ({ accountID, id, testnet })
@@ -39,4 +41,15 @@ test("reports a failure instead of rejecting", async () => {
   await deleteCachedData(removed, [removed])
   expect(deleteAccountData).toHaveBeenCalledWith("GA")
   expect(trackError).toHaveBeenCalledWith(error)
+})
+
+test("only mainnet accounts are saved, and a co-signer's shared account", async () => {
+  await updateSavedAccounts([removed, entry("2", "GB", true), { ...entry("3", "GC"), publicKey: "GD" } as any])
+  expect(setWalletAccounts).toHaveBeenCalledWith(["GA", "GC"])
+})
+
+test("the worker stops saving an account before its data is deleted", async () => {
+  await deleteCachedData(removed, [removed, entry("2", "GB")])
+  expect(setWalletAccounts).toHaveBeenCalledWith(["GB"])
+  expect(setWalletAccounts.mock.invocationCallOrder[0]).toBeLessThan(deleteAccountData.mock.invocationCallOrder[0])
 })

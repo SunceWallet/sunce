@@ -191,5 +191,24 @@ export async function recordNotifications(page: Page) {
     Object.assign(window, { Notification: NotificationRecorder, shownNotifications: shown })
   })
   await page.reload()
+  // Ledgers have times in whole seconds, so one that closes in this second seems older than the start of the app
+  await page.waitForTimeout(1000)
   return () => page.evaluate(() => (window as any).shownNotifications as string[])
+}
+
+/** What the app has saved of its accounts. Empty as long as there is no database */
+export function snapshots(page: Page): Promise<{ type: string; accountID: string; ledger: number; value: any }[]> {
+  return page.evaluate(async () => {
+    // Opening it would create an empty one that the app cannot use
+    if (!(await indexedDB.databases()).some(({ name }) => name === "sunce-cache")) return []
+    const open = indexedDB.open("sunce-cache")
+    await new Promise(resolve => (open.onsuccess = resolve))
+    const request = open.result
+      .transaction("snapshots")
+      .objectStore("snapshots")
+      .getAll()
+    await new Promise(resolve => (request.onsuccess = resolve))
+    open.result.close()
+    return request.result
+  })
 }

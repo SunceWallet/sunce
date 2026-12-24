@@ -2,7 +2,7 @@ import React from "react"
 import { Keypair, Transaction } from "@stellar/stellar-sdk"
 import { CustomError, WrongPasswordError } from "~Generic/lib/errors"
 import getKeyStore, { KeyStoreAPI } from "~Platform/key-store"
-import { deleteCachedData } from "../lib/account-data"
+import { deleteCachedData, updateSavedAccounts } from "../lib/account-data"
 import { trackError } from "./notifications"
 
 export interface Account {
@@ -180,6 +180,10 @@ export function AccountsProvider(props: Props) {
     const unsubscribe = () => undefined
     return unsubscribe
   }, [])
+
+  React.useEffect(() => {
+    updateSavedAccounts(accounts).catch(trackError)
+  }, [accounts])
 
   const createAccount = async (accountData: NewAccountData) => {
     const account = await createAccountInKeyStore(accounts, accountData)

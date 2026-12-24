@@ -45,7 +45,7 @@ function createEffectHandlers(
 
       const openOffers = await netWorker.fetchAccountOpenOrders(account.testnet, account.accountID)
 
-      const orderOnlyPartiallyExecuted = openOffers._embedded.records.find(
+      const orderOnlyPartiallyExecuted = openOffers.find(
         offer => String(offer.id) === String(effect.offer_id)
       )
 
@@ -129,18 +129,23 @@ function DesktopNotifications() {
     return unsubscribeFromNewSignatureRequests
   }, [handleNewSignatureRequest, subscribeToNewSignatureRequests])
 
-  useLiveAccountEffects(accounts, (account: Account, effect: Horizon.ServerApi.EffectRecord) => {
-    if (!isWorthNotifying(account.id, effect, appStartedAt, handledEffects)) {
-      return
-    }
-    handledEffects.add(getEffectKey(account.id, effect))
+  // The same function every time, as a new one ends the subscriptions, and effects are missed until they are back
+  const handleEffect = React.useCallback(
+    (account: Account, effect: Horizon.ServerApi.EffectRecord) => {
+      if (!isWorthNotifying(account.id, effect, appStartedAt, handledEffects)) {
+        return
+      }
+      handledEffects.add(getEffectKey(account.id, effect))
 
-    if (isTradeEffect(effect)) {
-      effectHandlers.handleTradeEffect(account, effect).catch(trackError)
-    } else if (isPaymentEffect(effect)) {
-      effectHandlers.handlePaymentEffect(account, effect).catch(trackError)
-    }
-  })
+      if (isTradeEffect(effect)) {
+        effectHandlers.handleTradeEffect(account, effect).catch(trackError)
+      } else if (isPaymentEffect(effect)) {
+        effectHandlers.handlePaymentEffect(account, effect).catch(trackError)
+      }
+    },
+    [effectHandlers]
+  )
+  useLiveAccountEffects(accounts, handleEffect)
 
   return null
 }

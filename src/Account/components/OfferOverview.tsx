@@ -48,7 +48,7 @@ function OfferOverview(props: Props) {
   return (
     <List className={classes.list}>
       <ListSubheader className={classes.header} disableSticky onClick={openTrading}>
-        {t("account.transactions.offer-list.title")} ({offerHistory.offers.length}{offerHistory.olderOffersAvailable ? '+' : ''}) <KeyboardArrowRightIcon />
+        {t("account.transactions.offer-list.title")} ({offerHistory.offers.length}) <KeyboardArrowRightIcon />
       </ListSubheader>
     </List>
   )

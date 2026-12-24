@@ -25,7 +25,7 @@ A task can start when everything in "Needs" is on `master`. Tasks in the same wa
 | 4 | [T14 Submit and check transactions in the worker](T14-submission-worker.md) | 3 | T06, T09 | done |
 | 5 | [T15 Cheaper live updates](T15-live-updates.md) | 2 | T12 | done |
 | 5 | [T16 Show the real outcome of a submission](T16-submission-ui.md) | 3 | T13, T14 | done |
-| 6 | [T17 Save balances and orders](T17-save-snapshots.md) | 4 | T07, T08, T15 | todo |
+| 6 | [T17 Save balances and orders](T17-save-snapshots.md) | 4 | T07, T08, T15 | done |
 | 6 | [T18 Build transactions only from confirmed data](T18-confirmed-data.md) | 4 | T13, T15 | done |
 | 7 | [T19 Status line and offline states](T19-status-line.md) | 4 | T18 | todo |
 | 8 | [T20 Show saved balances and orders at startup](T20-show-saved-data-first.md) | 4 | T10, T17, T18, T19 | todo |
