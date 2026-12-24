@@ -6,7 +6,8 @@ import {
   Keypair,
   Operation,
   Transaction,
-  TransactionBuilder
+  TransactionBuilder,
+  xdr
 } from "@stellar/stellar-sdk"
 
 const LEDGER_INTERVAL = 5000
@@ -22,6 +23,24 @@ export interface Offer {
   amount: bigint
   price: string
   lastModified: number
+}
+
+/** A trade with an order of somebody else. The other side is the source of the operation */
+export interface Fill {
+  owner: string
+  offerID: string
+  /** Of what the order sells */
+  amount: string
+  /** The one that causes it, starting with 1. Default: 1 */
+  operation?: number
+}
+
+export interface NewTransaction {
+  /** Default: an account with lots of XLM, which also issues TEST */
+  from?: string
+  /** Default: a path payment from that account to itself, which goes through the orders in `fills` */
+  operations?: xdr.Operation[]
+  fills?: Fill[]
 }
 
 export interface AccountState {
@@ -84,6 +103,7 @@ export const fromStroops = (stroops: bigint) => {
 }
 
 const assetID = (asset: Asset) => (asset.isNative() ? "native" : `${asset.getCode()}:${asset.getIssuer()}`)
+const parseAsset = (id: string) => (id === "native" ? Asset.native() : new Asset(id.split(":")[0], id.split(":")[1]))
 const baseAccount = (address: string) => (address.startsWith("M") ? extractBaseAddress(address) : address)
 
 export function assetFields(id: string, prefix = "") {
@@ -158,7 +178,7 @@ function changeOffer(
   if (!account.balances[change.selling]) throw new OperationFailure("op_sell_no_trust")
   if (!account.balances[change.buying]) throw new OperationFailure("op_buy_no_trust")
 
-  // shortcut: orders never match each other, they only sit in the book. Match them once a test needs a trade to fill
+  // shortcut: orders never match each other, they only sit in the book. Tests say what is filled, see `addTransaction`
   account.offers.push({
     id: existing ? existing.id : newID,
     selling: change.selling,
@@ -172,8 +192,28 @@ function changeOffer(
   }
 }
 
+/** Takes it out of the order, and returns what the other side has to pay */
+function reduceOffer(account: AccountState, offer: Offer, amount: string, ledger: number) {
+  if (toStroops(amount) > offer.amount) throw Error(`Order ${offer.id} only has ${fromStroops(offer.amount)} left`)
+  offer.amount -= toStroops(amount)
+  offer.lastModified = ledger
+  if (offer.amount === BigInt(0)) account.offers = account.offers.filter(({ id }) => id !== offer.id)
+  return BigNumber(amount)
+    .mul(offer.price)
+    .toFixed(7)
+}
+
 /** In seconds. The app animates transactions of the last 10 s, which a whole list of them would not be */
 export const HISTORY_AGE = 60
+
+interface OperationContext {
+  accounts: Map<string, AccountState>
+  edit: (id: string) => AccountState | undefined
+  ledger: number
+  operationID: string
+  sourceID: string
+  addEffect: (account: string, type: string, typeIndex: number, fields?: object) => void
+}
 
 /** One Stellar network: accounts, history, and the rules for submitting to it */
 export class Ledger {
@@ -243,7 +283,6 @@ export class Ledger {
     if (!this.latest.accounts.has(from)) this.createAccount(from, "1000000")
 
     const native = Asset.native()
-    const source = new Account(from, String(this.latest.accounts.get(from)!.sequence))
     const operation = payment.pathPayment
       ? // The minimum differs from what arrives, so the exact amount is only known from the effects
         Operation.pathPaymentStrictSend({
@@ -257,16 +296,40 @@ export class Ledger {
           path: []
         })
       : Operation.payment({ destination: accountID, amount: payment.amount, asset: native })
-    const transaction = new TransactionBuilder(source, { fee: "100", networkPassphrase: this.passphrase })
-      .addOperation(operation)
-      .setTimeout(0)
-      .build()
+    return this.addTransaction({ from, operations: [operation] })
+  }
 
-    const result = this.apply(transaction)
+  /** Returns its hash */
+  addTransaction({ from = this.bank, fills = [], operations = [this.payThrough(fills)] }: NewTransaction) {
+    const source = new Account(from, String(this.latest.accounts.get(from)!.sequence))
+    const builder = new TransactionBuilder(source, { fee: "100", networkPassphrase: this.passphrase })
+    operations.forEach(operation => builder.addOperation(operation))
+    const transaction = builder.setTimeout(0).build()
+
+    const result = this.apply(transaction, { fills })
     if (!result.applied) {
-      throw Error(`Could not add a payment to the fake ledger: ${JSON.stringify(result.body.extras.result_codes)}`)
+      throw Error(`Could not add a transaction to the fake ledger: ${JSON.stringify(result.body.extras.result_codes)}`)
     }
     return transaction.hash().toString("hex")
+  }
+
+  private findOffer({ offerID, owner }: Fill, accounts = this.latest.accounts) {
+    const offer = accounts.get(owner)?.offers.find(({ id }) => id === offerID)
+    if (!offer) throw Error(`${owner} has no order ${offerID}`)
+    return offer
+  }
+
+  private payThrough(fills: Fill[]) {
+    if (fills.length === 0) throw Error("A transaction needs operations or fills")
+    const { buying, selling } = this.findOffer(fills[0])
+    return Operation.pathPaymentStrictSend({
+      sendAsset: parseAsset(buying),
+      sendAmount: fills[0].amount,
+      destination: this.bank,
+      destAsset: parseAsset(selling),
+      destMin: "0.0000001",
+      path: []
+    })
   }
 
   /** Checks and applies a transaction as Horizon does. An identical one gets the original result */
@@ -286,7 +349,7 @@ export class Ledger {
 
     if (!isAuthorized(source, transaction)) return this.reject(envelopeXdr, "tx_bad_auth")
 
-    return this.apply(transaction, true)
+    return this.apply(transaction, { checkSignatures: true })
   }
 
   hashOf(envelopeXdr: string) {
@@ -320,8 +383,11 @@ export class Ledger {
     }
   }
 
-  /** Payments that tests add to the history have no signatures */
-  private apply(transaction: Transaction, checkSignatures = false): SubmissionResult {
+  /** Transactions that tests add to the history have no signatures */
+  private apply(
+    transaction: Transaction,
+    { checkSignatures = false, fills = [] }: { checkSignatures?: boolean; fills?: Fill[] }
+  ): SubmissionResult {
     const sourceID = baseAccount(transaction.source)
     // Closing decides the ledger number, which the changed accounts and orders then carry
     this.close(this.latest.accounts)
@@ -356,7 +422,7 @@ export class Ledger {
         if (checkSignatures && operationSource && !isAuthorized(operationSource, transaction)) {
           throw new OperationFailure("op_bad_auth")
         }
-        this.applyOperation(operation, {
+        const context: OperationContext = {
           accounts,
           edit: change(accounts),
           ledger: ledger.sequence,
@@ -376,7 +442,11 @@ export class Ledger {
               ...fields
             })
           }
-        })
+        }
+        this.applyOperation(operation, context)
+        fills
+          .filter(fill => (fill.operation || 1) === index + 1)
+          .forEach(fill => this.applyFill(operation, fill, context))
         codes.push("op_success")
       } catch (error) {
         if (!(error instanceof OperationFailure)) throw error
@@ -422,17 +492,41 @@ export class Ledger {
     return Array.from(new Set(ids.map(baseAccount)))
   }
 
-  private applyOperation(
-    operation: Operation,
-    context: {
-      accounts: Map<string, AccountState>
-      edit: (id: string) => AccountState | undefined
-      ledger: number
-      operationID: string
-      sourceID: string
-      addEffect: (account: string, type: string, typeIndex: number, fields?: object) => void
+  /** Trades have no other effects, only the path payment around them has */
+  private applyFill(operation: Operation, fill: Fill, context: OperationContext) {
+    const { accounts, addEffect, edit, ledger, operationID, sourceID } = context
+    const owner = edit(fill.owner)!
+    const taker = edit(sourceID)!
+    const offer = this.findOffer(fill, accounts)
+    const { buying, id, selling } = offer
+    const sold = BigNumber(fill.amount).toFixed(7)
+    const bought = reduceOffer(owner, offer, sold, ledger)
+
+    debit(owner, selling, toStroops(sold))
+    credit(owner, buying, toStroops(bought))
+
+    // A path payment has moved its own amounts already
+    if (operation.type !== "pathPaymentStrictSend" && operation.type !== "pathPaymentStrictReceive") {
+      const ownOffer = taker.offers.find(own => own.id === operationID || own.id === (operation as any).offerId)
+      if (ownOffer) reduceOffer(taker, ownOffer, bought, ledger)
+      debit(taker, buying, toStroops(bought))
+      credit(taker, selling, toStroops(sold))
     }
-  ) {
+
+    const addTrade = (account: string, seller: string, give: [string, string], take: [string, string]) =>
+      addEffect(account, "trade", 33, {
+        seller,
+        offer_id: id,
+        sold_amount: give[1],
+        ...assetFields(give[0], "sold_"),
+        bought_amount: take[1],
+        ...assetFields(take[0], "bought_")
+      })
+    addTrade(sourceID, fill.owner, [buying, bought], [selling, sold])
+    addTrade(fill.owner, sourceID, [selling, sold], [buying, bought])
+  }
+
+  private applyOperation(operation: Operation, context: OperationContext) {
     const { accounts, addEffect, edit, sourceID } = context
     const source = edit(sourceID)
     if (!source) throw new OperationFailure("op_no_source_account")

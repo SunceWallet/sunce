@@ -304,6 +304,91 @@ test.describe("fake servers", () => {
     expect(horizon.submitted.some(({ applied }) => applied)).toBe(false)
   })
 
+  test("trades change both sides, but only the effects tell the owner of the order", async ({ horizon, startApp }) => {
+    const page = await startApp()
+    const bob = Keypair.random().publicKey()
+    horizon.addAccount({ id: bob, balance: "100", offers: 2 })
+    const [first, second] = horizon.mainnet.latest.accounts.get(bob)!.offers
+    const token = { asset_type: "credit_alphanum4", asset_code: "TEST", asset_issuer: first.buying.split(":")[1] }
+    const testAsset = new Asset(token.asset_code, token.asset_issuer)
+
+    const read = async (path: string) => {
+      const { body } = await request(page, `${servers.sdf}/accounts/${path}`)
+      return body._embedded ? body._embedded.records : body
+    }
+    const balances = async (id: string) => (await read(id)).balances.map(({ balance }: any) => balance)
+    const effects = async (id: string, hash: string) =>
+      (await read(`${id}/effects?order=asc&limit=200`))
+        .filter((effect: any) => effect.transaction_hash === hash)
+        .map((effect: any) => [effect.type, effect.sold_amount || effect.amount, effect.bought_amount])
+    const transactions = async (id: string) =>
+      (await read(`${id}/transactions?order=desc&limit=200`)).map(({ hash }: any) => hash)
+
+    // One transaction fills one order in part, and another one completely
+    const fill = horizon.addTransaction({
+      fills: [
+        { owner: bob, offerID: first.id, amount: "0.4" },
+        { owner: bob, offerID: second.id, amount: "1" }
+      ]
+    })
+    expect(await balances(bob)).toEqual(["2.4000000", "98.6000000"])
+    expect(await read(`${bob}/offers`)).toEqual([expect.objectContaining({ id: first.id, amount: "0.6000000" })])
+    expect(await transactions(bob)).toEqual([])
+    expect(await effects(bob, fill)).toEqual([
+      ["trade", "0.4000000", "0.4000000"],
+      ["trade", "1.0000000", "2.0000000"]
+    ])
+    expect((await read(`${bob}/effects?order=desc&limit=1`))[0]).toMatchObject({
+      offer_id: second.id,
+      sold_asset_type: "native",
+      bought_asset_type: token.asset_type,
+      bought_asset_code: token.asset_code,
+      bought_asset_issuer: token.asset_issuer
+    })
+
+    // An own order that is filled at once, and only in part
+    const id = alice.publicKey()
+    horizon.addTransaction({ from: id, operations: [Operation.changeTrust({ asset: testAsset })] })
+    horizon.addTransaction({ operations: [Operation.payment({ destination: id, asset: testAsset, amount: "10" })] })
+    const order = horizon.addTransaction({
+      from: id,
+      operations: [Operation.manageSellOffer({ selling: testAsset, buying: Asset.native(), amount: "3", price: "1" })],
+      fills: [{ owner: bob, offerID: first.id, amount: "0.5" }]
+    })
+    expect(await effects(id, order)).toEqual([["trade", "0.5000000", "0.5000000"]])
+    expect(await read(`${id}/offers`)).toEqual([expect.objectContaining({ amount: "2.5000000" })])
+    // Without the fees of two transactions
+    expect(await balances(id)).toEqual(["9.5000000", "100.4999800"])
+    expect(await transactions(id)).toContain(order)
+
+    // A payment to the owner of the order that it goes through. The sender has the trade next to the payment
+    const payment = horizon.addTransaction({
+      from: id,
+      operations: [
+        Operation.pathPaymentStrictSend({
+          sendAsset: testAsset,
+          sendAmount: "0.1",
+          destination: bob,
+          destAsset: Asset.native(),
+          destMin: "0.1",
+          path: []
+        })
+      ],
+      fills: [{ owner: bob, offerID: first.id, amount: "0.1" }]
+    })
+    expect(await transactions(bob)).toEqual([payment])
+    expect(await effects(bob, payment)).toEqual([
+      ["account_credited", "0.1000000", undefined],
+      ["trade", "0.1000000", "0.1000000"]
+    ])
+    expect(await effects(id, payment)).toEqual([
+      ["account_debited", "0.1000000", undefined],
+      ["trade", "0.1000000", "0.1000000"]
+    ])
+    expect(await balances(bob)).toEqual(["3.0000000", "98.1000000"])
+    expect(await read(`${bob}/offers`)).toEqual([])
+  })
+
   test("a server with short history answers as in spec 3.2", async ({ horizon, startApp }) => {
     const page = await startApp()
     const hashes = horizon.addPayments(alice.publicKey(), ["1", "2", "3", "4"].map(amount => ({ amount })))
