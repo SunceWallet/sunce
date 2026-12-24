@@ -39,7 +39,9 @@ test("a failed request for older history is not repeated", async ({ horizon, sta
   horizon.setMode("all", { status: 500 })
   const requestsBefore = horizon.requests.length
 
-  const olderRequests = () => horizon.requests.slice(requestsBefore).filter(isHistoryRequest)
+  // The live updates ask for the latest one, without a cursor, and may do so only now
+  const olderRequests = () =>
+    horizon.requests.slice(requestsBefore).filter(request => isHistoryRequest(request) && request.query.has("cursor"))
   await expect.poll(() => olderRequests().length).toBe(1)
   await page.waitForTimeout(10_000)
   expect(olderRequests().length).toBe(1)
