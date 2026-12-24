@@ -18,7 +18,8 @@ test("failing servers are not asked for history again and again", async ({ horiz
 
   await expect.poll(() => horizon.requests.filter(isHistoryRequest).length).toBeGreaterThan(0)
   await page.waitForTimeout(10_000)
-  expect(horizon.requests.filter(isHistoryRequest).length).toBeLessThanOrEqual(2)
+  // The error boundary tries again after 1, 2, 4 … s
+  expect(horizon.requests.filter(isHistoryRequest).length).toBeLessThanOrEqual(5)
 })
 
 test("a failed request for older history is not repeated", async ({ horizon, startApp }) => {

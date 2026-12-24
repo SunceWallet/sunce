@@ -5,7 +5,9 @@ import ErrorIcon from "@material-ui/icons/Error"
 import React from "react"
 import { Translation, useTranslation } from "react-i18next"
 import { Box, HorizontalLayout, VerticalLayout } from "~Layout/components/Box"
+import { isLoadError } from "../hooks/_caches"
 import { getErrorTranslation } from "../lib/errors"
+import { retryDelay } from "../lib/retry-delay"
 import pkg from "../../../package.json"
 
 
@@ -15,8 +17,13 @@ interface State {
   error: Error | null
 }
 
+/** Only failed requests are worth a retry. Bugs would fail again */
+export function getRetryDelay(error: unknown, attempt: number): number | undefined {
+  return isLoadError(error) ? retryDelay(attempt) : undefined
+}
+
 function ErrorBoundary<Props extends { children: React.ReactNode }>(
-  View: React.FunctionComponent<Props & { error: Error }>
+  View: React.FunctionComponent<Props & { error: Error; onRetry?: () => void }>
 ): React.ComponentType<Props> {
   return class ErrorComponent extends React.PureComponent<Props, State> {
     static getDerivedStateFromError(error: Error): State {
@@ -27,15 +34,64 @@ function ErrorBoundary<Props extends { children: React.ReactNode }>(
       error: null
     }
 
+    private attempt = 0
+    private lastRetryAt = 0
+    private timer?: number
+
     componentDidCatch(error: Error, info: React.ErrorInfo) {
       // tslint:disable-next-line no-console
       console.error(`Component errored: ${error.stack || error}\n${info.componentStack}`)
+
+      // Children that are still loading look like a successful render, so wait and see if they fail
+      if (Date.now() - this.lastRetryAt > 10_000) {
+        this.attempt = 0
+      }
+
+      const delay = getRetryDelay(error, this.attempt)
+      if (delay !== undefined) {
+        this.stopWaiting()
+        this.timer = window.setTimeout(this.retry, delay)
+        window.addEventListener("online", this.retryNow)
+        window.addEventListener("message", this.handleMessage)
+      }
+    }
+
+    componentWillUnmount() {
+      this.stopWaiting()
+    }
+
+    private stopWaiting() {
+      window.clearTimeout(this.timer)
+      window.removeEventListener("online", this.retryNow)
+      window.removeEventListener("message", this.handleMessage)
+    }
+
+    private handleMessage = (event: MessageEvent) => {
+      if (event.data === "app:resume") {
+        this.retryNow()
+      }
+    }
+
+    private retry = () => {
+      this.stopWaiting()
+      this.attempt++
+      this.lastRetryAt = Date.now()
+      this.setState({ error: null })
+    }
+
+    private retryNow = () => {
+      this.attempt = -1
+      this.retry()
     }
 
     render() {
       const { error } = this.state
 
-      return error ? <View {...this.props} error={error} /> : <>{this.props.children}</>
+      return error ? (
+        <View {...this.props} error={error} onRetry={isLoadError(error) ? this.retryNow : undefined} />
+      ) : (
+        <>{this.props.children}</>
+      )
     }
   }
 }
@@ -49,9 +105,26 @@ interface InlineErrorBoundaryProps {
   height?: React.CSSProperties["height"]
 }
 
+// Three lines are what fits on an account card. A longer text would hide the button
+const messageStyle: React.CSSProperties = {
+  display: "-webkit-box",
+  marginLeft: 8,
+  minWidth: 0,
+  overflow: "hidden",
+  overflowWrap: "anywhere",
+  WebkitBoxOrient: "vertical",
+  WebkitLineClamp: 3
+}
+
 export const InlineErrorBoundary = ErrorBoundary<InlineErrorBoundaryProps>(function InlineErrorBoundary(props) {
   const theme = useTheme()
   const { t } = useTranslation()
+
+  // An account card is a button itself
+  const retry = (event: React.SyntheticEvent) => {
+    event.stopPropagation()
+    props.onRetry!()
+  }
 
   return (
     <HorizontalLayout
@@ -66,7 +139,12 @@ export const InlineErrorBoundary = ErrorBoundary<InlineErrorBoundaryProps>(funct
       }}
     >
       <ErrorIcon />
-      <span style={{ marginLeft: 8 }}>{getErrorTranslation(props.error, t)}</span>
+      <span style={messageStyle}>{getErrorTranslation(props.error, t)}</span>
+      {props.onRetry ? (
+        <Button color="inherit" component="span" onClick={retry} style={{ flexShrink: 0, marginLeft: "auto" }}>
+          {t("generic.dialog-actions.retry.label")}
+        </Button>
+      ) : null}
     </HorizontalLayout>
   )
 })
@@ -87,8 +165,10 @@ export const MainErrorBoundary = ErrorBoundary<MainErrorBoundaryProps>(function 
               <Typography style={{ margin: "8px 0 24px", userSelect: "text" }} variant="body2">
                 {getErrorTranslation(props.error, t)}
               </Typography>
-              <Button color="primary" onClick={refreshContent} variant="contained">
-                {buttonLabels[Math.floor(Math.random() * buttonLabels.length)]}
+              <Button color="primary" onClick={props.onRetry || refreshContent} variant="contained">
+                {props.onRetry
+                  ? t("generic.dialog-actions.retry.label")
+                  : buttonLabels[Math.floor(Math.random() * buttonLabels.length)]}
               </Button>
             </Box>
             <Box style={{ position: "absolute", bottom: 8, left: 0, width: "100%", opacity: 0.5 }}>

@@ -173,9 +173,16 @@ export async function checkHorizonOrFailover(primaryHorizonURL: string, secondar
     console.error(error)
   }
 
-  const secondaryResponse = await fetch(resolveHorizonEndpointURL(secondaryHorizonURL, `accounts/${testAccountID}`).href)
+  // If this one cannot be reached either, requests have to fail one by one, so they are retried.
+  // Failing here would leave the whole app waiting for the selection until it is reloaded.
+  const secondaryStatus = await fetch(
+    resolveHorizonEndpointURL(secondaryHorizonURL, `accounts/${testAccountID}`).href
+  ).then(
+    response => response.status,
+    () => undefined
+  )
   const serverToUse =
-    secondaryResponse.status < 300 || secondaryResponse.status === 404 ? secondaryHorizonURL : primaryHorizonURL
+    secondaryStatus && (secondaryStatus < 300 || secondaryStatus === 404) ? secondaryHorizonURL : primaryHorizonURL
 
   debug(`Primary horizon server check failed. Using ${serverToUse}`)
   return serverToUse
