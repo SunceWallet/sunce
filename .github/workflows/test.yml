@@ -27,7 +27,9 @@ jobs:
       # Also runs the post-build checks on the production bundle.
       - run: npm run build:web
 
-      # Uses the Chrome that is installed on the runner.
+      # Only for e2e/storage-platforms.spec.ts. The other tests use the Chrome that is installed on the runner.
+      - run: npx playwright install --with-deps webkit
+
       - run: npm run test:e2e
 
   # Not `npm test`: its `tsc --noEmit` step already fails on master.
