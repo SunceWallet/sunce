@@ -43,11 +43,7 @@ interface SSEHandlers {
   onMessage?(event: MessageEvent): void
 }
 
-export function createReconnectingSSE(
-  createURL: () => string,
-  handlers: SSEHandlers,
-  queueRequest: (task: () => any) => Promise<any>
-) {
+export function createReconnectingSSE(createURL: () => string, handlers: SSEHandlers) {
   let currentlySubscribed = false
   let delayReconnect: () => Promise<void>
 
@@ -104,7 +100,7 @@ export function createReconnectingSSE(
       }
 
       delayReconnect()
-        .then(() => queueRequest(() => subscribe()))
+        .then(() => subscribe())
         .catch(unexpectedError => {
           if (handlers.onUnexpectedError) {
             handlers.onUnexpectedError(unexpectedError)

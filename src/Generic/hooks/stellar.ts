@@ -28,13 +28,7 @@ export function useHorizon(testnet: boolean = false) {
 
 export function useHorizonURLs(testnet: boolean = false) {
   const stellar = React.useContext(StellarContext)
-
-  if (stellar.isSelectionPending) {
-    throw stellar.pendingSelection
-  }
-
-  const horizonURLs = testnet ? stellar.testnetHorizonURLs : stellar.pubnetHorizonURLs
-  return horizonURLs
+  return testnet ? stellar.testnetHorizonURLs : stellar.pubnetHorizonURLs
 }
 
 export function useFederationLookup() {
@@ -148,10 +142,9 @@ export function useStellarToml(domain: string | undefined): StellarToml | undefi
 }
 
 export function useAccountData(accountID: string, testnet: boolean) {
-  const horizonURLs = useHorizonURLs(testnet)
   const netWorker = useNetWorker()
 
-  const selector = [horizonURLs, accountID] as const
+  const selector = [testnet, accountID] as const
   const cached = accountDataCache.get(selector)
 
   const prepare = (account: Horizon.AccountResponse | null): AccountData =>
@@ -166,7 +159,7 @@ export function useAccountData(accountID: string, testnet: boolean) {
       : createEmptyAccountData(accountID)
 
   if (!cached) {
-    accountDataCache.suspend(selector, () => netWorker.fetchAccountData(horizonURLs, accountID).then(prepare))
+    accountDataCache.suspend(selector, () => netWorker.fetchAccountData(testnet, accountID).then(prepare))
   }
   return cached || createEmptyAccountData(accountID)
 }
@@ -179,14 +172,13 @@ export function useAccountHomeDomains(
   testnet: boolean,
   allowIncompleteResult?: boolean
 ): (string | undefined)[] {
-  const horizonURLs = useHorizonURLs(testnet)
   const netWorker = useNetWorker()
   const [, setRerenderCounter] = React.useState(0)
 
   const forceRerender = () => setRerenderCounter(counter => counter + 1)
 
   const fetchHomeDomain = async (accountID: string): Promise<[string] | []> => {
-    const accountData = await netWorker.fetchAccountData(horizonURLs, accountID, undefined, true)
+    const accountData = await netWorker.fetchAccountData(testnet, accountID, undefined, true)
     const homeDomain = accountData ? (accountData as any).home_domain : undefined
     if (homeDomain) {
       ;(testnet ? homeDomainCacheTestnet : homeDomainCachePubnet).save(accountID, homeDomain || null)
@@ -199,7 +191,7 @@ export function useAccountHomeDomains(
 
   try {
     return mapSuspendables(accountIDs, accountID => {
-      const selector = [horizonURLs, accountID] as const
+      const selector = [testnet, accountID] as const
       return (accountHomeDomainCache.get(selector) ||
         accountHomeDomainCache.suspend(selector, () => fetchHomeDomain(accountID)))[0]
     })

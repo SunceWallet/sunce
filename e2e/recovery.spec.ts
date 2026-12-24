@@ -59,7 +59,10 @@ test("a failing item makes at most 5 attempts in 10 s", async ({ horizon, startA
   await expect(retryButton(page)).toBeVisible()
   await page.waitForTimeout(10_000)
 
-  const attempts = horizon.requests.filter(({ path }) => path === `/accounts/${alice.publicKey()}`).length
+  // Every attempt asks each server once
+  const isAttempt = ({ path, server }: { path: string; server: string }) =>
+    server === "sdf" && path === `/accounts/${alice.publicKey()}`
+  const attempts = horizon.requests.filter(isAttempt).length
   expect(attempts).toBeGreaterThan(1)
   expect(attempts).toBeLessThanOrEqual(5)
   // This error is long, and must not push the button off the card

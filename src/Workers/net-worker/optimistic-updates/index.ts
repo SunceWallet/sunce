@@ -11,41 +11,41 @@ import handleSetOptions from "./set-options"
 
 export { accountDataUpdates, offerUpdates, OptimisticAccountUpdate, OptimisticOfferUpdate }
 
-function ingestOperation(horizonURL: string, operation: Operation, transaction: Transaction) {
+function ingestOperation(testnet: boolean, operation: Operation, transaction: Transaction) {
   if (operation.type === "changeTrust") {
-    accountDataUpdates.addUpdates(handleChangeTrust(horizonURL, operation, transaction))
+    accountDataUpdates.addUpdates(handleChangeTrust(testnet, operation, transaction))
   } else if (operation.type === "setOptions") {
-    accountDataUpdates.addUpdates(handleSetOptions(horizonURL, operation, transaction))
+    accountDataUpdates.addUpdates(handleSetOptions(testnet, operation, transaction))
   } else if (operation.type === "manageBuyOffer" || operation.type === "manageSellOffer") {
-    offerUpdates.addUpdates(handleManageOffer(horizonURL, operation, transaction))
+    offerUpdates.addUpdates(handleManageOffer(testnet, operation, transaction))
   }
 }
 
-export function handleSubmittedTransaction(horizonURL: string, transaction: Transaction) {
+export function handleSubmittedTransaction(testnet: boolean, transaction: Transaction) {
   for (const operation of transaction.operations) {
-    ingestOperation(horizonURL, operation, transaction)
+    ingestOperation(testnet, operation, transaction)
   }
 }
 
 export function optimisticallyUpdateAccountData(
-  horizonURL: string,
+  testnet: boolean,
   accountData: Horizon.AccountResponse
 ): Horizon.AccountResponse {
-  const optimisticUpdates = accountDataUpdates.getUpdates(horizonURL, accountData.account_id)
+  const optimisticUpdates = accountDataUpdates.getUpdates(testnet, accountData.account_id)
   return optimisticUpdates.reduce((updatedAccountData, update) => update.apply(updatedAccountData), accountData)
 }
 
 export function optimisticallyUpdateOffers(
-  horizonURL: string,
+  testnet: boolean,
   accountID: string,
   openOffers: Horizon.ServerApi.OfferRecord[]
 ): Horizon.ServerApi.OfferRecord[] {
-  const optimisticUpdates = offerUpdates.getUpdates(horizonURL, accountID)
+  const optimisticUpdates = offerUpdates.getUpdates(testnet, accountID)
   const updated = optimisticUpdates.reduce((updatedOffers, update) => update.apply(updatedOffers), openOffers)
   return updated
 }
 
-export function removeStaleOptimisticUpdates(horizonURL: string, latestTransactionHashs: string[]) {
-  accountDataUpdates.removeStaleUpdates(horizonURL, latestTransactionHashs)
-  offerUpdates.removeStaleUpdates(horizonURL, latestTransactionHashs)
+export function removeStaleOptimisticUpdates(testnet: boolean, latestTransactionHashs: string[]) {
+  accountDataUpdates.removeStaleUpdates(testnet, latestTransactionHashs)
+  offerUpdates.removeStaleUpdates(testnet, latestTransactionHashs)
 }

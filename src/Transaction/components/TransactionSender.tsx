@@ -231,12 +231,11 @@ class TransactionSender extends React.Component<Props, State> {
     const {
       account,
       completionCallbackDelay = 1000,
-      horizon,
       onSubmissionCompleted = () => undefined,
       onSubmissionFailure
     } = this.props
     try {
-      const thirdPartySecurityService = await isThirdPartyProtected(horizon, account.accountID)
+      const thirdPartySecurityService = await isThirdPartyProtected(account.testnet, account.accountID)
       if (thirdPartySecurityService) {
         await this.submitTransactionToThirdPartyService(signedTx, thirdPartySecurityService)
       } else if (
@@ -250,7 +249,7 @@ class TransactionSender extends React.Component<Props, State> {
         // with master weight set to 0 --> request should be submitted to multisig service
         // although it does not require remote signatures
         this.state.signatureRequest?.status === "pending" ||
-        (await requiresRemoteSignatures(horizon, signedTx, account.publicKey))
+        (await requiresRemoteSignatures(account.testnet, signedTx, account.publicKey))
       ) {
         await this.submitTransactionToMultisigService(signedTx, unsignedTx)
       } else if (!this.state.signatureRequest || !this.state.signatureRequest.external) {
@@ -297,7 +296,7 @@ class TransactionSender extends React.Component<Props, State> {
       .toString("base64")
 
     const promise = netWorker
-      .submitTransaction(String(this.props.horizon.serverURL), txEnvelopeXdr, network)
+      .submitTransaction(this.props.account.testnet, txEnvelopeXdr, network)
       .then(response => {
         if (response.status !== 200) {
           throw explainSubmissionErrorResponse(response, this.props.t)

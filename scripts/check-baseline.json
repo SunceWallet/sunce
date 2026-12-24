@@ -139,5 +139,5 @@
   "src/Workers/net-worker/stellar-network.ts TS2339": 1,
   "src/Workers/net-worker/stellar-network.ts TS2367": 1,
   "src/Workers/net-worker/stellar-network.ts TS2540": 1,
-  "src/Workers/net-worker/stellar-network.ts no-console": 2
+  "src/Workers/net-worker/stellar-network.ts no-console": 1
 }
