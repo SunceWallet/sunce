@@ -475,7 +475,7 @@ const LoadMoreTransactionsListItem = React.memo(function LoadMoreTransactionsLis
   const ref = React.useRef<HTMLLIElement>(null)
 
   React.useEffect(() => {
-    const observer = new IntersectionObserver(entries => {
+    const observer = new IntersectionObserver((entries) => {
       if (entries[entries.length - 1].isIntersecting) {
         onLoadMore()
       }
