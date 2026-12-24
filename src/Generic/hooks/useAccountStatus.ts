@@ -6,7 +6,12 @@ import {
   subscribeToConfirmations
 } from "../lib/confirmed-accounts"
 import { AccountStatus, getOldestStatus } from "../lib/data-status"
-import { useForceRerender } from "./util"
+import { useForceRerender, useOnlineStatus } from "./util"
+
+/** An update takes less than that, unless the servers cannot be reached */
+export const UPDATING_TIME = 10_000
+/** Shorter states are never shown */
+export const SETTLE_TIME = 500
 
 /** Confirmed if all of the accounts are, and the oldest time. Re-renders when either value changes, see below */
 export function useAccountsStatus(accountIDs: string[], testnet: boolean): AccountStatus {
@@ -45,6 +50,23 @@ export function useAccountsStatus(accountIDs: string[], testnet: boolean): Accou
   })
 
   return { confirmed, lastChecked }
+}
+
+/** Also tells if the accounts are probably being updated right now */
+export function useUpdateStatus(accountIDs: string[], testnet: boolean) {
+  const { confirmed, lastChecked } = useAccountsStatus(accountIDs, testnet)
+  const { isOnline } = useOnlineStatus()
+  const [isUpdating, setIsUpdating] = React.useState(true)
+
+  React.useEffect(() => {
+    if (!confirmed && isOnline) {
+      setIsUpdating(true)
+      const timer = setTimeout(() => setIsUpdating(false), UPDATING_TIME)
+      return () => clearTimeout(timer)
+    }
+  }, [confirmed, isOnline])
+
+  return { confirmed, isOnline, isUpdating: !confirmed && isOnline && isUpdating, lastChecked }
 }
 
 /** Re-renders when either value changes, including when the 2 minutes run out */

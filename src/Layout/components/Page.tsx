@@ -50,35 +50,41 @@ interface SectionProps extends BoxProps {
   top?: boolean
 }
 
-const Section = React.memo(function Section(props: SectionProps) {
-  const background = props.brandColored ? primaryBackground : props.backgroundColor || "#fcfcfc"
-  const isSmallScreen = useIsMobile()
+const Section = React.memo(
+  React.forwardRef(function Section(props: SectionProps, ref: React.Ref<HTMLElement>) {
+    const background = props.brandColored ? primaryBackground : props.backgroundColor || "#fcfcfc"
+    const isSmallScreen = useIsMobile()
 
-  const padding: React.CSSProperties["padding"] = props.noPadding ? 0 : props.padding !== undefined ? props.padding : 16
+    const padding: React.CSSProperties["padding"] = props.noPadding
+      ? 0
+      : props.padding !== undefined
+        ? props.padding
+        : 16
 
-  const style: React.CSSProperties = {
-    background,
-    color: props.brandColored ? "black" : undefined,
-    flexGrow: typeof props.grow === "number" ? props.grow : 1,
-    flexShrink: typeof props.shrink === "number" ? props.shrink : undefined,
-    minHeight: props.minHeight,
-    overflowY: "hidden",
-    position: "relative",
-    zIndex: props.top ? undefined : 1,
-    ...props.style
-  }
+    const style: React.CSSProperties = {
+      background,
+      color: props.brandColored ? "black" : undefined,
+      flexGrow: typeof props.grow === "number" ? props.grow : 1,
+      flexShrink: typeof props.shrink === "number" ? props.shrink : undefined,
+      minHeight: props.minHeight,
+      overflowY: "hidden",
+      position: "relative",
+      zIndex: props.top ? undefined : 1,
+      ...props.style
+    }
 
-  const MaybeInset = props.pageInset ? PageInset : React.Fragment
+    const MaybeInset = props.pageInset ? PageInset : React.Fragment
 
-  return (
-    <Box {...props} component="section" padding={padding} style={style}>
-      {props.top ? <TopOfTopSection background={background} /> : null}
-      {/* Add a little padding to the top if window is frameless */}
-      {props.top && !isSmallScreen ? <div style={{ width: "100%", padding: "4px 0 0", margin: 0 }} /> : null}
-      <MaybeInset>{props.children}</MaybeInset>
-    </Box>
-  )
-})
+    return (
+      <Box {...props} component="section" padding={padding} ref={ref} style={style}>
+        {props.top ? <TopOfTopSection background={background} /> : null}
+        {/* Add a little padding to the top if window is frameless */}
+        {props.top && !isSmallScreen ? <div style={{ width: "100%", padding: "4px 0 0", margin: 0 }} /> : null}
+        <MaybeInset>{props.children}</MaybeInset>
+      </Box>
+    )
+  })
+)
 
 // To circumvent TypeScript name inference bug: <https://github.com/Microsoft/TypeScript/issues/14127>
 export { Section }
