@@ -1,7 +1,7 @@
 ---
 id: T07
 title: Cache database module
-status: todo
+status: done
 needs: []
 spec: ["6.3", "5"]
 meets: [A5, A11]
