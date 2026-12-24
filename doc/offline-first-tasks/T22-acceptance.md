@@ -1,7 +1,7 @@
 ---
 id: T22
 title: Full acceptance check
-status: todo
+status: done
 needs: [T08, T16, T21]
 spec: ["2", "8 (testing)"]
 meets: [A1, A2, A3, A4, A5, A6, A7, A8, A9, A10, A11, A12]

@@ -30,7 +30,7 @@ A task can start when everything in "Needs" is on `master`. Tasks in the same wa
 | 7 | [T19 Status line and offline states](T19-status-line.md) | 4 | T18 | done |
 | 8 | [T20 Show saved balances and orders at startup](T20-show-saved-data-first.md) | 4 | T10, T17, T18, T19 | done |
 | 9 | [T21 Show and sync saved history](T21-saved-history.md) | 5 | T11, T20 | done |
-| 10 | [T22 Full acceptance check](T22-acceptance.md) | all | T08, T16, T21 | todo |
+| 10 | [T22 Full acceptance check](T22-acceptance.md) | all | T08, T16, T21 | done |
 | 11 | [H01 Check IndexedDB on phones](H01-check-indexeddb-on-phones.md) (person) | 4 | T08 | todo |
 | 11 | [H02 Acceptance check on phones](H02-acceptance-on-phones.md) (person) | all | T22 | todo |
 
