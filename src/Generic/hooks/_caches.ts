@@ -131,7 +131,6 @@ export interface TransactionHistory {
 }
 
 export interface OfferHistory {
-  olderOffersAvailable: boolean
   offers: Horizon.ServerApi.OfferRecord[]
 }
 

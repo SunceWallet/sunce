@@ -1,6 +1,6 @@
 import { Page } from "@playwright/test"
 import { Keypair } from "@stellar/stellar-sdk"
-import { expect, test } from "./app"
+import { expect, snapshots, test } from "./app"
 
 const [alice, bob] = [Keypair.random(), Keypair.random()]
 const accounts = [
@@ -13,18 +13,21 @@ test.beforeEach(({ horizon }) => {
   for (const { keypair } of accounts) horizon.addAccount({ id: keypair.publicKey(), balance: "100" })
 })
 
-/** Which accounts the cache has records of. Adds some first if there is no cache */
+/** Which accounts the cache has records of, after adding some */
 function cachedAccounts(page: Page, add: string[] = []) {
   return page.evaluate(async accountIDs => {
     const open = indexedDB.open("sunce-cache", 1)
-    open.onupgradeneeded = () => {
-      const [snapshots, transactions] = ["snapshots", "transactions"].map(name => open.result.createObjectStore(name))
-      for (const accountID of accountIDs) {
-        for (const type of ["account", "offers", "historyEnd"]) snapshots.put({ type, accountID }, [type, accountID])
-        for (const token of ["01", "02"]) transactions.put({ pagingToken: token }, [accountID, token])
+    await new Promise(resolve => (open.onsuccess = resolve))
+    const writing = open.result.transaction(["snapshots", "transactions"], "readwrite")
+    for (const accountID of accountIDs) {
+      for (const type of ["account", "offers", "historyEnd"]) {
+        writing.objectStore("snapshots").put({ type, accountID }, [type, accountID])
+      }
+      for (const token of ["01", "02"]) {
+        writing.objectStore("transactions").put({ pagingToken: token }, [accountID, token])
       }
     }
-    await new Promise(resolve => (open.onsuccess = resolve))
+    await new Promise(resolve => (writing.oncomplete = resolve))
     const read = async (store: string) => {
       const request = open.result
         .transaction(store)
@@ -50,6 +53,8 @@ async function removeAlice(page: Page) {
 test("removing an account deletes its cached data, and only that", async ({ startApp }) => {
   const page = await startApp({ accounts })
   await expect(card(page, "Alice")).toContainText("100.00 XLM")
+  // The orders are only loaded once an account is open
+  await expect.poll(() => snapshots(page)).toHaveLength(2)
   const ids = accounts.map(({ keypair }) => keypair.publicKey())
   expect(await cachedAccounts(page, ids)).toHaveLength(10)
 

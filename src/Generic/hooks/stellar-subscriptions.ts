@@ -10,7 +10,6 @@ import { Page } from "../lib/fetch-until"
 import { getPaymentSummary, getPaymentSummaryFromEffects } from "../lib/paymentSummary"
 import { stringifyAsset } from "../lib/stellar"
 import { mapSuspendables } from "../lib/suspense"
-import { CollectionPage } from "~Workers/net-worker/stellar-network"
 import {
   accountDataCache,
   accountOpenOrdersCache,
@@ -169,33 +168,26 @@ export function useLiveAccountData(accountID: string, testnet: boolean): Account
 
 function applyAccountOffersUpdate(prev: OfferHistory, next: Horizon.ServerApi.OfferRecord[]): OfferHistory {
   // We ignore `prev` here
-  return { olderOffersAvailable: prev.olderOffersAvailable, offers: next }
+  return { offers: next }
 }
 
+/** All of them, newest first */
 export function useLiveAccountOffers(accountID: string, testnet: boolean): OfferHistory {
   const netWorker = useNetWorker()
 
   const { get, set, observe } = React.useMemo(() => {
     const selector = [testnet, accountID] as const
-    const limit = 10
     return {
       get() {
         return (
           accountOpenOrdersCache.get(selector) ||
-          accountOpenOrdersCache.suspend(selector, async () => {
-            const page = await netWorker.fetchAccountOpenOrders(testnet, accountID, { limit, order: "desc" })
-            const offers = page._embedded.records
-            return {
-              olderOffersAvailable: offers.length === limit,
-              offers
-            }
-          })
+          accountOpenOrdersCache.suspend(selector, async () => ({
+            offers: await netWorker.fetchAccountOpenOrders(testnet, accountID)
+          }))
         )
       },
       set(updated: OfferHistory) {
-        // reset olderOffersAvailable because updated history will only have the 10 most recent offers
-        const olderOffersAvailable = updated.offers.length === limit
-        accountOpenOrdersCache.set(selector, { ...updated, olderOffersAvailable })
+        accountOpenOrdersCache.set(selector, updated)
       },
       observe() {
         return netWorker.subscribeToOpenOrders(testnet, accountID)
@@ -204,52 +196,6 @@ export function useLiveAccountOffers(accountID: string, testnet: boolean): Offer
   }, [accountID, netWorker, testnet])
 
   return useDataSubscription(applyAccountOffersUpdate, get, set, observe)
-}
-
-export function useOlderOffers(accountID: string, testnet: boolean) {
-  const forceRerender = useForceRerender()
-  const netWorker = useNetWorker()
-
-  const fetchMoreOffers = React.useCallback(
-    async function fetchMoreOffers() {
-      let fetched: CollectionPage<Horizon.ServerApi.OfferRecord>
-
-      const selector = [testnet, accountID] as const
-      const history = accountOpenOrdersCache.get(selector)
-
-      const limit = 10
-      const prevOffers = history?.offers || []
-
-      fetched = await (prevOffers.length > 0
-        ? netWorker.fetchAccountOpenOrders(testnet, accountID, {
-            cursor: prevOffers[prevOffers.length - 1].paging_token,
-            limit,
-            order: "desc"
-          })
-        : netWorker.fetchAccountOpenOrders(testnet, accountID, {
-            limit,
-            order: "desc"
-          }))
-
-      const fetchedOffers: Horizon.ServerApi.OfferRecord[] = fetched._embedded.records
-
-      accountOpenOrdersCache.set(
-        selector,
-        {
-          // not an accurate science right now…
-          olderOffersAvailable: fetchedOffers.length === limit,
-          offers: [...(accountOpenOrdersCache.get(selector)?.offers || []), ...fetchedOffers]
-        },
-        true
-      )
-
-      // hacky…
-      forceRerender()
-    },
-    [accountID, forceRerender, netWorker, testnet]
-  )
-
-  return fetchMoreOffers
 }
 
 type EffectHandler = (account: Account, effect: Horizon.ServerApi.EffectRecord) => void

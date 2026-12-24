@@ -14,9 +14,7 @@ import { Account } from "~App/contexts/accounts"
 import { breakpoints } from "~App/theme"
 import { trackError } from "~App/contexts/notifications"
 import { useBlockedReason } from "~Generic/components/AccountActionButton"
-import { ActionButton } from "~Generic/components/DialogActions"
-import { useLoadingState } from "~Generic/hooks/util"
-import { useLiveAccountOffers, useOlderOffers } from "~Generic/hooks/stellar-subscriptions"
+import { useLiveAccountOffers } from "~Generic/hooks/stellar-subscriptions"
 import { useIsMobile } from "~Generic/hooks/userinterface"
 import { horizonAssetToAsset } from "~Generic/lib/stellar"
 import { createTransaction } from "~Generic/lib/transaction"
@@ -161,29 +159,6 @@ const OfferListItem = React.memo(function OfferListItem(props: OfferListItemProp
   )
 })
 
-interface LoadMoreOffersListItemProps {
-  onClick: () => void
-  pending?: boolean
-}
-
-const LoadMoreOffersListItem = React.memo(function LoadMoreOffersListItem(props: LoadMoreOffersListItemProps) {
-  const { t } = useTranslation()
-  return (
-    <ListItem style={{ borderBottom: "none", height: 75 }}>
-      <ListItemText disableTypography style={{ textAlign: "center" }}>
-        <ActionButton
-          onClick={props.onClick}
-          loading={props.pending}
-          style={{ margin: "0 auto", paddingLeft: 16, paddingRight: 16 }}
-          variant="text"
-        >
-          {t("account.transactions.transaction-list.load-more.label")}
-        </ActionButton>
-      </ListItemText>
-    </ListItem>
-  )
-})
-
 interface Props {
   account: Account
   onEdit: (offer: Horizon.ServerApi.OfferRecord) => void
@@ -225,13 +200,6 @@ const useStyles = makeStyles({
 function OfferList(props: Props & { sendTransaction: (tx: Transaction) => Promise<void> }) {
   const cancelBlockedReason = useBlockedReason(props.account)
   const offerHistory = useLiveAccountOffers(props.account.accountID, props.account.testnet)
-  const [moreTxsLoadingState, handleMoreTxsFetch] = useLoadingState()
-  const fetchMoreOffers = useOlderOffers(props.account.accountID, props.account.testnet)
-
-  const handleFetchMoreOffers = React.useCallback(() => handleMoreTxsFetch(fetchMoreOffers()), [
-    fetchMoreOffers,
-    handleMoreTxsFetch
-  ])
 
   const onCancel = async (offer: Horizon.ServerApi.OfferRecord) => {
     try {
@@ -253,9 +221,6 @@ function OfferList(props: Props & { sendTransaction: (tx: Transaction) => Promis
           onEdit={() => props.onEdit(offer)}
         />
       ))}
-      {offerHistory.olderOffersAvailable ? (
-        <LoadMoreOffersListItem pending={moreTxsLoadingState.type === "pending"} onClick={handleFetchMoreOffers} />
-      ) : null}
     </List>
   )
 }
