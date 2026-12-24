@@ -79,7 +79,7 @@ export function useDeferredState<T>(initial: T, delay: number) {
 
 export function useForceRerender() {
   const [, setCounter] = React.useState(0)
-  const forceRerender = () => setCounter(counter => counter++)
+  const forceRerender = React.useCallback(() => setCounter(counter => counter + 1), [])
   return forceRerender
 }
 
