@@ -1,10 +1,19 @@
 import { saveSnapshot, SnapshotType } from "~Generic/lib/cache-db"
 
 let walletAccounts = new Set<string>()
+let markAsKnown: () => void
+const known = new Promise<void>(resolve => (markAsKnown = resolve))
 
 /** Only these accounts are saved */
 export function setWalletAccounts(mainnetAccountIDs: string[]): void {
   walletAccounts = new Set(mainnetAccountIDs)
+  markAsKnown()
+}
+
+/** Waits until the wallet's accounts are known */
+export async function isWalletAccount(accountID: string): Promise<boolean> {
+  await known
+  return walletAccounts.has(accountID)
 }
 
 /** Saves nothing for testnet or other people's accounts, or if we don't know how old the value is */

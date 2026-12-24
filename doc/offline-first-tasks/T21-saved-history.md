@@ -1,7 +1,7 @@
 ---
 id: T21
 title: Show and sync saved history
-status: todo
+status: done
 needs: [T11, T20]
 spec: ["6.6", "6.3"]
 meets: [A1, A4, A5, A6]

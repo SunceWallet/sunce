@@ -185,8 +185,11 @@ export function AccountsProvider(props: Props) {
   }, [])
 
   React.useEffect(() => {
-    updateSavedAccounts(accounts).catch(trackError)
-  }, [accounts])
+    // Not before, as the worker would take an empty list for the answer
+    if (initialized) {
+      updateSavedAccounts(accounts).catch(trackError)
+    }
+  }, [accounts, initialized])
 
   const createAccount = async (accountData: NewAccountData) => {
     const account = await createAccountInKeyStore(accounts, accountData)

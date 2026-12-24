@@ -40,7 +40,7 @@ test("a server with short history never ends the list", async ({ horizon, startA
   // The failed servers are asked again after 30 s
   test.setTimeout(90_000)
   horizon.addAccount({ id: alice.publicKey(), balance: "100" })
-  const hashes = horizon.addPayments(alice.publicKey(), amounts(38))
+  const hashes = horizon.addPayments(alice.publicKey(), amounts(90))
   horizon.setElderLedger("lobstr", horizon.ledgerOf(hashes[13]))
 
   const page = await startApp({ accounts })
@@ -51,19 +51,22 @@ test("a server with short history never ends the list", async ({ horizon, startA
 
   horizon.setMode("sdf", { status: 500 })
   horizon.setMode("stellarx", { status: 500 })
-  await loadMore.click()
-  await expect(rows).toHaveCount(25)
+  // The first 50 are on the device, and lobstr has 27 more. A click goes on until it has added 15
+  for (const count of [30, 45, 65, 77]) {
+    await loadMore.click()
+    await expect(rows).toHaveCount(count)
+  }
   await expect(loadMore).toBeEnabled()
   // Now lobstr has only an empty page left
   await loadMore.click()
   await page.waitForTimeout(1000)
   await expect(loadMore).toBeEnabled()
-  await expect(rows).toHaveCount(25)
+  await expect(rows).toHaveCount(77)
 
   horizon.setMode("all", "up")
   await expect(async () => {
     await loadMore.click({ timeout: 1000 })
-    await expect(rows).toHaveCount(38, { timeout: 2000 })
+    await expect(rows).toHaveCount(90, { timeout: 2000 })
   }).toPass({ timeout: 45_000 })
   await expect(loadMore).toHaveCount(0)
 })
@@ -83,10 +86,12 @@ test("no other server is contacted if only the own one is allowed", async ({ hor
 
   // Not even when it fails
   horizon.setMode("lobstr", { status: 500 })
+  const requestsBefore = horizon.requests.length
   await page.reload()
-  await expect(page.getByRole("button", { name: "Retry", exact: true }).first()).toBeVisible()
   await page.waitForTimeout(10_000)
+  expect(horizon.requests.length).toBeGreaterThan(requestsBefore)
   expect(others()).toEqual([])
+  await expect(page.locator("[data-status-line]")).toHaveText(/^(Updating…|Not updated since .*)$/)
 })
 
 test("changing the server keeps live updates", async ({ horizon, startApp }) => {

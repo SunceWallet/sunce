@@ -2,10 +2,12 @@
 
 import { flatMap, ObservableLike } from "observable-fns"
 import React from "react"
-import { Asset, FeeBumpTransaction, Horizon, Networks, TransactionBuilder } from "@stellar/stellar-sdk"
+import { Asset, Horizon } from "@stellar/stellar-sdk"
 import { Account } from "~App/contexts/accounts"
+import type { TransactionsPage } from "~Workers/net-worker/stellar-network"
 import { AccountData, prepareAccountData } from "../lib/account"
 import { markLoaded } from "../lib/confirmed-accounts"
+import { decodeTransaction } from "../lib/history-transaction"
 import { FixedOrderbookRecord } from "../lib/orderbook"
 import { Page } from "../lib/fetch-until"
 import { getPaymentSummary, getPaymentSummaryFromEffects } from "../lib/paymentSummary"
@@ -26,41 +28,23 @@ import { useHorizonURLs } from "./stellar"
 import { useDebouncedState, useForceRerender } from "./util"
 import { observeNetWorker, useNetWorker } from "./workers"
 
-function withDecodedTx(tx: Horizon.HorizonApi.TransactionResponse, network: Networks): DecodedTransactionResponse {
-  const decoded = TransactionBuilder.fromXDR(tx.envelope_xdr, network)
-
+/** With the exact amounts of path payments, if their effects are known */
+function prepareTransactions(accountID: string, testnet: boolean, page: TransactionsPage): TransactionHistory {
   return {
-    ...tx,
-    decodedTx: decoded instanceof FeeBumpTransaction ? decoded.innerTransaction : decoded
-  }
-}
+    olderTransactionsAvailable: page.olderTransactionsAvailable,
+    transactions: page.transactions.map(({ createdAt, effects, envelopeXdr, hash, pagingToken }) => {
+      const decodedTx = decodeTransaction(envelopeXdr, testnet)
+      const exactPaymentSummary =
+        effects && getPaymentSummaryFromEffects(accountID, effects, getPaymentSummary(accountID, decodedTx))
 
-function hasPathPayment(tx: DecodedTransactionResponse) {
-  return tx.decodedTx.operations.some(
-    operation => operation.type === "pathPaymentStrictSend" || operation.type === "pathPaymentStrictReceive"
-  )
-}
-
-async function withExactPaymentSummary(
-  tx: Horizon.HorizonApi.TransactionResponse,
-  options: {
-    accountID: string
-    testnet: boolean
-    netWorker: ReturnType<typeof useNetWorker>
-    network: Networks
-  }
-): Promise<DecodedTransactionResponse> {
-  const decodedTx = withDecodedTx(tx, options.network)
-  if (!hasPathPayment(decodedTx)) return decodedTx
-
-  try {
-    const operationSummary = getPaymentSummary(options.accountID, decodedTx.decodedTx)
-    const effects = await options.netWorker.fetchTransactionEffects(options.testnet, (tx as any).hash)
-    const exactPaymentSummary = getPaymentSummaryFromEffects(options.accountID, effects, operationSummary)
-
-    return exactPaymentSummary.length > 0 ? { ...decodedTx, exactPaymentSummary } : decodedTx
-  } catch (error) {
-    return decodedTx
+      return {
+        created_at: createdAt,
+        decodedTx,
+        exactPaymentSummary: exactPaymentSummary?.length ? exactPaymentSummary : undefined,
+        hash,
+        paging_token: pagingToken
+      }
+    })
   }
 }
 
@@ -232,45 +216,33 @@ export function useLiveOrderbook(selling: Asset, buying: Asset, testnet: boolean
   return useDataSubscription(applyOrderbookUpdate, get, set, observe)
 }
 
-const txsMatch = (a: Horizon.HorizonApi.TransactionResponse, b: Horizon.HorizonApi.TransactionResponse): boolean => {
-  return a.source_account === b.source_account && a.source_account_sequence === b.source_account_sequence
+const TRANSACTIONS_LIMIT = 15
+
+type TransactionsUpdate = TransactionHistory & { continuesList: boolean }
+
+function applyAccountTransactionsUpdate(prev: TransactionHistory, update: TransactionsUpdate): TransactionHistory {
+  const { continuesList, ...history } = update
+  if (!continuesList) return history
+
+  // Every component that shows the list applies the same update
+  const added = history.transactions.filter(({ hash }) => !prev.transactions.some(tx => tx.hash === hash))
+  return added.length > 0 ? { ...prev, transactions: [...added, ...prev.transactions] } : prev
 }
 
-function applyAccountTransactionsUpdate(prev: TransactionHistory, update: DecodedTransactionResponse): TransactionHistory {
-  return prev.transactions.some(tx => txsMatch(tx, update))
-    ? prev
-    : {
-        ...prev,
-        transactions: [update, ...prev.transactions]
-      }
-}
-
+/** The newest ones that are stored on the device. Only waits for the servers if there are none */
 export function useLiveRecentTransactions(accountID: string, testnet: boolean): TransactionHistory {
   const netWorker = useNetWorker()
-  const network = testnet ? Networks.TESTNET : Networks.PUBLIC
 
   const { get, set, observe } = React.useMemo(() => {
-    const limit = 15
+    const limit = TRANSACTIONS_LIMIT
     const selector = [testnet, accountID] as const
     return {
       get() {
         return (
           accountTransactionsCache.get(selector) ||
-          accountTransactionsCache.suspend(selector, async () => {
-            const page = await netWorker.fetchAccountTransactions(testnet, accountID, {
-              emptyOn404: true,
-              limit,
-              order: "desc"
-            })
-
-            const transactions = page._embedded.records
-            return {
-              olderTransactionsAvailable: !page.endOfHistory,
-              transactions: await Promise.all(
-                transactions.map(tx => withExactPaymentSummary(tx, { accountID, testnet, netWorker, network }))
-              )
-            }
-          })
+          accountTransactionsCache.suspend(selector, async () =>
+            prepareTransactions(accountID, testnet, await netWorker.fetchAccountHistory(testnet, accountID, { limit }))
+          )
         )
       },
       set(updated: TransactionHistory) {
@@ -278,13 +250,15 @@ export function useLiveRecentTransactions(accountID: string, testnet: boolean): 
       },
       observe() {
         return netWorker.subscribeToAccountTransactions(testnet, accountID).pipe(
-          flatMap(async function*(tx): AsyncIterableIterator<DecodedTransactionResponse> {
-            yield await withExactPaymentSummary(tx, { accountID, testnet, netWorker, network })
+          flatMap(async function*(): AsyncIterableIterator<TransactionsUpdate> {
+            const after = accountTransactionsCache.get(selector)?.transactions[0]?.paging_token
+            const newer = await netWorker.fetchNewerHistory(testnet, accountID, { after, limit })
+            yield { ...prepareTransactions(accountID, testnet, newer), continuesList: newer.continuesList }
           })
         )
       }
     }
-  }, [accountID, netWorker, network, testnet])
+  }, [accountID, netWorker, testnet])
 
   return useDataSubscription(applyAccountTransactionsUpdate, get, set, observe)
 }
@@ -292,45 +266,32 @@ export function useLiveRecentTransactions(accountID: string, testnet: boolean): 
 export function useOlderTransactions(accountID: string, testnet: boolean) {
   const forceRerender = useForceRerender()
   const netWorker = useNetWorker()
-  const network = testnet ? Networks.TESTNET : Networks.PUBLIC
 
   const fetchMoreTransactions = React.useCallback(
     async function fetchMoreTransactions(): Promise<Page<DecodedTransactionResponse>> {
       const selector = [testnet, accountID] as const
-      const history = accountTransactionsCache.get(selector)
+      const getShown = () => accountTransactionsCache.get(selector)?.transactions || []
+      const getOldest = () => getShown()[getShown().length - 1]?.paging_token
 
-      const limit = 15
-      const prevTransactions = history?.transactions || []
+      const before = getOldest()
+      const page = await netWorker.fetchAccountHistory(testnet, accountID, { before, limit: TRANSACTIONS_LIMIT })
 
-      const fetched = await netWorker.fetchAccountTransactions(testnet, accountID, {
-        emptyOn404: true,
-        cursor: prevTransactions[prevTransactions.length - 1]?.paging_token,
-        limit,
-        order: "desc"
-      })
-      const fetchedTransactions: Horizon.HorizonApi.TransactionResponse[] = fetched._embedded.records
-
-      const transactions = await Promise.all(
-        fetchedTransactions
-          .filter(record => !prevTransactions.some(prevTx => txsMatch(prevTx, record)))
-          .map(tx => withExactPaymentSummary(tx, { accountID, testnet, netWorker, network }))
-      )
-
-      const olderTransactionsAvailable = !fetched.endOfHistory
+      if (getOldest() !== before) {
+        // The list was replaced in the meantime, so there would be a hole before these
+        return { items: [], moreAvailable: true }
+      }
+      const { olderTransactionsAvailable, transactions } = prepareTransactions(accountID, testnet, page)
       // New transactions may have arrived in the meantime
-      const latestTransactions = accountTransactionsCache.get(selector)?.transactions || prevTransactions
-
-      accountTransactionsCache.set(
-        selector,
-        { olderTransactionsAvailable, transactions: [...latestTransactions, ...transactions] },
-        true
-      )
+      accountTransactionsCache.set(selector, {
+        olderTransactionsAvailable,
+        transactions: [...getShown(), ...transactions]
+      })
 
       // hacky…
       forceRerender()
       return { items: transactions, moreAvailable: olderTransactionsAvailable }
     },
-    [accountID, forceRerender, netWorker, network, testnet]
+    [accountID, forceRerender, netWorker, testnet]
   )
 
   return fetchMoreTransactions
