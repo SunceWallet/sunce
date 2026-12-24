@@ -261,11 +261,9 @@ function subscribeToAccountTransactionsUncached(testnet: boolean, accountID: str
   return multicast(
     new Observable<{ newest: string }>(observer => {
       let announced: string | undefined
-      let isFirst = true
 
       const refresher = createRefresher(async () => {
         await syncNewer(accountID)
-        isFirst = false
         // Not what `syncNewer` returns, as an attempt that failed may have stored a part before
         const { newest } = await store.readHistoryRange(accountID)
         const changed = newest !== undefined && newest !== announced
@@ -277,14 +275,9 @@ function subscribeToAccountTransactionsUncached(testnet: boolean, accountID: str
         return { changed, ledger: historyLedgers.get(createAccountCacheKey(testnet, accountID)) }
       })
       const events = accountChecks.watch(testnet, accountID).subscribe({
-        next: event => {
-          if (event.type === "effects") {
-            // Effects do not say which transaction they belong to, but the ledger shows if a server is behind
-            refresher.request({ ledger: event.ledger })
-          } else if (isFirst) {
-            refresher.request()
-          }
-        },
+        // Effects do not say which transaction they belong to, but the ledger shows if a server is behind.
+        // And some transactions have none, like those that only create or cancel an order
+        next: event => refresher.request(event.type === "effects" ? { ledger: event.ledger } : {}),
         complete: () => observer.complete()
       })
 
