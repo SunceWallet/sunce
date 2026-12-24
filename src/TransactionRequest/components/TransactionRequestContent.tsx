@@ -85,7 +85,7 @@ function TransactionRequestContent(props: TransactionRequestContentProps) {
     try {
       setTxCreationPending(true)
       const filledReplacements: { [key: string]: any } = {}
-      const seqNumReplacement = replacements.find(replacement => replacement.id === "seqNum")
+      const seqNumReplacement = replacements.find(replacement => replacement.path === "seqNum")
       if (seqNumReplacement) {
         const sourceAccount =
           sourceAccountReplacement && props.selectedAccount ? props.selectedAccount.publicKey : transaction.source
