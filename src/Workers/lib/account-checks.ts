@@ -168,7 +168,8 @@ export function createAccountChecks(dependencies: Dependencies) {
     reportCheck(testnet, accountID)
   }
 
-  async function check(account: WatchedAccount) {
+  /** `spreadNext` if many accounts are checked at the same time, so that this does not repeat every minute */
+  async function check(account: WatchedAccount, spreadNext = false) {
     clearTimeout(account.timer)
     const run = ++account.runs
     const isFirst = account.state === "unknown"
@@ -191,7 +192,7 @@ export function createAccountChecks(dependencies: Dependencies) {
         ? retryDelay(Math.min(account.failures - 1, isVisible(account) ? MAX_VISIBLE_RETRY : Infinity))
         : account.state === "missing" && isVisible(account)
         ? MISSING_ACCOUNT_INTERVAL
-        : isFirst
+        : isFirst || spreadNext
         ? CHECK_INTERVAL * account.phase
         : CHECK_INTERVAL
     account.timer = setTimeout(() => check(account), interval)
@@ -208,8 +209,9 @@ export function createAccountChecks(dependencies: Dependencies) {
     accounts.forEach(account => {
       if (isVisible(account)) {
         refreshNow(account)
-      } else if (account.failures > 0) {
-        check(account)
+      } else {
+        // The UI does not trust the data from before any more
+        check(account, true)
       }
     })
   }

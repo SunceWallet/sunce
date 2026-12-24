@@ -103,7 +103,8 @@ test("app:resume refreshes the open account at once", async ({ horizon, startApp
   await expect
     .poll(paths, { timeout: 2000 })
     .toEqual(expect.arrayContaining([account, `${account}/offers`, `${account}/effects`]))
-  expect(paths().filter(path => path.includes(bob.publicKey()))).toEqual([])
+  // Only looks for changes in the others
+  await expect.poll(() => paths().filter(path => path.includes(bob.publicKey()))).toEqual([effectsOf(bob)])
 })
 
 test("an account that does not exist yet shows its balance after it is created", async ({ horizon, startApp }) => {

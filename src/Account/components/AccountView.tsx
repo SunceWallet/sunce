@@ -10,6 +10,7 @@ import { AccountCreation } from "~AccountCreation/types/types"
 import useAccountCreation from "~AccountCreation/hooks/useAccountCreation"
 import AccountHeaderCard from "~Account/components/AccountHeaderCard"
 import TransactionListPlaceholder from "~Account/components/TransactionListPlaceholder"
+import DataStatus from "~Generic/components/DataStatus"
 import InlineLoader from "~Generic/components/InlineLoader"
 import { VerticalLayout } from "~Layout/components/Box"
 import { Section } from "~Layout/components/Page"
@@ -456,6 +457,7 @@ const AccountPageContent = React.memo(function AccountPageContent(props: Account
         <React.Suspense fallback={<ViewLoading />}>{headerCard}</React.Suspense>
       </Section>
       {props.account?.cosignerOf ? <NotCosignerOnLedgerWarning account={props.account} /> : null}
+      {props.account ? <DataStatus accountIDs={[props.account.accountID]} testnet={props.account.testnet} /> : null}
       {props.account ? <PendingSubmissionNotice account={props.account} /> : null}
       <Section
         bottom={!isSmallScreen}

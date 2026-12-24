@@ -1,5 +1,6 @@
 import React from "react"
 import { NotificationsContext } from "~App/contexts/notifications"
+import { isDataStatusVisible } from "~Generic/components/DataStatus"
 import { useNetWorker } from "~Generic/hooks/workers"
 import { ConnectionErrorEvent, Service } from "~Workers/net-worker"
 import { autoHideDuration } from "./NotificationContainer"
@@ -26,6 +27,9 @@ const connectionErrorPriorities: Record<Service, number> = {
 const removeFromErrors = (error: TimestampedError) => (recentErrors: TimestampedError[]) => {
   return recentErrors.filter(someError => someError !== error)
 }
+
+/** The status line already tells how old the data from Horizon is, without repeating itself */
+const isWorthShowing = (error: ConnectionErrorEvent) => error.service === "MultiSignature" || !isDataStatusVisible()
 
 function useRecentConnectionErrors() {
   // Cannot use `React.useState()`, since we need to async get the current array
@@ -66,6 +70,7 @@ function ConnectionErrorListener() {
   React.useEffect(() => {
     const subscription = netWorker
       .connectionErrors()
+      .filter(isWorthShowing)
       .filter(recentErrors.beatsExisting)
       .subscribe(error => {
         Notifications.showConnectionError({

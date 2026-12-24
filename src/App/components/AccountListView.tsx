@@ -11,6 +11,7 @@ import UpdateIcon from "@material-ui/icons/SystemUpdateAlt"
 import DialogBody from "~Layout/components/DialogBody"
 import { Box, VerticalLayout } from "~Layout/components/Box"
 import { Section } from "~Layout/components/Page"
+import DataStatus from "~Generic/components/DataStatus"
 import MainTitle from "~Generic/components/MainTitle"
 import { useRouter } from "~Generic/hooks/userinterface"
 import getUpdater from "~Platform/updater"
@@ -40,6 +41,8 @@ function AllAccountsPage() {
   const router = useRouter()
   const settings = React.useContext(SettingsContext)
   const { showNotification } = React.useContext(NotificationsContext)
+  const testnet = networkSwitch === "testnet"
+  const accountIDs = accounts.filter(account => account.testnet === testnet).map(account => account.accountID)
   const testnetAccounts = React.useMemo(() => accounts.filter(account => account.testnet), [accounts])
   const [isUpdateInProgress, setUpdateInProgress] = React.useState(false)
   const { t } = useTranslation()
@@ -137,6 +140,7 @@ function AllAccountsPage() {
   return (
     <Section bottom brandColored noPadding style={{ height: "100vh" }}>
       <DialogBody backgroundColor="unset" top={headerContent}>
+        {accountIDs.length > 0 ? <DataStatus accountIDs={accountIDs} testnet={testnet} /> : null}
         <VerticalLayout justifyContent="space-between" grow margin="16px 0 0">
           <AccountList
             accounts={accounts}

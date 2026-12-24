@@ -17,6 +17,10 @@ interface State {
   error: Error | null
 }
 
+/** Not only the part with the button, as others may have failed without showing one */
+const RETRY_EVENT = "sunce:retry"
+const retryAll = () => void window.dispatchEvent(new Event(RETRY_EVENT))
+
 /** Only failed requests are worth a retry. Bugs would fail again */
 export function getRetryDelay(error: unknown, attempt: number): number | undefined {
   return isLoadError(error) ? retryDelay(attempt) : undefined
@@ -52,6 +56,7 @@ function ErrorBoundary<Props extends { children: React.ReactNode }>(
         this.stopWaiting()
         this.timer = window.setTimeout(this.retry, delay)
         window.addEventListener("online", this.retryNow)
+        window.addEventListener(RETRY_EVENT, this.retryNow)
         window.addEventListener("message", this.handleMessage)
       }
     }
@@ -63,6 +68,7 @@ function ErrorBoundary<Props extends { children: React.ReactNode }>(
     private stopWaiting() {
       window.clearTimeout(this.timer)
       window.removeEventListener("online", this.retryNow)
+      window.removeEventListener(RETRY_EVENT, this.retryNow)
       window.removeEventListener("message", this.handleMessage)
     }
 
@@ -88,7 +94,7 @@ function ErrorBoundary<Props extends { children: React.ReactNode }>(
       const { error } = this.state
 
       return error ? (
-        <View {...this.props} error={error} onRetry={isLoadError(error) ? this.retryNow : undefined} />
+        <View {...this.props} error={error} onRetry={isLoadError(error) ? retryAll : undefined} />
       ) : (
         <>{this.props.children}</>
       )
@@ -120,6 +126,9 @@ export const InlineErrorBoundary = ErrorBoundary<InlineErrorBoundaryProps>(funct
   const theme = useTheme()
   const { t } = useTranslation()
 
+  // What `fetch` throws. Each browser has its own message for it
+  const isConnectionFailure = isLoadError(props.error) && props.error.name === "TypeError"
+
   // An account card is a button itself
   const retry = (event: React.SyntheticEvent) => {
     event.stopPropagation()
@@ -139,7 +148,9 @@ export const InlineErrorBoundary = ErrorBoundary<InlineErrorBoundaryProps>(funct
       }}
     >
       <ErrorIcon />
-      <span style={messageStyle}>{getErrorTranslation(props.error, t)}</span>
+      <span style={messageStyle}>
+        {isConnectionFailure ? t("generic.error.load-connection-error") : getErrorTranslation(props.error, t)}
+      </span>
       {props.onRetry ? (
         <Button color="inherit" component="span" onClick={retry} style={{ flexShrink: 0, marginLeft: "auto" }}>
           {t("generic.dialog-actions.retry.label")}
