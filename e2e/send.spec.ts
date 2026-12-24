@@ -13,11 +13,9 @@ async function open(page: Page, path: string) {
   await page.evaluate(hash => void (window.location.hash = hash), path)
 }
 
-/** Submission uses only the first server until T16 */
 async function confirm(page: Page, horizon: FakeHorizonServers) {
   const confirmButton = page.getByRole("button", { name: "Confirm" })
   await expect(confirmButton).toBeVisible()
-  horizon.setMode("sdf", "up")
   await confirmButton.click()
   await expect.poll(() => horizon.submitted.length).toBe(1)
 

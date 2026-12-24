@@ -17,6 +17,7 @@ import ScrollableBalances from "~Generic/components/ScrollableBalances"
 import { PublicKey } from "~Generic/components/PublicKey"
 import withFallback from "~Generic/hocs/withFallback"
 import PaymentDialog from "~Payment/components/PaymentDialog"
+import PendingSubmissionNotice from "~Transaction/components/PendingSubmissionNotice"
 import ReceivePaymentDialog from "~Payment/components/ReceivePaymentDialog"
 import ViewLoading from "~Generic/components/ViewLoading"
 import { Account, AccountsContext } from "~App/contexts/accounts"
@@ -444,6 +445,7 @@ const AccountPageContent = React.memo(function AccountPageContent(props: Account
         <React.Suspense fallback={<ViewLoading />}>{headerCard}</React.Suspense>
       </Section>
       {props.account?.cosignerOf ? <NotCosignerOnLedgerWarning account={props.account} /> : null}
+      {props.account ? <PendingSubmissionNotice account={props.account} /> : null}
       <Section
         bottom={!isSmallScreen}
         style={{

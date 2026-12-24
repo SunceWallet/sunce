@@ -1,7 +1,7 @@
 ---
 id: T16
 title: Show the real outcome of a submission
-status: todo
+status: done
 needs: [T13, T14]
 spec: ["6.2"]
 meets: [A9]

@@ -92,7 +92,21 @@
       "scan": "Scan"
     }
   },
+  "submission-outcome": {
+    "cannot-apply": "It was not carried out. You can send it again.",
+    "succeeded": "It went through.",
+    "transaction": "Transaction from {{time}}:",
+    "unknown": "It is not known whether it went through. Check your balance and history before you send it again."
+  },
+  "submission-policy": {
+    "block": "It is still being checked whether the last transaction from this account went through. You can send a new one as soon as that is known, which usually takes less than two minutes.",
+    "continue": "Continue",
+    "title": "Last transaction still open",
+    "warn": "An earlier transaction from this account may still go through. If you send the same payment again, you may pay twice."
+  },
   "submission-progress": {
+    "checking": "Checking whether it went through ...",
+    "checking-note": "This can take some minutes. You can close this window, the result will be shown on the account.",
     "pending": "Submitting to network ...",
     "success": {
       "default": "Successful",

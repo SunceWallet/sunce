@@ -3,6 +3,7 @@ import { AccountsProvider } from "../contexts/accounts"
 import { AppModeProvider } from "../contexts/appMode"
 import { CachingProviders } from "../contexts/caches"
 import { NotificationsProvider } from "../contexts/notifications"
+import { PendingSubmissionsProvider } from "../contexts/pendingSubmissions"
 import { SettingsProvider } from "../contexts/settings"
 import { SignatureDelegationProvider } from "../contexts/signatureDelegation"
 import { StellarProvider } from "../contexts/stellar"
@@ -25,7 +26,9 @@ export function ContextProviders(props: { children: React.ReactNode }) {
                     <CachingProviders>
                       <NotificationsProvider>
                         <DialogsProvider>
-                          <SignatureDelegationProvider>{props.children}</SignatureDelegationProvider>
+                          <SignatureDelegationProvider>
+                            <PendingSubmissionsProvider>{props.children}</PendingSubmissionsProvider>
+                          </SignatureDelegationProvider>
                         </DialogsProvider>
                       </NotificationsProvider>
                     </CachingProviders>
