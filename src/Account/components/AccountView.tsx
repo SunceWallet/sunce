@@ -9,6 +9,7 @@ import NoPasswordConfirmation from "~AccountCreation/components/NoPasswordConfir
 import { AccountCreation } from "~AccountCreation/types/types"
 import useAccountCreation from "~AccountCreation/hooks/useAccountCreation"
 import AccountHeaderCard from "~Account/components/AccountHeaderCard"
+import PullToRefresh from "~Account/components/PullToRefresh"
 import TransactionListPlaceholder from "~Account/components/TransactionListPlaceholder"
 import DataStatus from "~Generic/components/DataStatus"
 import InlineLoader from "~Generic/components/InlineLoader"
@@ -142,6 +143,7 @@ const AccountPageContent = React.memo(function AccountPageContent(props: Account
   const { setURI } = React.useContext(TransactionRequestContext)
   const walletConnect = React.useContext(WalletConnectContext)
 
+  const scrollerRef = React.useRef<HTMLElement>(null)
   const visibleAccountID = props.account?.accountID
 
   React.useEffect(() => {
@@ -460,17 +462,25 @@ const AccountPageContent = React.memo(function AccountPageContent(props: Account
         <React.Suspense fallback={<ViewLoading />}>{headerCard}</React.Suspense>
       </Section>
       {props.account?.cosignerOf ? <NotCosignerOnLedgerWarning account={props.account} /> : null}
-      {props.account ? <DataStatus accountIDs={[props.account.accountID]} testnet={props.account.testnet} /> : null}
+      {props.account ? (
+        <DataStatus accountIDs={[props.account.accountID]} hideUpdating testnet={props.account.testnet} />
+      ) : null}
       {props.account ? <PendingSubmissionNotice account={props.account} /> : null}
+      {props.account ? (
+        <PullToRefresh account={props.account} disabled={showAccountSettings} scrollerRef={scrollerRef} />
+      ) : null}
       <Section
         bottom={!isSmallScreen}
+        ref={scrollerRef}
         style={{
           backgroundColor: "#fcfcfc",
           flexGrow: 1,
           flexShrink: 1,
           height: "100%",
           padding: isSmallScreen ? 0 : "0 24px",
-          overflowY: "auto"
+          overflowY: "auto",
+          // Otherwise browsers may reload the page when it is pulled down
+          overscrollBehaviorY: "contain"
         }}
       >
         <InlineErrorBoundary>

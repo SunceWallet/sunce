@@ -77,6 +77,18 @@ export function useDeferredState<T>(initial: T, delay: number) {
   return [deferredState, state, setDeferred] as const
 }
 
+/** Follows the value once it has not changed for that long */
+export function useSettledValue<T>(value: T, initial: T, delay: number): T {
+  const [settled, setSettled] = React.useState(initial)
+
+  React.useEffect(() => {
+    const timer = setTimeout(() => setSettled(value), delay)
+    return () => clearTimeout(timer)
+  }, [delay, value])
+
+  return settled
+}
+
 export function useForceRerender() {
   const [, setCounter] = React.useState(0)
   const forceRerender = React.useCallback(() => setCounter(counter => counter + 1), [])
