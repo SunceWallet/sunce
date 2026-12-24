@@ -1,5 +1,5 @@
 import BigNumber from "big.js"
-import { Asset, Horizon } from "@stellar/stellar-sdk"
+import { Asset } from "@stellar/stellar-sdk"
 import { AccountData, BalanceLine } from "~Generic/lib/account"
 import { formatBalance, BalanceFormattingOptions } from "~Generic/lib/balances"
 import { FormBigNumber, isValidAmount } from "~Generic/lib/form"
@@ -46,10 +46,10 @@ interface CalculationResults {
   maxPrimaryAmount: BigNumber
   minAccountBalance: BigNumber
   primaryAmount: BigNumber
-  primaryBalance: Horizon.BalanceLine | undefined
+  primaryBalance: BalanceLine | undefined
   relativeSpread: number
   secondaryAmount: BigNumber
-  secondaryBalance: Horizon.BalanceLine | undefined
+  secondaryBalance: BalanceLine | undefined
   spendablePrimaryBalance: BigNumber
   spendableSecondaryBalance: BigNumber
 }

@@ -1,4 +1,5 @@
-import { Horizon, Operation, Transaction } from "@stellar/stellar-sdk"
+import { Operation, Transaction } from "@stellar/stellar-sdk"
+import { AccountDataResponse } from "~Generic/lib/account"
 import {
   accountDataUpdates,
   offerUpdates,
@@ -29,8 +30,8 @@ export function handleSubmittedTransaction(testnet: boolean, transaction: Transa
 
 export function optimisticallyUpdateAccountData(
   testnet: boolean,
-  accountData: Horizon.AccountResponse
-): Horizon.AccountResponse {
+  accountData: AccountDataResponse
+): AccountDataResponse {
   const optimisticUpdates = accountDataUpdates.getUpdates(testnet, accountData.account_id)
   return optimisticUpdates.reduce((updatedAccountData, update) => update.apply(updatedAccountData), accountData)
 }

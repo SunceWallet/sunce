@@ -16,7 +16,7 @@ export function mapSuspendables<In, Out>(
   const result = array.map((element, index) => {
     try {
       return mapper(element, index)
-    } catch (thrown) {
+    } catch (thrown: any) {
       if (thrown && typeof thrown.then === "function") {
         pendingSuspenses.push(thrown)
       } else {

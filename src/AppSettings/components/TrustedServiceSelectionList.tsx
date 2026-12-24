@@ -53,9 +53,9 @@ const TrustedServiceListItem = React.memo(function TrustedServiceListItem(props:
     <ListItem className={classes.listItem}>
       <ListItemIcon style={{ marginRight: 0 }}>
         {imageURL ? (
-          <Avatar alt={name} className={classes.logoAvatar} src={imageURL} />
+          <Avatar alt="" className={classes.logoAvatar} src={imageURL} />
         ) : (
-          <Avatar alt={name} className={classes.cloudAvatar}>
+          <Avatar className={classes.cloudAvatar}>
             <CloudIcon />
           </Avatar>
         )}

@@ -18,14 +18,14 @@ import PresetSelector from "./PresetSelector"
 
 function getUpdatedSigners(
   accountData: AccountData,
-  signersToAdd: Horizon.AccountSigner[],
-  signersToRemove: Horizon.AccountSigner[]
+  signersToAdd: Horizon.HorizonApi.AccountSigner[],
+  signersToRemove: Horizon.HorizonApi.AccountSigner[]
 ) {
   const signersPubKeysToAdd = signersToAdd.map(signer => signer.key)
   const signersPubKeysToRemove = signersToRemove.map(signer => signer.key)
 
-  const isNotToBeAdded = (signer: Horizon.AccountSigner) => signersPubKeysToAdd.indexOf(signer.key) === -1
-  const isNotToBeRemoved = (signer: Horizon.AccountSigner) => signersPubKeysToRemove.indexOf(signer.key) === -1
+  const isNotToBeAdded = (signer: Horizon.HorizonApi.AccountSigner) => signersPubKeysToAdd.indexOf(signer.key) === -1
+  const isNotToBeRemoved = (signer: Horizon.HorizonApi.AccountSigner) => signersPubKeysToRemove.indexOf(signer.key) === -1
 
   const updatedSigners = [...accountData.signers.filter(isNotToBeAdded).filter(isNotToBeRemoved), ...signersToAdd]
 
@@ -35,7 +35,7 @@ function getUpdatedSigners(
   ]
 }
 
-function getWeightThreshold(preset: MultisigPreset, signers: Horizon.AccountSigner[]): number {
+function getWeightThreshold(preset: MultisigPreset, signers: Horizon.HorizonApi.AccountSigner[]): number {
   if (preset.type === MultisigPresets.Type.SingleSignature) {
     return 0
   } else if (preset.type === MultisigPresets.Type.OneOutOfN) {
@@ -47,7 +47,7 @@ function getWeightThreshold(preset: MultisigPreset, signers: Horizon.AccountSign
   }
 }
 
-function validate(updatedSigners: Horizon.AccountSigner[], weightThreshold: number) {
+function validate(updatedSigners: Horizon.HorizonApi.AccountSigner[], weightThreshold: number) {
   const totalKeyWeight = updatedSigners.reduce((total, signer) => total + signer.weight, 0)
 
   if (weightThreshold < 0 || (weightThreshold < 1 && updatedSigners.length > 1)) {

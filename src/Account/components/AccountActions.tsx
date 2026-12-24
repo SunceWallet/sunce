@@ -47,7 +47,7 @@ export const useButtonStyles = makeStyles((theme) => ({
 function AccountActions(props: AccountActionsProps) {
   const accountData = useLiveAccountData(props.account.accountID, props.account.testnet)
   const classes = useButtonStyles()
-  const className = `${props.bottomOfScreen ? classes.mobile : classes.desktop} ${props.hidden ? classes.hidden : ""}`
+  const className = `${props.bottomOfScreen ? "" : classes.desktop} ${props.hidden ? classes.hidden : ""}`
   const isDisabled =
     accountData.balances.length === 0 || !accountData.signers.some((signer) => signer.key === props.account.publicKey)
   const { t } = useTranslation()

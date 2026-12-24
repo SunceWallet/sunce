@@ -52,7 +52,7 @@ function DialogContainer(props: DialogContainerProps) {
   )
 }
 
-export default { title: "Dialogs", decorators: [(story: StoryFn) => <AccountsProvider>{story()}</AccountsProvider>] }
+export default { title: "Dialogs", decorators: [(Story: StoryFn) => <AccountsProvider><Story /></AccountsProvider>] }
 export const TxConfirmationDrawerWithoutPassword = () => (
   <AccountsContext.Consumer>
     {({ accounts }) =>

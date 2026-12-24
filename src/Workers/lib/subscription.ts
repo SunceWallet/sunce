@@ -192,7 +192,7 @@ export function subscribeToUpdatesAndPoll<ValueT, UpdateT = ValueT>(
           try {
             update = await implementation.fetchUpdate(streamedUpdate)
           } catch (error) {
-            return handleConnectionError(error)
+            return handleConnectionError(error as Error)
           }
 
           if (update && implementation.shouldApplyUpdate(update)) {
@@ -204,7 +204,7 @@ export function subscribeToUpdatesAndPoll<ValueT, UpdateT = ValueT>(
             return fetchAndApplyUpdate(streamedUpdate, retryOnNoUpdate, retry + 1)
           }
         } catch (error) {
-          handleUnexpectedError(error)
+          handleUnexpectedError(error as Error)
         }
       }
 

@@ -127,7 +127,7 @@ export function getAssetsFromBalances(balances: BalanceLine[]) {
   return balances.map(balance =>
     balance.asset_type === "native"
       ? Asset.native()
-      : new Asset((balance as Horizon.BalanceLineAsset).asset_code, (balance as Horizon.BalanceLineAsset).asset_issuer)
+      : new Asset((balance as Horizon.HorizonApi.BalanceLineAsset).asset_code, (balance as Horizon.HorizonApi.BalanceLineAsset).asset_issuer)
   )
 }
 

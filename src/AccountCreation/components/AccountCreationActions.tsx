@@ -39,7 +39,7 @@ function AccountCreationActions(props: AccountCreationActionsProps) {
   const classes = { ...defaultClasses, ...customClasses }
   const router = useRouter()
 
-  const boxClassName = `${props.bottomOfScreen ? classes.mobile : `${classes.desktop} ${classes.desktopBox}`}`
+  const boxClassName = props.bottomOfScreen ? "" : `${classes.desktop} ${classes.desktopBox}`
   const buttonClassName = `${classes.button} ${props.bottomOfScreen ? "" : classes.inlineButton}`
 
   return (

@@ -78,7 +78,7 @@ export function WrongPasswordError(message: string = "Wrong password.") {
   return Object.assign(new Error(message), { name: "WrongPasswordError" })
 }
 
-export function isWrongPasswordError(error: any) {
+export function isWrongPasswordError(error: any): error is Error {
   return error && error.name === "WrongPasswordError"
 }
 

@@ -3,6 +3,7 @@ import { filter, flatMap, multicast, Observable } from "observable-fns"
 import qs from "qs"
 import { Asset, Horizon } from "@stellar/stellar-sdk"
 import pkg from "../../../package.json"
+import { AccountDataResponse } from "~Generic/lib/account"
 import * as cacheDatabase from "~Generic/lib/cache-db"
 import type { StoredTransaction } from "~Generic/lib/cache-db"
 import { CustomError } from "~Generic/lib/errors"
@@ -26,7 +27,6 @@ import {
   removeStaleOptimisticUpdates
 } from "./optimistic-updates/index"
 import { isWalletAccount, saveWalletSnapshot } from "./snapshots"
-import { AssetRecord } from "stellar-sdk/lib/types/assets"
 
 export { setWalletAccounts } from "./snapshots"
 
@@ -79,14 +79,14 @@ export interface HorizonServerProbe {
   status?: number
 }
 
-const accountSubscriptionCache = new Map<string, Observable<{ account: Horizon.AccountResponse | null }>>()
+const accountSubscriptionCache = new Map<string, Observable<{ account: AccountDataResponse | null }>>()
 const effectsSubscriptionCache = new Map<string, Observable<Horizon.ServerApi.EffectRecord>>()
 const orderbookSubscriptionCache = new Map<string, Observable<Horizon.ServerApi.OrderbookRecord>>()
 const ordersSubscriptionCache = new Map<string, Observable<Horizon.ServerApi.OfferRecord[]>>()
 const transactionsSubscriptionCache = new Map<string, Observable<{ newest: string }>>()
 
 const ISSUED_ASSETS_LIFETIME = 60 * 60_000
-const issuedAssetsCache = new Map<string, { assets: Promise<AssetRecord[]>; expiresAt: number; sequence: string }>()
+const issuedAssetsCache = new Map<string, { assets: Promise<Horizon.ServerApi.AssetRecord[]>; expiresAt: number; sequence: string }>()
 
 const identification = {
   "X-Client-Name": "Sunce",
@@ -243,7 +243,7 @@ function subscribeToLiveData<T>(testnet: boolean, accountID: string, source: Liv
 
 /** Emits objects, as `threads` drops a plain `null` on the way to the UI. It means that the account does not exist */
 function subscribeToAccountUncached(testnet: boolean, accountID: string) {
-  return subscribeToLiveData<Horizon.AccountResponse | null>(testnet, accountID, {
+  return subscribeToLiveData<AccountDataResponse | null>(testnet, accountID, {
     fetch: () => requestAccountData(testnet, accountID),
     getRevision: account => JSON.stringify(account && [account.sequence, account.balances]),
     missing: null,
@@ -439,8 +439,6 @@ export const subscribeToOrderbook = cachify(
   createOrderbookCacheKey
 )
 
-type AccountDataResponse = Horizon.AccountResponse & { home_domain?: string | undefined }
-
 async function requestAccount(testnet: boolean, accountID: string, priority: number = 2) {
   const { ledger, response } = await horizonClient.request(
     testnet,
@@ -454,7 +452,7 @@ async function requestAccount(testnet: boolean, accountID: string, priority: num
 }
 
 /** At most once an hour, and after each transaction of the account, as only those have a new sequence number */
-function getIssuedAssets(testnet: boolean, accountID: string, sequence: string): Promise<AssetRecord[]> {
+function getIssuedAssets(testnet: boolean, accountID: string, sequence: string): Promise<Horizon.ServerApi.AssetRecord[]> {
   const cacheKey = createAccountCacheKey(testnet, accountID)
   const cached = issuedAssetsCache.get(cacheKey)
 
@@ -482,12 +480,12 @@ async function requestAccountData(
     const issuedAssets = (await getIssuedAssets(testnet, accountID, accountData.sequence)).map(a => ({
       balance: "0",
       limit: "0",
-      asset_type: a.asset_type as any, // TODO: possible to resolve?
+      asset_type: a.asset_type,
       asset_code: a.asset_code,
       asset_issuer: a.asset_issuer,
       buying_liabilities: "0",
       selling_liabilities: "0",
-      last_modified_ledger: "",
+      last_modified_ledger: 0,
       is_authorized: true,
       is_authorized_to_maintain_liabilities: true,
       is_clawback_enabled: a.flags.auth_clawback_enabled
@@ -531,7 +529,7 @@ function createEmptyPage(url: string): CollectionPage<never> {
 export async function fetchIssuedAssetsData(
   testnet: boolean,
   accountID: string
-): Promise<CollectionPage<AssetRecord>> {
+): Promise<CollectionPage<Horizon.ServerApi.AssetRecord>> {
   const { response } = await horizonClient.request(testnet, `assets?${qs.stringify({ asset_issuer: accountID })}`, {
     priority: 2
   })
@@ -540,7 +538,7 @@ export async function fetchIssuedAssetsData(
     return createEmptyPage(response.url)
   }
 
-  return parseJSONResponse<CollectionPage<AssetRecord>>(response)
+  return parseJSONResponse<CollectionPage<Horizon.ServerApi.AssetRecord>>(response)
 }
 
 /** Only the latest one without a cursor, otherwise those after it, oldest first. `null` if there is no such account */

@@ -27,7 +27,7 @@ npm run build:web    # production web build, then post-build checks
 npm run storybook    # component stories on :9001
 ```
 
-Run all three before finishing. Do not use `npm test`: its type check already fails on `master`, and its lint step checks no files. Unit tests use Vitest and sit next to the code as `src/**/*.test.ts`; run one with `npx vitest run <path>`. Mock modules with `vi.mock("~Feature/...")`. Tests run in Node; there is no DOM environment installed. `scripts/stellar-toml.test.ts` checks the production bundle, so it needs `dist/` and runs from `postbuild:web`, not `test:unit`.
+Run all three before finishing. Do not use `npm test`: its lint step checks no files. Unit tests use Vitest and sit next to the code as `src/**/*.test.ts`; run one with `npx vitest run <path>`. Mock modules with `vi.mock("~Feature/...")`. Tests run in Node; there is no DOM environment installed. `scripts/stellar-toml.test.ts` checks the production bundle, so it needs `dist/` and runs from `postbuild:web`, not `test:unit`.
 
 End-to-end tests are in `e2e/` and need Google Chrome. `startApp` and `horizon` from `e2e/app.ts` start the app and control the fake servers, see `e2e/harness.spec.ts` for examples. No other host can be reached from them.
 

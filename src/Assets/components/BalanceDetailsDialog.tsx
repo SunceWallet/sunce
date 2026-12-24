@@ -39,7 +39,6 @@ interface TrustedAssetsProps {
   onOpenAssetDetails: (asset: Asset) => void
   openOffers: Horizon.ServerApi.OfferRecord[]
   isEditMode: boolean
-  assetSettings: Platform.AssetSettingsMap
   searchFieldValue: string
 }
 
@@ -68,7 +67,6 @@ const TrustedAssets = React.memo(function TrustedAssets(props: TrustedAssetsProp
             (offer.buying.asset_code === asset.code && offer.buying.asset_issuer === asset.issuer) ||
             (offer.selling.asset_code === asset.code && offer.selling.asset_issuer === asset.issuer)
         )
-        const visibilityMode = props.assetSettings[stringifyAsset(asset)]?.visibility
 
         return (
           <BalanceDetailsListItem
@@ -248,7 +246,6 @@ function BalanceDetailsDialog(props: BalanceDetailsProps) {
           onOpenAssetDetails={openAssetDetails}
           openOffers={openOrders}
           isEditMode={isEditMode}
-          assetSettings={assetSettings}
           searchFieldValue={searchFieldValue}
         />
       </List>

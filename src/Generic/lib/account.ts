@@ -1,12 +1,15 @@
 import { Horizon } from "@stellar/stellar-sdk"
 
-// Horizon.BalanceLine without Horizon.BalanceLineLiquidityPool
+// Horizon.BalanceLine without Horizon.HorizonApi.BalanceLineLiquidityPool
 export type BalanceLine = Horizon.HorizonApi.BalanceLineAsset | Horizon.HorizonApi.BalanceLineNative
+
+/** The JSON that Horizon sends, not the class `Horizon.AccountResponse` that the SDK makes of it */
+export type AccountDataResponse = Horizon.HorizonApi.AccountResponse & { home_domain?: string }
 
 export interface AccountData {
   account_id: Horizon.HorizonApi.AccountResponse["account_id"]
   balances: BalanceLine[]
-  data_attr: Horizon.HorizonApi.AccountResponse["data_attr"]
+  data_attr: Horizon.HorizonApi.AccountResponse["data"]
   flags: Horizon.HorizonApi.AccountResponse["flags"]
   home_domain?: string
   id: string
@@ -39,7 +42,7 @@ export const createEmptyAccountData = (accountID: string): AccountData => ({
 })
 
 /** What the screens use, from what the server or a snapshot says. `null` if the account does not exist */
-export function prepareAccountData(accountID: string, account: Horizon.AccountResponse | null): AccountData {
+export function prepareAccountData(accountID: string, account: AccountDataResponse | null): AccountData {
   return account
     ? {
         ...account,

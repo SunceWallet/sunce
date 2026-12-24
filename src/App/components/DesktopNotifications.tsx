@@ -3,7 +3,6 @@ import { TFunction } from "i18next"
 import React from "react"
 import { useTranslation } from "react-i18next"
 import { Asset, Horizon } from "@stellar/stellar-sdk"
-import { Trade } from "stellar-sdk/lib/types/trade"
 import { useLiveAccountEffects } from "~Generic/hooks/stellar-subscriptions"
 import { useRouter } from "~Generic/hooks/userinterface"
 import { useSingleton } from "~Generic/hooks/util"
@@ -18,7 +17,8 @@ import { trackError } from "../contexts/notifications"
 import { SignatureDelegationContext } from "../contexts/signatureDelegation"
 import { getEffectKey, isWorthNotifying } from "../lib/effect-notifications"
 import * as routes from "../routes"
-import { AccountCredited } from "stellar-sdk/lib/types/effects"
+
+type Trade = Extract<Horizon.ServerApi.EffectRecord, { type: "trade" }>
 
 const appStartedAt = Date.now()
 const handledEffects = new Set<string>()
@@ -70,16 +70,15 @@ function createEffectHandlers(
     },
     async handlePaymentEffect(account: Account, effect: Horizon.ServerApi.EffectRecord) {
       if (effect.type === "account_credited" && effect.account === account.accountID) {
-        const paymentEffect = effect as AccountCredited
         const title = t("app.notification.desktop.received-payment.title", `Received payment | ${account.name}`, {
           account: account.name
         })
         const notificationBody = t(
           "app.notification.desktop.received-payment.body",
-          `Received ${formatBalance(paymentEffect.amount)} ${paymentEffect.asset_code || "XLM"}`,
+          `Received ${formatBalance(effect.amount)} ${effect.asset_code || "XLM"}`,
           {
-            amount: formatBalance(paymentEffect.amount),
-            assetCode: paymentEffect.asset_code || "XLM"
+            amount: formatBalance(effect.amount),
+            assetCode: effect.asset_code || "XLM"
           }
         )
 

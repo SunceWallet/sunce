@@ -55,6 +55,9 @@ interface SafariViewControllerOptions {
 
 interface Cordova {
   InAppBrowser: InAppBrowser
+  file: {
+    cacheDirectory: string
+  }
 }
 
 interface Device {
@@ -82,7 +85,7 @@ interface FingerprintOptions {
 
 interface Fingerprint {
   isAvailable(success: (result: any) => void, error: (message: any) => void): void
-  show(options: FingerprintOptions, success: () => void, error: () => void): void
+  show(options: FingerprintOptions, success: (result: any) => void, error: (error: any) => void): void
 }
 
 interface LocalNotification {
@@ -120,6 +123,9 @@ interface CordovaPlugins {
   barcodeScanner: BarcodeScanner
   clipboard: CordovaClipboard
   notification: NotificationPlugin
+  safMediastore: {
+    saveFile(params: { data: string; filename: string }): Promise<string>
+  }
   SecureStorage: CordovaSecureStorage
 }
 
@@ -134,5 +140,14 @@ interface Navigator {
 }
 
 interface Window {
+  plugins: {
+    socialsharing: {
+      shareWithOptions(
+        options: { files?: string[]; subject?: string },
+        success: (result: any) => void,
+        error: (error: any) => void
+      ): void
+    }
+  }
   handleOpenURL: (url: string) => void
 }

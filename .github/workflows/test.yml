@@ -32,7 +32,7 @@ jobs:
 
       - run: npm run test:e2e
 
-  # Not `npm test`: its `tsc --noEmit` step already fails on master.
+  # Not `npm test`: its lint step checks no files.
   check:
     runs-on: ubuntu-latest
     steps:
