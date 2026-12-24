@@ -10,7 +10,7 @@ const id = alice.publicKey()
 const accounts = [{ keypair: alice, name: "Alice" }]
 const effectsPath = new RegExp(`/accounts/${id}/effects\\?.*limit=200`)
 
-const orderRows = (page: Page) => page.getByRole("listitem").filter({ hasText: "Your order: sold" })
+const orderRows = (page: Page) => page.getByRole("listitem").filter({ hasText: "Order: sold" })
 const offersOf = (horizon: FakeHorizonServers) => horizon.mainnet.latest.accounts.get(id)!.offers
 const openAlice = (page: Page) => page.getByRole("button", { name: "Alice" }).click()
 
@@ -19,11 +19,11 @@ const rows = (page: Page) =>
   page.locator("li, [role=button]").evaluateAll(all =>
     all
       .map(row => row.textContent!)
-      .filter(text => /^(From|To|Your order)/.test(text))
+      .filter(text => /^(From|To|Order: sold)/.test(text))
       .map(text => {
         const amounts = text.match(/-?\s*[\d.]+\s*(XLM|TEST)/g) || []
         const texts = amounts.map(it => `${parseFloat(it.replace(/\s/g, ""))} ${it.match(/[A-Z]+/)![0]}`)
-        return (text.startsWith("Your order") ? "order " : "") + texts.join(", ")
+        return (text.startsWith("Order: sold") ? "order " : "") + texts.join(", ")
       })
   )
 
@@ -79,7 +79,7 @@ test("R1, R2: an order that is filled shows within 5 s", async ({ horizon, start
   fill(horizon, "0.4")
   await expect(orderRows(page)).toHaveCount(1, { timeout: 5000 })
   expect(await rows(page)).toEqual(["order -0.4 XLM, 0.4 TEST", "7 XLM"])
-  await expect(orderRows(page)).toContainText("Your order: sold XLM for TEST")
+  await expect(orderRows(page)).toContainText("Order: sold XLM for TEST")
 
   fill(horizon, "0.6")
   await expect(orderRows(page)).toHaveCount(2, { timeout: 5000 })

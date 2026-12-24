@@ -481,7 +481,7 @@ function OrderFillListItem(props: { className?: string; createdAt: string; fill:
       <ListItemText
         primary={t(
           "account.transactions.transaction-list.item.order-trade",
-          `Your order: sold ${sold.asset.getCode()} for ${bought.asset.getCode()}`,
+          `Order: sold ${sold.asset.getCode()} for ${bought.asset.getCode()}`,
           { boughtCode: bought.asset.getCode(), soldCode: sold.asset.getCode() }
         )}
         primaryTypographyProps={{ style: getTitleStyle(isSmallScreen) }}
