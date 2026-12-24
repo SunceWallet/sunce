@@ -175,3 +175,21 @@ export const test = base.extend<TestFixtures, { pem: Buffer; appURL: string }>({
     await close()
   }
 })
+
+/** Reloads the app. Returns a function to get the texts of the notifications since then */
+export async function recordNotifications(page: Page) {
+  await page.addInitScript(() => {
+    const shown: string[] = []
+    class NotificationRecorder extends EventTarget {
+      static permission = "granted"
+      static requestPermission = async () => "granted"
+      constructor(title: string, options: { body: string }) {
+        super()
+        shown.push(options.body)
+      }
+    }
+    Object.assign(window, { Notification: NotificationRecorder, shownNotifications: shown })
+  })
+  await page.reload()
+  return () => page.evaluate(() => (window as any).shownNotifications as string[])
+}

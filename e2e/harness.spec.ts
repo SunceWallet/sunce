@@ -84,11 +84,12 @@ test.describe("app", () => {
 
     const page = await startApp({ accounts })
     await expect(page.getByRole("button", { name: "Alice" })).toContainText("100.00 XLM")
+    await page.getByRole("button", { name: "Alice" }).click()
     await expect.poll(() => effectStreams(horizon, alice.publicKey()).length).toBeGreaterThan(0)
 
-    // Shows long before the poll, which comes once a minute
+    // Shows long before the check, which comes once a minute
     horizon.addPayments(alice.publicKey(), [{ amount: "23" }])
-    await expect(page.getByRole("button", { name: "Alice" })).toContainText("123.00 XLM")
+    await expect(page.getByText("123.00", { exact: true })).toBeVisible()
   })
 
   test("a payment sent in the app is submitted and applied", async ({ horizon, startApp }) => {

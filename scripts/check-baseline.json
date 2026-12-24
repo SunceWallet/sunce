@@ -134,8 +134,5 @@
   "src/Workers/net-worker/optimistic-updates/set-options.ts TS2322": 4,
   "src/Workers/net-worker/stellar-ecosystem.ts no-console": 1,
   "src/Workers/net-worker/stellar-network.ts TS2307": 1,
-  "src/Workers/net-worker/stellar-network.ts TS2339": 1,
-  "src/Workers/net-worker/stellar-network.ts TS2367": 1,
-  "src/Workers/net-worker/stellar-network.ts TS2540": 1,
-  "src/Workers/net-worker/stellar-network.ts no-console": 1
+  "src/Workers/net-worker/stellar-network.ts TS2540": 1
 }

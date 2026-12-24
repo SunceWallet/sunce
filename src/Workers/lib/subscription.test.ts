@@ -1,7 +1,7 @@
 import { Observable, Subject } from "observable-fns"
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest"
 import { ServiceID } from "../net-worker/errors"
-import { subscribeToUpdatesAndPoll } from "./subscription"
+import { createRefresher, subscribeToUpdatesAndPoll } from "./subscription"
 
 const pollInterval = 60_000
 // 0.5 + 1 + 2 + 4 + 8 s, and less than a poll interval
@@ -179,5 +179,98 @@ describe("a failing setup", () => {
     })
     await vi.advanceTimersByTimeAsync(5000)
     expect(emitted).toEqual(["setup 1", "setup 2"])
+  })
+})
+
+describe("a refresher", () => {
+  const setupRefresher = () => {
+    vi.spyOn(Math, "random").mockReturnValue(0)
+    const refresh = vi.fn(async (): Promise<{ changed: boolean; ledger?: number }> => ({ changed: false, ledger: 5 }))
+    const refresher = createRefresher(refresh)
+    unsubscribe = refresher.stop
+    return { refresh, refresher }
+  }
+
+  afterEach(() => vi.restoreAllMocks())
+
+  test("refreshes once if the server knows the ledger, changed or not", async () => {
+    const { refresh, refresher } = setupRefresher()
+    refresher.request()
+    await vi.advanceTimersByTimeAsync(allRetries)
+    refresher.request({ ledger: 5 })
+    await vi.advanceTimersByTimeAsync(allRetries)
+    expect(refresh).toHaveBeenCalledTimes(2)
+  })
+
+  test("repeats it while the server is behind, 5 times at most", async () => {
+    const { refresh, refresher } = setupRefresher()
+    // Changed, but not by what happened in ledger 7
+    refresh.mockResolvedValueOnce({ changed: true, ledger: 6 }).mockResolvedValueOnce({ changed: false, ledger: 7 })
+    refresher.request({ ledger: 7 })
+    await vi.advanceTimersByTimeAsync(allRetries)
+    expect(refresh).toHaveBeenCalledTimes(2)
+
+    refresher.request({ ledger: 8 })
+    await vi.advanceTimersByTimeAsync(allRetries * 2)
+    expect(refresh).toHaveBeenCalledTimes(2 + 1 + 5)
+
+    // What it has given up is not required any more
+    refresher.request()
+    await vi.advanceTimersByTimeAsync(allRetries)
+    expect(refresh).toHaveBeenCalledTimes(2 + 1 + 5 + 1)
+  })
+
+  test.each([[{ ledger: 7 }], [{ untilChanged: true }]])("waits for a change if the ledger is unknown: %j", async need => {
+    const { refresh, refresher } = setupRefresher()
+    refresh
+      .mockResolvedValueOnce({ changed: false })
+      .mockResolvedValueOnce({ changed: false })
+      .mockResolvedValue({ changed: true })
+    refresher.request(need)
+    await vi.advanceTimersByTimeAsync(allRetries)
+    expect(refresh).toHaveBeenCalledTimes(3)
+  })
+
+  test("repeats it after an error until it succeeds", async () => {
+    const { refresh, refresher } = setupRefresher()
+    refresh.mockRejectedValue(Error("No server"))
+    refresher.request()
+    // After 1, 2, 4 … 60 s
+    await vi.advanceTimersByTimeAsync(5 * pollInterval)
+    expect(refresh).toHaveBeenCalledTimes(1 + 6 + 3)
+    refresh.mockResolvedValue({ changed: true, ledger: 5 })
+    await vi.advanceTimersByTimeAsync(5 * pollInterval)
+    expect(refresh).toHaveBeenCalledTimes(1 + 6 + 3 + 1)
+  })
+
+  test("never refreshes twice at the same time, but again if something happened in the meantime", async () => {
+    const { refresh, refresher } = setupRefresher()
+    let running = 0
+    refresh.mockImplementation(async () => {
+      expect(++running).toBe(1)
+      await new Promise(resolve => setTimeout(resolve, 1000))
+      running--
+      return { changed: true, ledger: 5 }
+    })
+    refresher.request()
+    await vi.advanceTimersByTimeAsync(500)
+    refresher.request()
+    refresher.request()
+    await vi.advanceTimersByTimeAsync(allRetries)
+    expect(refresh).toHaveBeenCalledTimes(2)
+  })
+
+  test("does not wait if there is a new request, and stops", async () => {
+    const { refresh, refresher } = setupRefresher()
+    refresh.mockRejectedValue(Error("No server"))
+    refresher.request()
+    await vi.advanceTimersByTimeAsync(8000)
+    expect(refresh).toHaveBeenCalledTimes(4)
+    refresher.request()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(refresh).toHaveBeenCalledTimes(5)
+    refresher.stop()
+    await vi.advanceTimersByTimeAsync(5 * pollInterval)
+    expect(refresh).toHaveBeenCalledTimes(5)
   })
 })

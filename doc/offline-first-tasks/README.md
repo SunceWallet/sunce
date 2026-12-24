@@ -23,7 +23,7 @@ A task can start when everything in "Needs" is on `master`. Tasks in the same wa
 | 4 | [T12 Let streams change servers](T12-streams-through-client.md) | 2 | T02, T09 | done |
 | 4 | [T13 Remove direct Horizon access from the UI](T13-remove-horizon-server-from-ui.md) | 2 | T09 | done |
 | 4 | [T14 Submit and check transactions in the worker](T14-submission-worker.md) | 3 | T06, T09 | done |
-| 5 | [T15 Cheaper live updates](T15-live-updates.md) | 2 | T12 | todo |
+| 5 | [T15 Cheaper live updates](T15-live-updates.md) | 2 | T12 | done |
 | 5 | [T16 Show the real outcome of a submission](T16-submission-ui.md) | 3 | T13, T14 | done |
 | 6 | [T17 Save balances and orders](T17-save-snapshots.md) | 4 | T07, T08, T15 | todo |
 | 6 | [T18 Build transactions only from confirmed data](T18-confirmed-data.md) | 4 | T13, T15 | todo |

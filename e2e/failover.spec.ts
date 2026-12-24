@@ -104,20 +104,18 @@ test("changing the server keeps live updates", async ({ horizon, startApp }) => 
   const settings = () => page.evaluate(() => JSON.parse(localStorage.getItem("sunce:settings")!))
   await expect.poll(async () => (await settings()).onlyCustomMainnetHorizon).toBe(true)
 
-  await openPath(page, "/")
-  await expect(card(page)).toContainText("100.00 XLM")
+  await openPath(page, "/account/1")
+  await expect(page.getByText("100.00", { exact: true })).toBeVisible()
   const isStream = ({ server, stream }: { server: string; stream: boolean }) => stream && server === "lobstr"
   await expect.poll(() => horizon.requests.some(isStream)).toBe(true)
   const before = horizon.requests.length
 
   horizon.addPayments(alice.publicKey(), [{ amount: "23" }])
-  await expect(card(page)).toContainText("123.00 XLM")
+  await expect(page.getByText("123.00", { exact: true })).toBeVisible()
   expect(horizon.requests.slice(before).filter(({ server }) => server !== "lobstr")).toEqual([])
 })
 
 test("a new trustline stays although the first server fails and the next does not know it yet", async ({ horizon, startApp }) => {
-  // The next refresh is the poll after a minute
-  test.setTimeout(120_000)
   const issuer = Keypair.random().publicKey()
   horizon.addAccount({ id: alice.publicKey(), balance: "100" })
   horizon.addAccount({ id: issuer, balance: "100" })
@@ -142,7 +140,8 @@ test("a new trustline stays although the first server fails and the next does no
 
   const isRefresh = ({ path, server }: { path: string; server: string }) =>
     server === "stellarx" && path === `/accounts/${alice.publicKey()}`
-  await expect.poll(() => horizon.requests.slice(submittedAt).some(isRefresh), { timeout: 70_000 }).toBe(true)
+  await page.evaluate(() => window.postMessage("app:resume", "*"))
+  await expect.poll(() => horizon.requests.slice(submittedAt).some(isRefresh)).toBe(true)
   await page.waitForTimeout(2000)
   await expect(page.getByText("NEWCOIN").first()).toBeVisible()
 })

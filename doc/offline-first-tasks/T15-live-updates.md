@@ -1,7 +1,7 @@
 ---
 id: T15
 title: Cheaper live updates
-status: todo
+status: done
 needs: [T12]
 spec: ["6.7", "7"]
 meets: [A7]

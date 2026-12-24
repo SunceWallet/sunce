@@ -35,16 +35,6 @@ export function optimisticallyUpdateAccountData(
   return optimisticUpdates.reduce((updatedAccountData, update) => update.apply(updatedAccountData), accountData)
 }
 
-export function optimisticallyUpdateOffers(
-  testnet: boolean,
-  accountID: string,
-  openOffers: Horizon.ServerApi.OfferRecord[]
-): Horizon.ServerApi.OfferRecord[] {
-  const optimisticUpdates = offerUpdates.getUpdates(testnet, accountID)
-  const updated = optimisticUpdates.reduce((updatedOffers, update) => update.apply(updatedOffers), openOffers)
-  return updated
-}
-
 export function removeStaleOptimisticUpdates(testnet: boolean, latestTransactionHashs: string[]) {
   accountDataUpdates.removeStaleUpdates(testnet, latestTransactionHashs)
   offerUpdates.removeStaleUpdates(testnet, latestTransactionHashs)
