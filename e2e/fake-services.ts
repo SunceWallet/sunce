@@ -9,10 +9,13 @@ export const serviceHosts = [multisigHost, directoryHost, "stellarguard.me", "te
 export interface FakeServices {
   /** Everything posted to the multisig service and StellarGuard */
   received: { host: string; path: string; body: any }[]
+  /** Makes requests to the directory of known accounts fail */
+  directoryDown: boolean
 }
 
 export class FakeServiceServer implements FakeServices {
   readonly received: FakeServices["received"] = []
+  directoryDown = false
   private readonly server: FakeServer
   private readonly signatureRequests: any[] = []
   private readonly streams = new Set<Response>()
@@ -43,7 +46,10 @@ export class FakeServiceServer implements FakeServices {
       if (host !== multisigHost) return sendJSON(res, 200, {})
       if (path === "/transactions") return sendJSON(res, 201, this.addSignatureRequest(body))
     } else if (host === directoryHost && path.endsWith("/directory")) {
-      // The send dialog crashes without it
+      if (this.directoryDown) {
+        res.stream.destroy()
+        return
+      }
       return sendJSON(res, 200, { _embedded: { records: [] } })
     } else if (host === multisigHost && path === "/.well-known/stellar.toml") {
       res.writeHead(200, { "Content-Type": "text/plain", ...corsHeaders })

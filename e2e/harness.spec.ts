@@ -42,13 +42,17 @@ async function createPayment(page: Page, from: Keypair, to: string, amount: stri
   return { hash: transaction.hash().toString("hex"), xdr: transaction.toEnvelope().toXDR("base64") }
 }
 
-async function sendPayment(page: Page, destination: string, amount: string) {
+async function fillPayment(page: Page, destination: string, amount: string) {
   await page.getByRole("button", { name: "Alice" }).click()
   await page.getByRole("button", { name: "Send" }).click()
   await page.getByPlaceholder("GABCD").fill(destination)
   await page.getByRole("button", { name: "Select" }).click()
   await page.getByRole("option", { name: "XLM" }).click()
   await page.getByPlaceholder("Amount").fill(amount)
+}
+
+async function sendPayment(page: Page, destination: string, amount: string) {
+  await fillPayment(page, destination, amount)
   await page.getByRole("button", { name: "Send now" }).click()
   await page.getByRole("button", { name: "Confirm" }).click()
 }
@@ -92,7 +96,10 @@ test.describe("app", () => {
     horizon.addAccount({ id: bob.publicKey(), balance: "50" })
 
     const page = await startApp({ accounts })
-    await sendPayment(page, bob.publicKey(), "7")
+    await fillPayment(page, bob.publicKey(), "7")
+    await expect(page.getByText("Could not check")).toHaveCount(0)
+    await page.getByRole("button", { name: "Send now" }).click()
+    await page.getByRole("button", { name: "Confirm" }).click()
 
     await expect.poll(() => horizon.submitted.map(({ applied }) => applied)).toEqual([true])
     const { operations, source } = TransactionBuilder.fromXDR(horizon.submitted[0].envelopeXdr, Networks.PUBLIC) as any
@@ -102,6 +109,24 @@ test.describe("app", () => {
     ])
     const { body } = await request(page, `${servers.lobstr}/accounts/${bob.publicKey()}`)
     expect(body.balances[0].balance).toBe("57.0000000")
+  })
+
+  test("a payment can be sent without the directory of known accounts", async ({ horizon, services, startApp }) => {
+    horizon.addAccount({ id: alice.publicKey(), balance: "100" })
+    horizon.addAccount({ id: bob.publicKey(), balance: "50" })
+    services.directoryDown = true
+
+    const page = await startApp({ accounts })
+    await fillPayment(page, bob.publicKey(), "7")
+    // The directory also tells which addresses need a memo
+    const note = page.getByText("Could not check if this address belongs to an exchange")
+    await expect(note).toBeVisible()
+    await page.getByPlaceholder("Description (optional)").fill("Hi")
+    await expect(note).toHaveCount(0)
+
+    await page.getByRole("button", { name: "Send now" }).click()
+    await page.getByRole("button", { name: "Confirm" }).click()
+    await expect.poll(() => horizon.submitted.filter(({ applied }) => applied)).toHaveLength(1)
   })
 
   test("a payment from a shared account goes to the multisig service", async ({ horizon, services, startApp }) => {
