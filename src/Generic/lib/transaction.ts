@@ -21,7 +21,7 @@ import { applyTimeout } from "./promise"
 import { canReceiveAsset, getAllSources } from "./stellar"
 import { getBaseAccountId } from "./stellar-address"
 import { MultisigTransactionResponse } from "./multisig-service"
-import { getPaymentSummary } from "./paymentSummary"
+import { getPaymentSummary, isSentBy } from "./paymentSummary"
 import { getAccountTransactionThreshold } from "./threshold"
 
 /** in stroops */
@@ -268,6 +268,15 @@ export function isStellarWebAuthTransaction(transaction: Transaction) {
     firstOperation &&
     firstOperation.type === "manageData" &&
     firstOperation.name.match(/ auth$/i)
+  )
+}
+
+/** Creates or claims claimable balances and nothing else, and was not sent by this account. Most of them are spam */
+export function isForeignClaimableBalance(tx: Transaction, account: Pick<Account, "accountID">) {
+  return tx.operations.every(
+    operation =>
+      (operation.type === "createClaimableBalance" || operation.type === "claimClaimableBalance") &&
+      !isSentBy(account.accountID, operation, tx)
   )
 }
 

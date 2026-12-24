@@ -1,9 +1,23 @@
-import { Account, Asset, Keypair, MuxedAccount, Networks, Operation, TransactionBuilder } from "@stellar/stellar-sdk"
+import {
+  Account,
+  Asset,
+  Claimant,
+  Keypair,
+  MuxedAccount,
+  Networks,
+  Operation,
+  TransactionBuilder
+} from "@stellar/stellar-sdk"
 import { beforeEach, describe, expect, test, vi } from "vitest"
 import errorTexts from "../../../i18n/locales/en/generic.json"
 import { clearConfirmations, markChecked } from "./confirmed-accounts"
 import { getErrorTranslation } from "./errors"
-import { createPaymentOperation, createTransaction, requiresRemoteSignatures } from "./transaction"
+import {
+  createPaymentOperation,
+  createTransaction,
+  isForeignClaimableBalance,
+  requiresRemoteSignatures
+} from "./transaction"
 
 const { fetchAccountData, fetchTimebounds } = vi.hoisted(() => ({
   fetchAccountData: vi.fn(),
@@ -260,5 +274,34 @@ describe("requiresRemoteSignatures", () => {
 
   test("a missing account that the transaction does not create is an error", async () => {
     await expect(check([single], [payment(other.publicKey())])).rejects.toThrow(other.publicKey())
+  })
+})
+
+describe("isForeignClaimableBalance", () => {
+  const [wallet, other] = [Keypair.random().publicKey(), Keypair.random().publicKey()]
+  const muxedWallet = new MuxedAccount(new Account(wallet, "0"), "42").accountId()
+  const createBalance = (source?: string) =>
+    Operation.createClaimableBalance({ source, asset: Asset.native(), amount: "1", claimants: [new Claimant(wallet)] })
+  const claim = (source?: string) =>
+    Operation.claimClaimableBalance({ source, balanceId: "00000000" + "ab".repeat(32) })
+  const pay = () => Operation.payment({ destination: wallet, asset: Asset.native(), amount: "1" })
+
+  test.each([
+    ["created by another account", other, [createBalance()], true],
+    ["claimed by another account", other, [claim()], true],
+    ["both", other, [createBalance(), claim()], true],
+    ["created by the account", wallet, [createBalance()], false],
+    ["claimed by the account", wallet, [claim()], false],
+    ["claimed by the account, as the source of the operation", other, [claim(wallet)], false],
+    ["claimed by the account, as a muxed source", other, [claim(muxedWallet)], false],
+    ["claimed by another account in an own transaction", wallet, [claim(other)], true],
+    ["next to a payment", other, [createBalance(), pay()], false]
+  ])("%s", (_, source, operations, expected) => {
+    const builder = new TransactionBuilder(new Account(source, "0"), {
+      fee: "100",
+      networkPassphrase: Networks.TESTNET
+    })
+    operations.forEach(operation => builder.addOperation(operation))
+    expect(isForeignClaimableBalance(builder.setTimeout(0).build(), { accountID: wallet })).toBe(expected)
   })
 })

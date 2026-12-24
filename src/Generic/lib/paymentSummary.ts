@@ -1,5 +1,7 @@
 import BigNumber from "big.js"
-import { Asset, extractBaseAddress, Horizon, Transaction } from "@stellar/stellar-sdk"
+import { Asset, extractBaseAddress, Horizon, Operation, Transaction } from "@stellar/stellar-sdk"
+import type { BalanceEffect as SavedBalanceEffect } from "./cache-db"
+import { parseAssetID } from "./stellar"
 
 export type PaymentSummary = {
   asset: Asset
@@ -60,6 +62,67 @@ export function getPaymentSummaryFromEffects(
 
 function baseAccount(address: string) {
   return address.startsWith("M") ? extractBaseAddress(address) : address
+}
+
+export function isSentBy(accountID: string, operation: Operation, transaction: Transaction) {
+  return baseAccount(operation.source || transaction.source) === baseAccount(accountID)
+}
+
+/** Orders of the account that were filled by an operation of somebody else, summed per pair of assets */
+export interface OrderFill {
+  sold: { asset: Asset; amount: BigNumber }
+  bought: { asset: Asset; amount: BigNumber }
+}
+
+export interface ExactAmounts {
+  /** All that the transaction itself changed. Empty if that adds up to nothing */
+  total: PaymentSummary
+  /** Without the trades of own orders */
+  payments: PaymentSummary
+  fills: OrderFill[]
+}
+
+/** `transaction` is missing if the account only had an order filled by it */
+export function getExactAmounts(
+  accountID: string,
+  effects: SavedBalanceEffect[],
+  transaction?: Transaction
+): ExactAmounts {
+  const total: PaymentSummary = []
+  const payments: PaymentSummary = []
+  const fills = new Map<string, OrderFill>()
+
+  for (const { amounts, offerID, operation: position } of effects) {
+    const changes = amounts.map(({ amount, asset }) => ({ amount: BigNumber(amount), asset: parseAssetID(asset) }))
+    const operation = transaction?.operations[position - 1]
+
+    if (offerID === undefined) {
+      changes.forEach(({ amount, asset }) => {
+        addBalanceChange(total, asset, amount)
+        addBalanceChange(payments, asset, amount)
+      })
+    } else if (!transaction || !operation || !isSentBy(accountID, operation, transaction)) {
+      const [sold, bought] = changes
+      const pair = amounts.map(({ asset }) => asset).join()
+      const known = fills.get(pair)
+      fills.set(pair, {
+        sold: { asset: sold.asset, amount: sold.amount.abs().add(known?.sold.amount || 0) },
+        bought: { asset: bought.asset, amount: bought.amount.add(known?.bought.amount || 0) }
+      })
+    } else if (operation.type !== "pathPaymentStrictSend" && operation.type !== "pathPaymentStrictReceive") {
+      // The amounts of a path payment are in its other effects already
+      changes.forEach(({ amount, asset }) => addBalanceChange(total, asset, amount))
+    }
+  }
+
+  // Effects do not tell who the other side is
+  const estimate = transaction ? getPaymentSummary(accountID, transaction) : []
+  const finish = (summary: PaymentSummary) =>
+    summary
+      .filter(({ balanceChange }) => !balanceChange.eq(0))
+      .map(item => ({ ...item, publicKeys: estimate.find(({ asset }) => asset.equals(item.asset))?.publicKeys || [] }))
+
+  return { total: finish(total), payments: finish(payments), fills: Array.from(fills.values()) }
 }
 
 export function getPaymentSummary(accountID: string, transaction: Transaction): PaymentSummary {

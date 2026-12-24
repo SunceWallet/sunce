@@ -22,6 +22,25 @@ export interface StoredTransaction {
   effects?: Horizon.ServerApi.EffectRecord[]
 }
 
+export interface BalanceEffect {
+  /** Position in the transaction, starting with 1 */
+  operation: number
+  /** Only for trades */
+  offerID?: string
+  /** Negative if the account paid it. A trade has two. `asset` as in `stringifyAsset` */
+  amounts: { asset: string; amount: string }[]
+}
+
+/** Will replace `StoredTransaction`, see doc/trades-in-history.md */
+export interface StoredHistoryEntry {
+  pagingToken: string
+  createdAt: string
+  /** This account's own ones that change a balance, oldest first. Always complete */
+  effects: BalanceEffect[]
+  /** Missing if the account only had an order filled by it */
+  transaction?: { hash: string; envelopeXdr: string }
+}
+
 export interface HistoryRange {
   newest?: string
   oldest?: string
