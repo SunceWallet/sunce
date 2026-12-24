@@ -455,6 +455,11 @@ const PaymentForm = React.memo(function PaymentForm(props: PaymentFormProps) {
             {t("payment.note.issuance")}
           </Box>
         )}
+        {wellknownAccounts.failed && formValues.destination && !formValues.memoValue && (
+          <Box margin="32px 0 0" padding="8px 12px" style={{ background: warningColor }}>
+            {t("payment.note.memo-not-checked")}
+          </Box>
+        )}
         <Portal target={props.actionsRef.element}>{dialogActions}</Portal>
       </form>
     </>

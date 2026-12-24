@@ -25,7 +25,8 @@
     }
   },
   "note": {
-    "issuance": "Selected asset is issued by your account. New tokens will be minted upon sending"
+    "issuance": "Selected asset is issued by your account. New tokens will be minted upon sending",
+    "memo-not-checked": "Could not check if this address belongs to an exchange. If it does, set the memo that the exchange asks for."
   },
   "title": {
     "send": "Send funds",
