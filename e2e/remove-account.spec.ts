@@ -66,7 +66,8 @@ test("an account can be removed if its cached data cannot be deleted", async ({ 
   const page = await startApp({ accounts })
   await expect(card(page, "Alice")).toContainText("100.00 XLM")
   await page.evaluate(() => {
-    IDBFactory.prototype.open = () => {
+    // It is open already, since the app has read the saved balances
+    IDBDatabase.prototype.transaction = () => {
       throw Error("The database is broken")
     }
   })

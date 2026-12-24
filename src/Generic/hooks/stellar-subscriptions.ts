@@ -4,7 +4,8 @@ import { flatMap, ObservableLike } from "observable-fns"
 import React from "react"
 import { Asset, FeeBumpTransaction, Horizon, Networks, TransactionBuilder } from "@stellar/stellar-sdk"
 import { Account } from "~App/contexts/accounts"
-import { createEmptyAccountData, AccountData, BalanceLine } from "../lib/account"
+import { AccountData, prepareAccountData } from "../lib/account"
+import { markLoaded } from "../lib/confirmed-accounts"
 import { FixedOrderbookRecord } from "../lib/orderbook"
 import { Page } from "../lib/fetch-until"
 import { getPaymentSummary, getPaymentSummaryFromEffects } from "../lib/paymentSummary"
@@ -20,9 +21,10 @@ import {
   TransactionHistory,
   DecodedTransactionResponse
 } from "./_caches"
+import { loadAccountData, loadOpenOrders } from "./saved-account-data"
 import { useHorizonURLs } from "./stellar"
 import { useDebouncedState, useForceRerender } from "./util"
-import { useNetWorker } from "./workers"
+import { observeNetWorker, useNetWorker } from "./workers"
 
 function withDecodedTx(tx: Horizon.HorizonApi.TransactionResponse, network: Networks): DecodedTransactionResponse {
   const decoded = TransactionBuilder.fromXDR(tx.envelope_xdr, network)
@@ -121,42 +123,31 @@ function applyAccountDataUpdate(prev: AccountData, next: AccountData): AccountDa
 }
 
 export function useLiveAccountDataSet(accountIDs: string[], testnet: boolean): AccountData[] {
-  const netWorker = useNetWorker()
-
   const items = React.useMemo(
     () =>
       accountIDs.map(accountID => {
         const selector = [testnet, accountID] as const
-        const prepare = (account: Horizon.AccountResponse | null) => {
-          return account
-            ? {
-                ...account,
-                balances: account.balances.filter(
-                  (balance): balance is BalanceLine => balance.asset_type !== "liquidity_pool_shares"
-                ),
-                data_attr: account.data
-              }
-            : createEmptyAccountData(accountID)
-        }
 
         return {
           get() {
-            return (
-              accountDataCache.get(selector) ||
-              accountDataCache.suspend(selector, () => netWorker.fetchAccountData(testnet, accountID).then(prepare))
-            )
+            return accountDataCache.get(selector) || loadAccountData(testnet, accountID)
           },
           set(updated: AccountData) {
             accountDataCache.set(selector, updated)
+            markLoaded(testnet, accountID)
           },
           observe() {
             return accountDataCache.observe(selector, () =>
-              netWorker.subscribeToAccount(testnet, accountID).map(prepare)
+              observeNetWorker(netWorker =>
+                netWorker
+                  .subscribeToAccount(testnet, accountID)
+                  .map(({ account }) => prepareAccountData(accountID, account))
+              )
             )
           }
         }
       }),
-    [accountIDs, netWorker, testnet]
+    [accountIDs, testnet]
   )
 
   return useDataSubscriptions(applyAccountDataUpdate, items)
@@ -173,27 +164,20 @@ function applyAccountOffersUpdate(prev: OfferHistory, next: Horizon.ServerApi.Of
 
 /** All of them, newest first */
 export function useLiveAccountOffers(accountID: string, testnet: boolean): OfferHistory {
-  const netWorker = useNetWorker()
-
   const { get, set, observe } = React.useMemo(() => {
     const selector = [testnet, accountID] as const
     return {
       get() {
-        return (
-          accountOpenOrdersCache.get(selector) ||
-          accountOpenOrdersCache.suspend(selector, async () => ({
-            offers: await netWorker.fetchAccountOpenOrders(testnet, accountID)
-          }))
-        )
+        return accountOpenOrdersCache.get(selector) || loadOpenOrders(testnet, accountID)
       },
       set(updated: OfferHistory) {
         accountOpenOrdersCache.set(selector, updated)
       },
       observe() {
-        return netWorker.subscribeToOpenOrders(testnet, accountID)
+        return observeNetWorker(netWorker => netWorker.subscribeToOpenOrders(testnet, accountID))
       }
     }
-  }, [accountID, netWorker, testnet])
+  }, [accountID, testnet])
 
   return useDataSubscription(applyAccountOffersUpdate, get, set, observe)
 }

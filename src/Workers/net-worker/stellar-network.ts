@@ -72,7 +72,7 @@ export interface HorizonServerProbe {
   status?: number
 }
 
-const accountSubscriptionCache = new Map<string, Observable<Horizon.AccountResponse>>()
+const accountSubscriptionCache = new Map<string, Observable<{ account: Horizon.AccountResponse | null }>>()
 const effectsSubscriptionCache = new Map<string, Observable<Horizon.ServerApi.EffectRecord>>()
 const orderbookSubscriptionCache = new Map<string, Observable<Horizon.ServerApi.OrderbookRecord>>()
 const ordersSubscriptionCache = new Map<string, Observable<Horizon.ServerApi.OfferRecord[]>>()
@@ -192,6 +192,8 @@ interface LiveDataSource<T> {
   fetch(): Promise<{ data: T | undefined; ledger?: number }>
   /** Equal for data without a difference that matters */
   getRevision(data: T): string
+  /** For an account that does not exist */
+  missing: T
   /** Own transactions whose effects do not tell everything */
   ownUpdates: Observable<{ effectsAccountID: string; testnet: boolean }>[]
 }
@@ -202,7 +204,9 @@ function subscribeToLiveData<T>(testnet: boolean, accountID: string, source: Liv
       let revision: string | undefined
 
       const refresher = createRefresher(async () => {
-        const { data, ledger } = await source.fetch()
+        const { data: fetched, ledger } = await source.fetch()
+        // Later on it may just be a server that is behind
+        const data = fetched === undefined && revision === undefined ? source.missing : fetched
         const changed = data !== undefined && source.getRevision(data) !== revision
 
         if (data !== undefined && changed) {
@@ -230,13 +234,15 @@ function subscribeToLiveData<T>(testnet: boolean, accountID: string, source: Liv
   )
 }
 
+/** Emits objects, as `threads` drops a plain `null` on the way to the UI. It means that the account does not exist */
 function subscribeToAccountUncached(testnet: boolean, accountID: string) {
-  return subscribeToLiveData<Horizon.AccountResponse>(testnet, accountID, {
+  return subscribeToLiveData<Horizon.AccountResponse | null>(testnet, accountID, {
     fetch: () => requestAccountData(testnet, accountID),
-    getRevision: account => JSON.stringify([account.sequence, account.balances]),
+    getRevision: account => JSON.stringify(account && [account.sequence, account.balances]),
+    missing: null,
     // Creating or cancelling an order changes the liabilities, but has no effects
     ownUpdates: [accountDataUpdates.observe(), offerUpdates.observe()]
-  })
+  }).map(account => ({ account }))
 }
 
 export const subscribeToAccount = cachify(accountSubscriptionCache, subscribeToAccountUncached, createAccountCacheKey)
@@ -305,6 +311,7 @@ function subscribeToOpenOrdersUncached(testnet: boolean, accountID: string) {
     fetch: () => requestOpenOrders(testnet, accountID),
     // An updated or partially filled offer keeps its ID and paging token, only `last_modified_ledger` changes
     getRevision: offers => offers.map(offer => `${offer.id}:${offer.last_modified_ledger}`).join(),
+    missing: [],
     // Creating or cancelling an order has no effects
     ownUpdates: [offerUpdates.observe()]
   })

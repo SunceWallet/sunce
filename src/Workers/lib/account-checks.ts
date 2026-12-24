@@ -155,10 +155,9 @@ export function createAccountChecks(dependencies: Dependencies) {
         if (page && !account.latest) {
           account.latest = null
         }
-        if (
-          exists &&
-          (wasMissing || (isVisible(account) && Date.now() - account.lastRefresh >= VISIBLE_REFRESH_INTERVAL))
-        ) {
+        const isDue = isVisible(account) && Date.now() - account.lastRefresh >= VISIBLE_REFRESH_INTERVAL
+        // Also for the first check of a missing account, as the UI may show what was saved before it was removed
+        if (account.state === "unknown" || (exists && (wasMissing || isDue))) {
           refresh(account)
         }
       }
@@ -288,7 +287,8 @@ export function createAccountChecks(dependencies: Dependencies) {
         }
 
         const subscription = account.events.subscribe(observer)
-        if (account.state === "existing") {
+        // Otherwise the first check is still running, and will announce something
+        if (account.state !== "unknown") {
           observer.next({ type: "refresh" })
         }
         return () => subscription.unsubscribe()

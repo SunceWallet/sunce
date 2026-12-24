@@ -1,7 +1,7 @@
 /* tslint:disable:no-string-literal */
 
 import React from "react"
-import { Asset, Networks, Transaction, Horizon } from "@stellar/stellar-sdk"
+import { Asset, Networks, Transaction } from "@stellar/stellar-sdk"
 import {
   SigningKeyCacheContext,
   StellarAddressCacheContext,
@@ -11,12 +11,12 @@ import {
 import { StellarContext } from "~App/contexts/stellar"
 import { workers } from "~Workers/worker-controller"
 import { StellarToml, StellarTomlCurrency } from "~shared/types/stellar-toml"
-import { createEmptyAccountData, AccountData, BalanceLine } from "../lib/account"
+import { AccountData } from "../lib/account"
 import { createPersistentCache } from "../lib/persistent-cache"
 import * as StellarAddresses from "../lib/stellar-address"
 import { mapSuspendables } from "../lib/suspense"
-import { accountDataCache, accountHomeDomainCache, stellarTomlCache } from "./_caches"
-import { useNetWorker } from "./workers"
+import { accountDataCache, accountHomeDomainCache, isLoadError, stellarTomlCache } from "./_caches"
+import { loadAccountData } from "./saved-account-data"
 
 export function useHorizonURLs(testnet: boolean = false) {
   const stellar = React.useContext(StellarContext)
@@ -133,27 +133,8 @@ export function useStellarToml(domain: string | undefined): StellarToml | undefi
   }
 }
 
-export function useAccountData(accountID: string, testnet: boolean) {
-  const netWorker = useNetWorker()
-
-  const selector = [testnet, accountID] as const
-  const cached = accountDataCache.get(selector)
-
-  const prepare = (account: Horizon.AccountResponse | null): AccountData =>
-    account
-      ? {
-          ...account,
-          balances: account.balances.filter(
-            (balance): balance is BalanceLine => balance.asset_type !== "liquidity_pool_shares"
-          ),
-          data_attr: account.data
-        }
-      : createEmptyAccountData(accountID)
-
-  if (!cached) {
-    accountDataCache.suspend(selector, () => netWorker.fetchAccountData(testnet, accountID).then(prepare))
-  }
-  return cached || createEmptyAccountData(accountID)
+export function useAccountData(accountID: string, testnet: boolean): AccountData {
+  return accountDataCache.get([testnet, accountID]) || loadAccountData(testnet, accountID)
 }
 
 const homeDomainCachePubnet = createPersistentCache<string>("home_domain:pubnet", { expiresIn: 24 * 60 * 60_000 })
@@ -164,12 +145,12 @@ export function useAccountHomeDomains(
   testnet: boolean,
   allowIncompleteResult?: boolean
 ): (string | undefined)[] {
-  const netWorker = useNetWorker()
   const [, setRerenderCounter] = React.useState(0)
 
   const forceRerender = () => setRerenderCounter(counter => counter + 1)
 
   const fetchHomeDomain = async (accountID: string): Promise<[string] | []> => {
+    const { netWorker } = await workers
     const accountData = await netWorker.fetchAccountData(testnet, accountID, undefined, true)
     const homeDomain = accountData ? (accountData as any).home_domain : undefined
     if (homeDomain) {
@@ -188,13 +169,16 @@ export function useAccountHomeDomains(
         accountHomeDomainCache.suspend(selector, () => fetchHomeDomain(accountID)))[0]
     })
   } catch (thrown) {
-    if (allowIncompleteResult && thrown && typeof thrown.then === "function") {
-      const persistentlyCached = accountIDs.map(accountID =>
-        (testnet ? homeDomainCacheTestnet : homeDomainCachePubnet).read(accountID)
+    // Something like a missing logo must not replace the balance next to it with an error
+    const hasFailed = isLoadError(thrown)
+
+    if (allowIncompleteResult && (hasFailed || (thrown && typeof thrown.then === "function"))) {
+      const persistentlyCached = accountIDs.map(
+        accountID => (testnet ? homeDomainCacheTestnet : homeDomainCachePubnet).read(accountID) || undefined
       )
 
-      if (persistentlyCached.every(element => typeof element === "string" && element)) {
-        return persistentlyCached as string[]
+      if (hasFailed || persistentlyCached.every(Boolean)) {
+        return persistentlyCached
       }
     }
     throw thrown
