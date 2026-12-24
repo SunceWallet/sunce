@@ -109,11 +109,19 @@ export const test = base.extend<TestFixtures, { pem: Buffer; appURL: string }>({
     { scope: "worker" }
   ],
 
-  horizon: async ({ pem }, use) => {
+  horizon: async ({ pem }, use, testInfo) => {
     const horizon = new FakeHorizonServers(pem)
     await horizon.start()
     await use(horizon)
     horizon.stop()
+
+    if (testInfo.status !== testInfo.expectedStatus) {
+      const start = horizon.requests[0]?.at
+      const lines = horizon.requests.slice(-100).map(({ at, method, path, server }) =>
+        [at - start, server, method, path].join(" ")
+      )
+      process.stdout.write(`Last requests of "${testInfo.title}", in ms:\n${lines.join("\n")}\n`)
+    }
   },
 
   services: async ({ horizon, pem }, use) => {

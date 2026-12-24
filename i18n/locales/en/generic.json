@@ -7,6 +7,20 @@
       "label": "Retry"
     }
   },
+  "data-status": {
+    "age": {
+      "days_one": "{{count}} day ago",
+      "days_other": "{{count}} days ago",
+      "hours": "{{count}} h ago",
+      "minutes": "{{count}} min ago",
+      "seconds": "less than a minute ago"
+    },
+    "never-updated": "Not updated yet",
+    "not-updated": "Not updated since {{time}}",
+    "offline": "Offline",
+    "offline-with-age": "Offline · updated {{age}}",
+    "updating": "Updating…"
+  },
   "error": {
     "asset-not-depositable-error": "Asset {{asset}} seems to not be depositable via {{domain}}",
     "asset-not-withdrawable-error": "Asset {{asset}} seems to not be withdrawable via {{domain}}",
@@ -25,6 +39,7 @@
     "fetch-web-auth-challenge-error": "Cannot fetch web auth challenge",
     "http-request-error": "HTTP fetch failed: {{response}} \nService: {{service}}",
     "invariant-violation-error": "Invariant violation: {{message}}",
+    "load-connection-error": "Nothing to show yet, as the servers cannot be reached.",
     "low-reserve-order-error": "Cannot place order because spendable XLM balance is too low.",
     "memo-already-specified-error": "Cannot set a custom memo. Federation record of {{destination}} already specifies memo.",
     "missing-info-error": "Cannot create transaction, because {{transferServer}} did not send all required information.",

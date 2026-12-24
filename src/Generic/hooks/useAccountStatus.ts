@@ -5,24 +5,36 @@ import {
   lastChecked as getLastChecked,
   subscribeToConfirmations
 } from "../lib/confirmed-accounts"
+import { AccountStatus, getOldestStatus } from "../lib/data-status"
 import { useForceRerender } from "./util"
 
-/** Re-renders when either value changes, including when the 2 minutes run out */
-export function useAccountStatus(accountID: string, testnet: boolean): { confirmed: boolean; lastChecked?: number } {
+/** Confirmed if all of the accounts are, and the oldest time. Re-renders when either value changes, see below */
+export function useAccountsStatus(accountIDs: string[], testnet: boolean): AccountStatus {
   const forceRerender = useForceRerender()
-  const confirmed = isConfirmed(testnet, accountID)
-  const lastChecked = getLastChecked(testnet, accountID)
+  const joinedIDs = accountIDs.join()
+  const getStatus = React.useCallback(
+    () =>
+      getOldestStatus(
+        joinedIDs.split(",").map(accountID => ({
+          confirmed: isConfirmed(testnet, accountID),
+          lastChecked: getLastChecked(testnet, accountID)
+        }))
+      ),
+    [joinedIDs, testnet]
+  )
+  const { confirmed, lastChecked } = getStatus()
 
   React.useEffect(() => {
     const update = () => {
-      if (isConfirmed(testnet, accountID) !== confirmed || getLastChecked(testnet, accountID) !== lastChecked) {
+      const status = getStatus()
+      if (status.confirmed !== confirmed || status.lastChecked !== lastChecked) {
         forceRerender()
       }
     }
     // It may have changed since rendering
     update()
     return subscribeToConfirmations(update)
-  }, [accountID, confirmed, forceRerender, lastChecked, testnet])
+  }, [confirmed, forceRerender, getStatus, lastChecked])
 
   // Without dependencies, to start again if the timer was too early
   React.useEffect(() => {
@@ -33,4 +45,9 @@ export function useAccountStatus(accountID: string, testnet: boolean): { confirm
   })
 
   return { confirmed, lastChecked }
+}
+
+/** Re-renders when either value changes, including when the 2 minutes run out */
+export function useAccountStatus(accountID: string, testnet: boolean): AccountStatus {
+  return useAccountsStatus([accountID], testnet)
 }

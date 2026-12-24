@@ -241,7 +241,7 @@ test("an account whose effects are gone counts as existing", async () => {
 test.each([
   ["online", () => new Event("online")],
   ["app:resume", () => new MessageEvent("message", { data: "app:resume" })]
-])("on %s, only the visible account is refreshed and checked at once", async (_, createEvent) => {
+])("on %s, all accounts are checked at once, but only the visible one is refreshed", async (_, createEvent) => {
   network.GA = [effect(1)]
   network.GB = [effect(1)]
   checks.setVisible(false, "GA")
@@ -254,11 +254,14 @@ test.each([
   await settle()
   expect(visible.slice(1)).toEqual([{ type: "refresh" }])
   expect(hidden).toHaveLength(1)
-  expect(requests.map(({ accountID }) => accountID)).toEqual(["GA"])
+  expect(requests.map(({ accountID }) => accountID)).toEqual(["GA", "GB"])
+  const [{ at: checkedAt }] = requests
 
-  // It replaces the next check
+  // It replaces the next check, and they do not stay together
   await settle(MINUTE)
   expect(requests.filter(({ accountID }) => accountID === "GA")).toHaveLength(2)
+  const [, next] = requests.filter(({ accountID }) => accountID === "GB")
+  expect(next.at - checkedAt).toBeLessThan(MINUTE / 2)
 })
 
 test("the first check is retried after 1, 2, 4 … s, and at once when the device is online again", async () => {

@@ -15,7 +15,7 @@ const refusePosts: ServerMode = { posts: { status: 503 } }
 const applied = (horizon: FakeHorizonServers) => horizon.submitted.filter(submission => submission.applied)
 const confirmButton = (page: Page) => page.getByRole("button", { name: "Confirm" })
 const checking = (page: Page) => page.getByRole("dialog").getByText("Checking whether it went through")
-const notice = (page: Page) => page.locator("[role=status]")
+const notice = (page: Page) => page.locator("[role=status]:not([data-status-line])")
 
 test.beforeEach(({ horizon }) => {
   for (const { keypair } of accounts) horizon.addAccount({ id: keypair.publicKey(), balance: "100" })

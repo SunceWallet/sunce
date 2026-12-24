@@ -133,13 +133,19 @@ test("resuming the app blocks sending until the next refresh", async ({ horizon,
   await expect(button(page, "Send")).toBeEnabled({ timeout: 5000 })
 })
 
-test("send is enabled within 1 s after the reply to the account request", async ({ horizon, startApp }) => {
-  horizon.setLatency(300)
-  const page = await startApp({ accounts })
-  // Straight to the account, so that its first request is the one that counts
-  await openPath(page, "/account/1")
-  const isAccountRequest = ({ path }: { path: string }) => path === `/accounts/${alice.publicKey()}`
-  await expect(button(page, "Send")).toBeEnabled()
-  const repliedAt = horizon.requests.find(isAccountRequest)!.at + 300
-  expect(Date.now() - repliedAt).toBeLessThan(1000)
+test.describe("speed", () => {
+  // About 0.4 s, but other browsers that start at the same time can slow it down. A slow app fails every time
+  test.describe.configure({ retries: 2 })
+
+  test("send is enabled within 1 s after the reply to the account request", async ({ horizon, startApp }) => {
+    horizon.setLatency(300)
+    const page = await startApp({ accounts })
+    // Straight to the account, so that its first request is the one that counts
+    await openPath(page, "/account/1")
+    const isAccountRequest = ({ path }: { path: string }) => path === `/accounts/${alice.publicKey()}`
+    // Not `toBeEnabled`, which looks only once a second after a while
+    await page.locator("button:enabled", { hasText: "Send" }).waitFor()
+    const repliedAt = horizon.requests.find(isAccountRequest)!.at + 300
+    expect(Date.now() - repliedAt).toBeLessThan(1000)
+  })
 })

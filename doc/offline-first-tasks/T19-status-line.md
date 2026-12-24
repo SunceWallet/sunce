@@ -1,7 +1,7 @@
 ---
 id: T19
 title: Status line and offline states
-status: todo
+status: done
 needs: [T18]
 spec: ["6.8", "9 (stale balances)"]
 meets: [A1, A4]
