@@ -78,14 +78,22 @@ function ConnectedStellarRequestReviewDialog(props: Pick<StellarRequestReviewDia
   const { accounts } = React.useContext(AccountsContext)
   const testnet = props.stellarUri.isTestNetwork
   const accountsForNetwork = React.useMemo(() => accounts.filter(acc => acc.testnet === testnet), [accounts, testnet])
+  // Only links to transactions can name the account that should sign
+  const signer = props.stellarUri.operation === StellarUriType.Transaction ? props.stellarUri.pubkey : undefined
+  const selectableAccounts = React.useMemo(
+    () => (signer ? accountsForNetwork.filter(acc => acc.publicKey === signer) : accountsForNetwork),
+    [accountsForNetwork, signer]
+  )
   const [chosenAccount, setChosenAccount] = React.useState<Account | null>(null)
-  // Not stored, as the dialog can open before the accounts are loaded
-  const selectedAccount = chosenAccount || accountsForNetwork[0]
+  // Not stored, as the dialog can open before the accounts are loaded, and another link can arrive while it is open
+  const selectedAccount: Account | undefined =
+    selectableAccounts.find(acc => acc.id === chosenAccount?.id) || selectableAccounts[0]
 
   const dialogActionsRef = useDialogActions()
 
   return accountsForNetwork.length > 0 ? (
-    <TransactionSender account={selectedAccount} onSubmissionCompleted={props.onClose}>
+    // Without a selected account nothing can be sent, but the dialog says why
+    <TransactionSender account={selectedAccount || accountsForNetwork[0]} onSubmissionCompleted={props.onClose}>
       {({ sendTransaction }) => (
         <StellarRequestReviewDialog {...props} actionsRef={dialogActionsRef}>
           {props.stellarUri.operation === StellarUriType.Pay ? (
@@ -100,7 +108,7 @@ function ConnectedStellarRequestReviewDialog(props: Pick<StellarRequestReviewDia
             />
           ) : (
             <TransactionRequestContent
-              accounts={accountsForNetwork}
+              accounts={selectableAccounts}
               actionsRef={dialogActionsRef}
               selectedAccount={selectedAccount}
               onAccountChange={setChosenAccount}
