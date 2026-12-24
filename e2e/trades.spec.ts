@@ -10,7 +10,7 @@ const id = alice.publicKey()
 const accounts = [{ keypair: alice, name: "Alice" }]
 const effectsPath = new RegExp(`/accounts/${id}/effects\\?.*limit=200`)
 
-const orderRows = (page: Page) => page.getByRole("listitem").filter({ hasText: "Order: sold" })
+const orderRows = (page: Page) => page.getByRole("listitem").filter({ hasText: "Order trade" })
 const offersOf = (horizon: FakeHorizonServers) => horizon.mainnet.latest.accounts.get(id)!.offers
 const openAlice = (page: Page) => page.getByRole("button", { name: "Alice" }).click()
 
@@ -19,11 +19,11 @@ const rows = (page: Page) =>
   page.locator("li, [role=button]").evaluateAll(all =>
     all
       .map(row => row.textContent!)
-      .filter(text => /^(From|To|Order: sold)/.test(text))
+      .filter(text => /^(From|To|Order trade)/.test(text))
       .map(text => {
         const amounts = text.match(/-?\s*[\d.]+\s*(XLM|TEST)/g) || []
         const texts = amounts.map(it => `${parseFloat(it.replace(/\s/g, ""))} ${it.match(/[A-Z]+/)![0]}`)
-        return (text.startsWith("Order: sold") ? "order " : "") + texts.join(", ")
+        return (text.startsWith("Order trade") ? "order " : "") + texts.join(", ")
       })
   )
 
@@ -79,7 +79,6 @@ test("R1, R2: an order that is filled shows within 5 s", async ({ horizon, start
   fill(horizon, "0.4")
   await expect(orderRows(page)).toHaveCount(1, { timeout: 5000 })
   expect(await rows(page)).toEqual(["order -0.4 XLM, 0.4 TEST", "7 XLM"])
-  await expect(orderRows(page)).toContainText("Order: sold XLM for TEST")
 
   fill(horizon, "0.6")
   await expect(orderRows(page)).toHaveCount(2, { timeout: 5000 })
@@ -160,7 +159,8 @@ test("R7: an own order that is filled at once shows what was traded", async ({ h
   })
   const page = await startApp({ accounts })
   await openAlice(page)
-  await expect(page.getByRole("button", { name: /^Order: Sell 3.00 TEST.* - 0.5000 TEST 0.5000 XLM$/ })).toBeVisible()
+  const row = page.getByRole("button", { name: /^Place order: Sell 3.00 TEST.* - 0.5000 TEST 0.5000 XLM$/ })
+  await expect(row).toBeVisible()
   await expect(orderRows(page)).toHaveCount(0)
 })
 

@@ -175,14 +175,15 @@ The amounts are a pure function in `src/Generic/lib/paymentSummary.ts`, with `bi
 A fill looks like the other rows:
 
 ```
-⇄  Order: sold XLM for USDC                      - 10 XLM
+⇄  Order trade                                   - 10 XLM
    5 minutes ago                                 1.2 USDC
 ```
 
 - It uses the icon for swaps and the existing grid for amounts.
 - It cannot be opened, so it is not a button.
 - The text does not say "filled", because the order may still be partly open.
-- New key in `i18n/locales/en/account.json`: `account.transactions.transaction-list.item.order-trade`, `"Order: sold {{soldCode}} for {{boughtCode}}"`. Other languages fall back to English.
+- New key in `i18n/locales/en/account.json`: `account.transactions.transaction-list.item.order-trade`, `"Order trade"`. Like "Swap", it leaves the assets to the amounts on the right. Other languages fall back to English.
+- The row of a new order starts with "Place order:" instead of "Order:", so that the two cannot be mixed up.
 - Rows are identified by paging token, and fills also by their assets. Today it is the hash, which fills do not have. This includes `applyAccountTransactionsUpdate`, which removes duplicates.
 - **"Load more" has to watch the paging token too.** It starts again when the hash of the oldest row changes. If two loads in a row ended with a fill, that would stay `undefined`, and scrolling would stop loading.
 

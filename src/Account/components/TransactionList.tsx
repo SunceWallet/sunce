@@ -479,11 +479,7 @@ function OrderFillListItem(props: { className?: string; createdAt: string; fill:
         <SwapHorizIcon />
       </ListItemIcon>
       <ListItemText
-        primary={t(
-          "account.transactions.transaction-list.item.order-trade",
-          `Order: sold ${sold.asset.getCode()} for ${bought.asset.getCode()}`,
-          { boughtCode: bought.asset.getCode(), soldCode: sold.asset.getCode() }
-        )}
+        primary={t("account.transactions.transaction-list.item.order-trade")}
         primaryTypographyProps={{ style: getTitleStyle(isSmallScreen) }}
         secondary={<Time time={props.createdAt} />}
         style={getTitleStyle(isSmallScreen)}
