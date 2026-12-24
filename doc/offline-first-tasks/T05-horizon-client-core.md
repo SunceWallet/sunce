@@ -1,7 +1,7 @@
 ---
 id: T05
 title: Horizon client core
-status: todo
+status: done
 needs: []
 spec: ["3.2", "6.1"]
 meets: [A3, A12]
