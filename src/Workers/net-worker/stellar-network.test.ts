@@ -3,6 +3,7 @@ import {
   configureHorizon,
   fetchAccountData,
   fetchLatestAccountEffect,
+  refreshAccount,
   resetAllSubscriptions,
   subscribeToAccount,
   subscribeToAccountChecks,
@@ -134,6 +135,24 @@ describe("live updates", () => {
     answers.transactions = answer
     expect(seen).toEqual([1, 3].map(id => String(id * 2 ** 32)))
     expect(urls.map(query => query.get("cursor"))).toEqual([null, cursor])
+  })
+
+  test("refreshing on request finds a transaction without effects", async () => {
+    const { effects } = answers
+    const latest = effects()
+    answers.effects = () => latest
+    const account = "GHIJ"
+    const seen: string[] = []
+    subscribeToAccountTransactions(true, account).subscribe(({ newest }) => seen.push(newest))
+    await vi.advanceTimersByTimeAsync(MINUTE)
+
+    ledger = 2
+    await vi.advanceTimersByTimeAsync(2 * MINUTE)
+    expect(seen).toHaveLength(1)
+    refreshAccount(true, account)
+    await vi.advanceTimersByTimeAsync(1000)
+    answers.effects = effects
+    expect(seen).toEqual([1, 2].map(id => String(id * 2 ** 32)))
   })
 
   test("a missing account is reported once at first, but not if a server is just behind later", async () => {

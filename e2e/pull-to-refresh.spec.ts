@@ -1,5 +1,5 @@
 import { Page } from "@playwright/test"
-import { Keypair } from "@stellar/stellar-sdk"
+import { Account, Asset, Keypair, Networks, Operation, TransactionBuilder } from "@stellar/stellar-sdk"
 import { expect, historyRows, snapshots, test } from "./app"
 
 const alice = Keypair.random()
@@ -75,6 +75,41 @@ test("pulling the history down refreshes the account", async ({ horizon, startAp
   await expect(spinner(page)).toHaveCount(0, { timeout: 5000 })
   // Releasing did not click on the payment
   await expect(page.getByRole("dialog")).toHaveCount(0)
+})
+
+test("pulling shows an order from another device, which has no effects", async ({ horizon, startApp }) => {
+  horizon.addAccount({ id: alice.publicKey(), balance: "100", offers: 1 })
+  horizon.addPayments(alice.publicKey(), [{ amount: "1" }])
+  const page = await startApp({ accounts })
+  await openAccount(page)
+  await expect(historyRows(page)).toHaveCount(1)
+  await expect(page.getByRole("button", { name: "Send" })).toBeEnabled()
+  // The worker ignores requests right after opening the account
+  await page.waitForTimeout(2000)
+
+  const { balances, sequence } = horizon.mainnet.latest.accounts.get(alice.publicKey())!
+  const [code, issuer] = Object.keys(balances)
+    .find(asset => asset !== "native")!
+    .split(":")
+  const order = new TransactionBuilder(new Account(alice.publicKey(), String(sequence)), {
+    fee: "100",
+    networkPassphrase: Networks.PUBLIC
+  })
+    .addOperation(
+      Operation.manageSellOffer({ amount: "10", buying: new Asset(code, issuer), price: "0.5", selling: Asset.native() })
+    )
+    .setTimeout(0)
+    .build()
+  order.sign(alice)
+  expect(horizon.mainnet.submit(order.toEnvelope().toXDR("base64")).applied).toBe(true)
+  const orderRow = page.getByRole("button", { name: /^Order: Sell 10.00 XLM/ })
+  await page.waitForTimeout(2000)
+  await expect(orderRow).toHaveCount(0)
+
+  const finger = await touch(page)
+  await finger.move(0, 180)
+  await finger.release()
+  await expect(orderRow).toHaveCount(1)
 })
 
 test("the spinner stops if the servers do not answer", async ({ horizon, startApp }) => {
