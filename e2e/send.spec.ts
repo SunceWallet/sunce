@@ -77,22 +77,32 @@ test("a data entry", async ({ horizon, startApp }) => {
   expect(String((operation as Operation.ManageData).value)).toBe("blue")
 })
 
-test("a SEP-7 link, with the sequence number of the account", async ({ horizon, startApp }) => {
-  horizon.addAccount({ id: bob, balance: "10" })
-  const transaction = new TransactionBuilder(new Account(alice.publicKey(), "0"), {
-    fee: "100",
-    networkPassphrase: Networks.PUBLIC
+for (const [title, source, replace] of [
+  ["the sequence number of the account", alice.publicKey(), "seqNum:seqNum;seqNum:sequence number"],
+  ["another ID for the sequence number", alice.publicKey(), "seqNum:Y;Y:sequence number"],
+  [
+    "other IDs for the source account and the sequence number",
+    Keypair.random().publicKey(),
+    "sourceAccount:X,seqNum:Y;X:account to pay from,Y:sequence number"
+  ]
+]) {
+  test(`a SEP-7 link, with ${title}`, async ({ horizon, startApp }) => {
+    horizon.addAccount({ id: bob, balance: "10" })
+    const transaction = new TransactionBuilder(new Account(source, "0"), {
+      fee: "100",
+      networkPassphrase: Networks.PUBLIC
+    })
+      .addOperation(Operation.payment({ amount: "7", asset: Asset.native(), destination: bob }))
+      .setTimeout(0)
+      .build()
+    const xdr = encodeURIComponent(transaction.toEnvelope().toXDR("base64"))
+    const link = `web+stellar:tx?xdr=${xdr}&replace=${encodeURIComponent(replace)}`
+
+    const page = await startApp({ accounts })
+    await expect(page.getByRole("button", { name: "Alice" })).toContainText("100.00 XLM")
+    await page.goto(`${new URL(page.url()).origin}/?uri=${encodeURIComponent(link)}`)
+    await page.getByRole("button", { name: "Select" }).click()
+
+    expect(await confirm(page, horizon)).toMatchObject([{ type: "payment", amount: "7.0000000", destination: bob }])
   })
-    .addOperation(Operation.payment({ amount: "7", asset: Asset.native(), destination: bob }))
-    .setTimeout(0)
-    .build()
-  const xdr = encodeURIComponent(transaction.toEnvelope().toXDR("base64"))
-  const link = `web+stellar:tx?xdr=${xdr}&replace=${encodeURIComponent("seqNum:seqNum;seqNum:sequence number")}`
-
-  const page = await startApp({ accounts })
-  await expect(page.getByRole("button", { name: "Alice" })).toContainText("100.00 XLM")
-  await page.goto(`${new URL(page.url()).origin}/?uri=${encodeURIComponent(link)}`)
-  await page.getByRole("button", { name: "Select" }).click()
-
-  expect(await confirm(page, horizon)).toMatchObject([{ type: "payment", amount: "7.0000000", destination: bob }])
-})
+}
