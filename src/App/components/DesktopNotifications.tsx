@@ -17,8 +17,12 @@ import { NetWorker } from "~Workers/worker-controller"
 import { Account, AccountsContext } from "../contexts/accounts"
 import { trackError } from "../contexts/notifications"
 import { SignatureDelegationContext } from "../contexts/signatureDelegation"
+import { getEffectKey, isWorthNotifying } from "../lib/effect-notifications"
 import * as routes from "../routes"
 import { AccountCredited } from "stellar-sdk/lib/types/effects"
+
+const appStartedAt = Date.now()
+const handledEffects = new Set<string>()
 
 const isTradeEffect = (effect: Horizon.ServerApi.EffectRecord): effect is Trade => effect.type === "trade"
 const isPaymentEffect = (effect: Horizon.ServerApi.EffectRecord) =>
@@ -134,6 +138,11 @@ function DesktopNotifications() {
   }, [handleNewSignatureRequest, subscribeToNewSignatureRequests])
 
   useLiveAccountEffects(accounts, (account: Account, effect: Horizon.ServerApi.EffectRecord) => {
+    if (!isWorthNotifying(account.id, effect, appStartedAt, handledEffects)) {
+      return
+    }
+    handledEffects.add(getEffectKey(account.id, effect))
+
     if (isTradeEffect(effect)) {
       effectHandlers.handleTradeEffect(account, effect).catch(trackError)
     } else if (isPaymentEffect(effect)) {

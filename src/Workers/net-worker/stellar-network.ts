@@ -813,7 +813,8 @@ export async function fetchLatestAccountEffect(horizonURL: string, accountID: st
     return null
   }
 
-  return parseJSONResponse<Horizon.ServerApi.EffectRecord>(response)
+  const page = await parseJSONResponse<CollectionPage<Horizon.ServerApi.EffectRecord>>(response)
+  return page._embedded.records[0] || null
 }
 
 export async function fetchTransactionEffects(horizonURLs: string[], transactionHash: string) {
