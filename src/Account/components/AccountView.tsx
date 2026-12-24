@@ -133,6 +133,7 @@ const AccountPageContent = React.memo(function AccountPageContent(props: Account
   const { t } = useTranslation()
   const { renameAccount } = React.useContext(AccountsContext)
   const [accountToBackup, setAccountToBackup] = React.useState<Account | null>(null)
+  const [accountCreationPending, setAccountCreationPending] = React.useState(false)
   const [noPasswordDialogOpen, setNoPasswordDialogOpen] = React.useState(false)
   const [isQRScannerOpen, setQRScannerOpen] = React.useState(false)
   const [scannedPaymentData, setScannedPaymentData] = React.useState<{ destination: string; query?: string } | null>(
@@ -268,6 +269,9 @@ const AccountPageContent = React.memo(function AccountPageContent(props: Account
   )
 
   const createNewAccount = React.useCallback(() => {
+    // The confirmation can still be clicked while it fades out
+    if (accountCreationPending) return
+    setAccountCreationPending(true)
     ; (async () => {
       const account = await createAccount(accountCreation)
 
@@ -276,8 +280,10 @@ const AccountPageContent = React.memo(function AccountPageContent(props: Account
       } else {
         router.history.push(routes.account(account.id))
       }
-    })().catch(trackError)
-  }, [accountCreation, createAccount, props.testnet, router.history])
+    })()
+      .catch(trackError)
+      .then(() => setAccountCreationPending(false))
+  }, [accountCreation, accountCreationPending, createAccount, props.testnet, router.history])
 
   const onCreateAccount = React.useCallback(() => {
     if (!validateAccountCreation(accountCreation)) {
@@ -518,6 +524,7 @@ const AccountPageContent = React.memo(function AccountPageContent(props: Account
       ) : !props.account && !accountToBackup ? (
         <AccountCreationActions
           bottomOfScreen={isSmallScreen}
+          loading={accountCreationPending}
           onActionButtonClick={onCreateAccount}
           testnet={props.testnet}
         />

@@ -78,6 +78,7 @@
   },
   "validation": {
     "invalid-key": "Неверный секретный ключ Stellar.",
+    "invalid-public-key": "Неверный публичный ключ Stellar.",
     "no-account-name": "Не введено имя аккаунта.",
     "no-password": "Не введен пароль.",
     "password-no-match": "Пароли не совпадают.",

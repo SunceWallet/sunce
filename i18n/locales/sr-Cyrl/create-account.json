@@ -78,6 +78,7 @@
   },
   "validation": {
     "invalid-key": "Неважећи Стеллар тајни кључ.",
+    "invalid-public-key": "Неважећи Стеллар јавни кључ.",
     "no-account-name": "Није унето име рачуна.",
     "no-password": "Лозинка није унета.",
     "password-no-match": "Лозинке се не поклапају.",

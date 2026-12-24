@@ -1,7 +1,7 @@
 import React from "react"
 import { TFunction } from "i18next"
 import { useTranslation } from "react-i18next"
-import { Keypair } from "@stellar/stellar-sdk"
+import { Keypair, StrKey } from "@stellar/stellar-sdk"
 import { Account, AccountsContext } from "~App/contexts/accounts"
 import { CustomError } from "~Generic/lib/errors"
 import { AccountCreation, AccountCreationErrors } from "../types/types"
@@ -65,6 +65,10 @@ function validateAccountCreation(t: TFunction, accounts: Account[], accountCreat
     errors.secretKey = t("create-account.validation.same-account")
   }
 
+  if (accountCreation.cosigner && !StrKey.isValidEd25519PublicKey(accountCreation.cosignerOf || "")) {
+    errors.cosignerOf = t("create-account.validation.invalid-public-key")
+  }
+
   return {
     errors,
     success: Object.keys(errors).length === 0
@@ -103,7 +107,7 @@ function useAccountCreation(options: UseAccountCreationOptions) {
     const keypair = accountCreation.import ? Keypair.fromSecret(accountCreation.secretKey!) : Keypair.random()
 
     const account = await createAccount({
-      cosignerOf: accountCreation.cosignerOf,
+      cosignerOf: accountCreation.cosigner ? accountCreation.cosignerOf : undefined,
       name: accountCreation.name,
       keypair,
       password: accountCreation.requiresPassword ? accountCreation.password : null,

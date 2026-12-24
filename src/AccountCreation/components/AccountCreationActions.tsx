@@ -27,6 +27,7 @@ const useAccountCreationStyles = makeStyles({
 
 interface AccountCreationActionsProps {
   bottomOfScreen?: boolean
+  loading?: boolean
   onActionButtonClick: () => void
   testnet: boolean
 }
@@ -50,6 +51,7 @@ function AccountCreationActions(props: AccountCreationActionsProps) {
             <ActionButton
               className={buttonClassName}
               icon={<CheckIcon style={{ fontSize: "120%" }} />}
+              loading={props.loading}
               onClick={props.onActionButtonClick}
               type="primary"
             >
@@ -61,6 +63,7 @@ function AccountCreationActions(props: AccountCreationActionsProps) {
             <ActionButton
               className={buttonClassName}
               icon={<CheckIcon style={{ fontSize: "120%" }} />}
+              loading={props.loading}
               onClick={props.onActionButtonClick}
               type="primary"
             >
@@ -72,6 +75,7 @@ function AccountCreationActions(props: AccountCreationActionsProps) {
             <ActionButton
               className={buttonClassName}
               icon={<CheckIcon style={{ fontSize: "120%" }} />}
+              loading={props.loading}
               onClick={props.onActionButtonClick}
               type="primary"
             >

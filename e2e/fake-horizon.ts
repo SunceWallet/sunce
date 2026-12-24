@@ -1,6 +1,6 @@
 import http2 from "node:http2"
 import BigNumber from "big.js"
-import { Networks } from "@stellar/stellar-sdk"
+import { Networks, StrKey } from "@stellar/stellar-sdk"
 import { FakeServer, readBody, Request, Response, sendJSON, startEventStream } from "./fake-server"
 import {
   AccountState,
@@ -362,6 +362,10 @@ export class FakeHorizonServers implements FakeHorizon {
     const { ledger, network } = view
     const visible = isVisible(view)
     const account = resource === "accounts" ? ledger.accounts.get(id) : undefined
+    if (resource === "accounts" && id && !StrKey.isValidEd25519PublicKey(id)) {
+      const { status, body } = problem(400, "bad_request", "Bad Request")
+      return { status, body: { ...body, extras: { invalid_field: "account_id" } } }
+    }
 
     switch ([resource, id && ":id", sub].filter(Boolean).join("/")) {
       case "":

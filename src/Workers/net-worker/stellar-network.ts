@@ -439,6 +439,16 @@ export const subscribeToOrderbook = cachify(
   createOrderbookCacheKey
 )
 
+/** The server does not know it, or its ID is mistyped. Accounts could be added with such an ID before it was checked */
+async function isUnknownAccount(response: Response) {
+  if (response.status !== 400) return response.status === 404
+  const problem = await response
+    .clone()
+    .json()
+    .catch(() => null)
+  return problem?.extras?.invalid_field === "account_id"
+}
+
 async function requestAccount(testnet: boolean, accountID: string, priority: number = 2) {
   const { ledger, response } = await horizonClient.request(
     testnet,
@@ -446,7 +456,7 @@ async function requestAccount(testnet: boolean, accountID: string, priority: num
     { priority }
   )
 
-  return response.status === 404
+  return (await isUnknownAccount(response))
     ? { data: undefined }
     : { data: await parseJSONResponse<AccountDataResponse>(response), ledger }
 }
@@ -552,7 +562,7 @@ async function fetchEffects(testnet: boolean, accountID: string, cursor?: string
     { cursor, priority: 2 }
   )
 
-  if (response.status === 404) {
+  if (await isUnknownAccount(response)) {
     return null
   }
 
@@ -594,11 +604,9 @@ async function fetchHistoryPage(
   )
   historyLedgers.set(createAccountCacheKey(testnet, accountID), ledger)
 
-  // 404: the server does not know the account
-  const records =
-    response.status === 404
-      ? []
-      : (await parseJSONResponse<CollectionPage<Horizon.HorizonApi.TransactionResponse>>(response))._embedded.records
+  const records = (await isUnknownAccount(response))
+    ? []
+    : (await parseJSONResponse<CollectionPage<Horizon.HorizonApi.TransactionResponse>>(response))._embedded.records
 
   removeStaleOptimisticUpdates(
     testnet,
@@ -732,7 +740,7 @@ async function requestOpenOrders(
       priority: 1
     })
 
-    if (response.status === 404) {
+    if (await isUnknownAccount(response)) {
       return { data: undefined }
     }
     const { records } = (await parseJSONResponse<CollectionPage<Horizon.ServerApi.OfferRecord>>(response))._embedded

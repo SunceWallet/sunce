@@ -11,6 +11,7 @@ export interface AccountCreation {
 }
 
 export interface AccountCreationErrors {
+  cosignerOf?: string
   name?: string
   password?: string
   secretKey?: string

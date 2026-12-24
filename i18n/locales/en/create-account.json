@@ -78,6 +78,7 @@
   },
   "validation": {
     "invalid-key": "Invalid Stellar secret key.",
+    "invalid-public-key": "Invalid Stellar public key.",
     "no-account-name": "No account name has been entered.",
     "no-password": "No password has been entered.",
     "password-no-match": "Password does not match.",
