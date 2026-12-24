@@ -315,7 +315,7 @@ The risk with a saved list is a silent hole. Every request follows the history r
 | 4. Saved balances and orders | IndexedDB, `snapshots`, confirmed data, status line, account removal, `storage.persist()` | 2 | A8, A10. A1, A4 and A11 for balances and orders |
 | 5. Saved history | `transactions`, history sync | 2, 4 | A5, A6. A1, A4 and A11 for history |
 
-Steps 3 and 4 do not depend on each other. Start with step 1: B1 alone can use up a user's request limit, which then looks like Horizon being unreliable.
+The steps are split into tasks in [offline-first-tasks](offline-first-tasks/README.md). Steps 3 and 4 do not depend on each other. Start with step 1: B1 alone can use up a user's request limit, which then looks like Horizon being unreliable.
 
 **Traps in step 1:**
 
