@@ -22,6 +22,7 @@
     "updating": "Updating…"
   },
   "error": {
+    "asset-not-accepted-error": "The recipient cannot receive {{assetCode}} from this issuer. Their account needs an authorized trustline for it.",
     "asset-not-depositable-error": "Asset {{asset}} seems to not be depositable via {{domain}}",
     "asset-not-withdrawable-error": "Asset {{asset}} seems to not be withdrawable via {{domain}}",
     "boundary": {
@@ -140,6 +141,7 @@
   "assets": {
     "show-hidden": "Show hidden...",
     "hidden-assets": "Hidden assets",
+    "not-accepted": "Recipient can't receive these",
     "select-an-asset": "Select an asset",
     "select-an-asset-short": "Select"
   }

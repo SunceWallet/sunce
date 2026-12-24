@@ -26,14 +26,17 @@ export function useHorizonURLs(testnet: boolean = false) {
 export function useFederationLookup() {
   const lookup = React.useContext(StellarAddressCacheContext)
   const reverseLookup = React.useContext(StellarAddressReverseCacheContext)
-  return {
-    lookupFederationRecord(stellarAddress: string) {
-      return StellarAddresses.lookupFederationRecord(stellarAddress, lookup.cache, reverseLookup.cache)
-    },
-    lookupStellarAddress(publicKey: string) {
-      return reverseLookup.cache.get(publicKey)
-    }
-  }
+  return React.useMemo(
+    () => ({
+      lookupFederationRecord(stellarAddress: string) {
+        return StellarAddresses.lookupFederationRecord(stellarAddress, lookup.cache, reverseLookup.cache)
+      },
+      lookupStellarAddress(publicKey: string) {
+        return reverseLookup.cache.get(publicKey)
+      }
+    }),
+    [lookup.cache, reverseLookup.cache]
+  )
 }
 
 export function useWebAuth() {

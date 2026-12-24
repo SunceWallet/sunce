@@ -10,7 +10,7 @@ import {
   getLiquidityPoolId
 } from "@stellar/stellar-sdk"
 import { AssetRecord } from "../hooks/stellar-ecosystem"
-import { AccountData, BalanceLine } from "./account"
+import { AccountData, AccountDataResponse, BalanceLine } from "./account"
 
 const MAX_INT64 = "9223372036854775807"
 
@@ -134,6 +134,35 @@ export function getAssetsFromBalances(balances: BalanceLine[]) {
 export function findMatchingBalanceLine(balances: AccountData["balances"], asset?: Asset): BalanceLine | undefined {
   if (!asset) return undefined
   return balances.find((balance): balance is BalanceLine => balancelineToAsset(balance).equals(asset))
+}
+
+/**
+ * Whether a payment of the asset can arrive at the account, which is `null` if it does not exist yet.
+ * Does not check the limit of the trustline, as that depends on the amount
+ */
+export function canReceiveAsset(account: AccountDataResponse | null, asset: Asset): boolean {
+  if (asset.isNative()) return true
+  // Some servers answer with an empty object instead of a 404
+  if (!account?.id) return false
+  return (
+    asset.getIssuer() === account.id ||
+    account.balances.some(
+      line =>
+        "asset_code" in line &&
+        line.asset_code === asset.getCode() &&
+        line.asset_issuer === asset.getIssuer() &&
+        line.is_authorized
+    )
+  )
+}
+
+/** Whether the balances have another asset with the same code, so that only the issuer tells them apart */
+export function isCodeAmbiguous(asset: Asset, balances: AccountDataResponse["balances"]): boolean {
+  return balances.some(line => {
+    if (line.asset_type === "liquidity_pool_shares") return false
+    const other = balancelineToAsset(line as BalanceLine)
+    return other.getCode() === asset.getCode() && !other.equals(asset)
+  })
 }
 
 export function isSignedByAnyOf(signature: xdr.DecoratedSignature, publicKeys: string[]) {

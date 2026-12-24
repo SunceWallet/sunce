@@ -29,10 +29,17 @@ import { formatBalance } from "~Generic/lib/balances"
 import { CustomError } from "~Generic/lib/errors"
 import { FormBigNumber, isValidAmount, replaceCommaWithDot } from "~Generic/lib/form"
 import { MultisigTransactionResponse, MultisigTransactionStatus } from "~Generic/lib/multisig-service"
-import { findMatchingBalanceLine, getAccountMinimumBalance, getSpendableBalance } from "~Generic/lib/stellar"
+import {
+  canReceiveAsset,
+  findMatchingBalanceLine,
+  getAccountMinimumBalance,
+  getSpendableBalance,
+  isCodeAmbiguous
+} from "~Generic/lib/stellar"
 import { isMuxedAddress, isPublicKey, isStellarAddress } from "~Generic/lib/stellar-address"
 import { createPaymentOperation, createTransaction, multisigMinimumFee } from "~Generic/lib/transaction"
 import { HorizontalLayout } from "~Layout/components/Box"
+import { useRecipient } from "../hooks/useRecipient"
 import { createPaymentMemo, getPaymentMemoType, getPaymentRequestAsset } from "../lib/payment-request"
 
 export interface PaymentParams {
@@ -115,6 +122,17 @@ const PaymentForm = React.memo(function PaymentForm(props: PaymentFormProps) {
       )
     }
   }, [amount, asset, presetDestination, memo, presetMemoType, payStellarUri, setValue])
+
+  const { recipient, reloadRecipient } = useRecipient(formValues.destination, props.testnet)
+  const canReceive = React.useMemo(
+    () => recipient && ((someAsset: Asset) => canReceiveAsset(recipient.account, someAsset)),
+    [recipient]
+  )
+  const showIssuer = React.useCallback(
+    (someAsset: Asset) =>
+      isCodeAmbiguous(someAsset, [...props.accountData.balances, ...(recipient?.account?.balances || [])]),
+    [props.accountData.balances, recipient]
+  )
 
   const matchingWellknownAccount = wellknownAccounts.lookup(formValues.destination)
   const exchangeMemoType = matchingWellknownAccount?.tags.includes("exchange")
@@ -265,8 +283,11 @@ const PaymentForm = React.memo(function PaymentForm(props: PaymentFormProps) {
           <AssetSelector
             autoFocus={import.meta.env.VITE_PLATFORM !== "ios" && focused === "asset"}
             accountData={props.accountData}
+            canReceive={canReceive}
             disableUnderline
             disabled={!props.canChangePreselectedParams && Boolean(asset || payStellarUri)}
+            onOpen={reloadRecipient}
+            showIssuer={showIssuer}
             showXLM
             style={{ alignSelf: "center" }}
             testnet={props.testnet}
@@ -278,9 +299,12 @@ const PaymentForm = React.memo(function PaymentForm(props: PaymentFormProps) {
       />
     ),
     [
+      canReceive,
       form,
       focused,
       formValues.asset,
+      reloadRecipient,
+      showIssuer,
       payStellarUri,
       asset,
       props.accountData,
@@ -452,6 +476,16 @@ const PaymentForm = React.memo(function PaymentForm(props: PaymentFormProps) {
           {priceInput}
           {memoInput}
         </HorizontalLayout>
+        {recipient && formValues.asset && !canReceiveAsset(recipient.account, formValues.asset) && (
+          <Box margin="32px 0 0" padding="8px 12px" role="alert" style={{ background: warningColor }}>
+            {t(
+              recipient.account?.id
+                ? "generic.error.asset-not-accepted-error"
+                : "generic.error.non-existent-destination-error",
+              { assetCode: formValues.asset.getCode() }
+            )}
+          </Box>
+        )}
         {isOwnAsset && (
           <Box margin="32px 0 0" padding="8px 12px" style={{ background: warningColor }}>
             {t("payment.note.issuance")}

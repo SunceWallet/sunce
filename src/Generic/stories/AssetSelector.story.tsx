@@ -1,6 +1,7 @@
 import React from "react"
 import { Asset } from "@stellar/stellar-sdk"
 import AssetSelector from "../components/AssetSelector"
+import { isCodeAmbiguous } from "../lib/stellar"
 import { AccountData, BalanceLine, createEmptyAccountData } from "../lib/account"
 
 const accountID = "GDOOMATUOJPLIQMQ4WWXBEWR5UMKJW65CFKJJW3LV7XZYIEQHZPDQCBI"
@@ -31,14 +32,16 @@ const createAccountData = (xlmBalance: string): AccountData => ({
   ]
 })
 
-function Demo(props: { xlmBalance: string }) {
+function Demo(props: { canReceive?: (asset: Asset) => boolean; xlmBalance: string }) {
   const [asset, setAsset] = React.useState<Asset | undefined>()
   const accountData = React.useMemo(() => createAccountData(props.xlmBalance), [props.xlmBalance])
   return (
     <AssetSelector
       accountData={accountData}
+      canReceive={props.canReceive}
       disabledAssets={[new Asset("EMPTY", issuerA)]}
       onChange={setAsset}
+      showIssuer={props.canReceive && (someAsset => isCodeAmbiguous(someAsset, accountData.balances))}
       showXLM
       testnet={false}
       value={asset}
@@ -49,5 +52,9 @@ function Demo(props: { xlmBalance: string }) {
 export default { title: "AssetSelector" }
 
 export const SpendableBalances = () => <Demo xlmBalance="10" />
+
+const canReceive = (asset: Asset) => asset.isNative() || asset.getIssuer() === issuerB
+
+export const RecipientWithFewTrustlines = () => <Demo canReceive={canReceive} xlmBalance="10" />
 
 export const XLMBelowReserve = () => <Demo xlmBalance="2" />
