@@ -156,6 +156,15 @@ export function canReceiveAsset(account: AccountDataResponse | null, asset: Asse
   )
 }
 
+/** Whether the balances have another asset with the same code, so that only the issuer tells them apart */
+export function isCodeAmbiguous(asset: Asset, balances: AccountDataResponse["balances"]): boolean {
+  return balances.some(line => {
+    if (line.asset_type === "liquidity_pool_shares") return false
+    const other = balancelineToAsset(line as BalanceLine)
+    return other.getCode() === asset.getCode() && !other.equals(asset)
+  })
+}
+
 export function isSignedByAnyOf(signature: xdr.DecoratedSignature, publicKeys: string[]) {
   return publicKeys.some(publicKey => signatureMatchesPublicKey(signature, publicKey))
 }

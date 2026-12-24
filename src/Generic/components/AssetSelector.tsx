@@ -108,6 +108,7 @@ interface AssetSelectorProps {
   name?: string
   onChange?: (asset: Asset) => void
   onOpen?: () => void
+  showIssuer?: (asset: Asset) => boolean
   showXLM?: boolean
   style?: React.CSSProperties
   testnet: boolean
@@ -165,12 +166,13 @@ function AssetSelector(props: AssetSelectorProps) {
   }, [onOpen])
   const handleClose = React.useCallback(() => setOpen(false), [])
 
-  // Assets must not move while someone is about to click one, so an open list keeps its order
-  const canReceiveRef = React.useRef(props.canReceive)
+  // Assets must not move while someone is about to click one, so an open list stays as it is
+  const { canReceive: latestCanReceive, showIssuer: latestShowIssuer } = props
+  const shownRef = React.useRef({ canReceive: latestCanReceive, showIssuer: latestShowIssuer })
   if (!open) {
-    canReceiveRef.current = props.canReceive
+    shownRef.current = { canReceive: latestCanReceive, showIssuer: latestShowIssuer }
   }
-  const canReceive = (asset: Asset) => !canReceiveRef.current || canReceiveRef.current(asset)
+  const { canReceive = () => true, showIssuer } = shownRef.current
 
   const handleChange = React.useCallback(
     (event: React.ChangeEvent<{ name?: any; value: any }>, child: React.ComponentElement<AssetItemProps, any>) => {
@@ -207,7 +209,7 @@ function AssetSelector(props: AssetSelectorProps) {
       asset={asset}
       disabled={!canReceive(asset) || props.disabledAssets?.some(someAsset => someAsset.equals(asset))}
       key={stringifyAsset(asset)}
-      showIssuer={!canReceive(asset)}
+      showIssuer={!asset.isNative() && showIssuer?.(asset)}
       style={style}
       testnet={props.testnet}
       value={asset.getCode()}
@@ -276,7 +278,7 @@ function AssetSelector(props: AssetSelectorProps) {
           />
         </MenuItem>
       }
-      {visibleAndFilteredAssets.filter(canReceive).map(asset => renderAsset(asset))}
+      {visibleAndFilteredAssets.filter(asset => canReceive(asset)).map(asset => renderAsset(asset))}
       {props.showXLM && matchesSearch(Asset.native()) ? renderAsset(Asset.native()) : null}
       {notReceivableAssets.length > 0 && <ListSubheader>{t("generic.assets.not-accepted")}</ListSubheader>}
       {notReceivableAssets.map(asset => renderAsset(asset))}

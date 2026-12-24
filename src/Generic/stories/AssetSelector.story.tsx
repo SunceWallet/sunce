@@ -1,6 +1,7 @@
 import React from "react"
 import { Asset } from "@stellar/stellar-sdk"
 import AssetSelector from "../components/AssetSelector"
+import { isCodeAmbiguous } from "../lib/stellar"
 import { AccountData, BalanceLine, createEmptyAccountData } from "../lib/account"
 
 const accountID = "GDOOMATUOJPLIQMQ4WWXBEWR5UMKJW65CFKJJW3LV7XZYIEQHZPDQCBI"
@@ -40,6 +41,7 @@ function Demo(props: { canReceive?: (asset: Asset) => boolean; xlmBalance: strin
       canReceive={props.canReceive}
       disabledAssets={[new Asset("EMPTY", issuerA)]}
       onChange={setAsset}
+      showIssuer={props.canReceive && (someAsset => isCodeAmbiguous(someAsset, accountData.balances))}
       showXLM
       testnet={false}
       value={asset}

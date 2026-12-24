@@ -49,26 +49,30 @@ for (const exists of [true, false]) {
 test.describe("other assets", () => {
   const issuer = Keypair.random().publicKey()
   const otherIssuer = Keypair.random().publicKey()
-  const held = [`AAA:${issuer}`, `USDC:${otherIssuer}`, `USDC:${issuer}`]
+  const held = [`AAA:${issuer}`, `BBB:${issuer}`, `USDC:${otherIssuer}`, `USDC:${issuer}`]
 
   function trust(horizon: FakeHorizonServers, id: string, assets: string[]) {
     const { balances } = horizon.mainnet.latest.accounts.get(id)!
     for (const asset of assets) balances[asset] = { balance: BigInt(100_0000000), limit: BigInt(1000_0000000) }
   }
-  const options = (page: Page) => page.getByRole("option").filter({ hasText: /AAA|USDC|XLM|receive/ })
+  const options = (page: Page) => page.getByRole("option").filter({ hasText: /AAA|BBB|USDC|XLM|receive/ })
+  // The logo repeats the code
+  const row = (code: string, shownIssuer = "") =>
+    new RegExp(`^(${code})+${shownIssuer && `${shownIssuer.slice(0, 4)}…${shownIssuer.slice(-4)}`}[\\d.]+$`)
   const openList = (page: Page) => page.locator("form [aria-haspopup=listbox]").click()
 
   test.beforeEach(({ horizon }) => trust(horizon, alice.publicKey(), held))
 
   test("the list starts with what the recipient can receive", async ({ horizon, startApp }) => {
     horizon.addAccount({ id: bob, balance: "10" })
-    trust(horizon, bob, [`USDC:${issuer}`])
+    trust(horizon, bob, [`AAA:${otherIssuer}`, `USDC:${issuer}`])
     const page = await startApp({ accounts })
     await open(page, "/account/1/send")
 
-    // Nothing is known without a recipient
+    // Nothing is known without a recipient, except that there are two USDC
     await openList(page)
-    await expect(options(page)).toHaveCount(4)
+    await expect(options(page)).toHaveCount(5)
+    await expect(options(page).filter({ hasText: "…" })).toHaveText([/^USDC/, /^USDC/])
     await expect(page.getByText("Recipient can't receive these")).toHaveCount(0)
     await expect(page.locator("[role=option][aria-disabled=true]")).toHaveCount(0)
     await page.keyboard.press("Escape")
@@ -83,10 +87,16 @@ test.describe("other assets", () => {
         throw error
       }
     }).toPass()
-    await expect(options(page)).toHaveText([/^USDC/, /^XLM/, "Recipient can't receive these", /^AAA/, /^USDC/])
-    const disabled = page.locator("[role=option][aria-disabled=true]")
-    await expect(disabled).toHaveCount(2)
-    await expect(disabled.last()).toContainText(`${otherIssuer.slice(0, 4)}…${otherIssuer.slice(-4)}`)
+    await expect(options(page)).toHaveText([
+      row("USDC", issuer),
+      row("XLM"),
+      "Recipient can't receive these",
+      // The recipient has another AAA
+      row("AAA", issuer),
+      row("BBB"),
+      row("USDC", otherIssuer)
+    ])
+    await expect(page.locator("[role=option][aria-disabled=true]")).toHaveCount(3)
 
     await options(page).first().click()
     await page.locator("input[name=amount]").fill("5")
@@ -119,8 +129,8 @@ test.describe("other assets", () => {
     await page.locator("input[name=destination]").fill(bob)
     await expect(page.locator("form").getByText("the destination account does not exist yet")).toBeVisible()
     await openList(page)
-    await expect(options(page)).toHaveText([/^XLM/, "Recipient can't receive these", /^AAA/, /^USDC/, /^USDC/])
-    await expect(page.locator("[role=option][aria-disabled=true]")).toHaveCount(3)
+    await expect(options(page)).toHaveText([/^XLM/, "Recipient can't receive these", /^AAA/, /^BBB/, /^USDC/, /^USDC/])
+    await expect(page.locator("[role=option][aria-disabled=true]")).toHaveCount(4)
   })
 })
 

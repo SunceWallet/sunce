@@ -33,7 +33,8 @@ import {
   canReceiveAsset,
   findMatchingBalanceLine,
   getAccountMinimumBalance,
-  getSpendableBalance
+  getSpendableBalance,
+  isCodeAmbiguous
 } from "~Generic/lib/stellar"
 import { isMuxedAddress, isPublicKey, isStellarAddress } from "~Generic/lib/stellar-address"
 import { createPaymentOperation, createTransaction, multisigMinimumFee } from "~Generic/lib/transaction"
@@ -126,6 +127,11 @@ const PaymentForm = React.memo(function PaymentForm(props: PaymentFormProps) {
   const canReceive = React.useMemo(
     () => recipient && ((someAsset: Asset) => canReceiveAsset(recipient.account, someAsset)),
     [recipient]
+  )
+  const showIssuer = React.useCallback(
+    (someAsset: Asset) =>
+      isCodeAmbiguous(someAsset, [...props.accountData.balances, ...(recipient?.account?.balances || [])]),
+    [props.accountData.balances, recipient]
   )
 
   const matchingWellknownAccount = wellknownAccounts.lookup(formValues.destination)
@@ -281,6 +287,7 @@ const PaymentForm = React.memo(function PaymentForm(props: PaymentFormProps) {
             disableUnderline
             disabled={!props.canChangePreselectedParams && Boolean(asset || payStellarUri)}
             onOpen={reloadRecipient}
+            showIssuer={showIssuer}
             showXLM
             style={{ alignSelf: "center" }}
             testnet={props.testnet}
@@ -297,6 +304,7 @@ const PaymentForm = React.memo(function PaymentForm(props: PaymentFormProps) {
       focused,
       formValues.asset,
       reloadRecipient,
+      showIssuer,
       payStellarUri,
       asset,
       props.accountData,
