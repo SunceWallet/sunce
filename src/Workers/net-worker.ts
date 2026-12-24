@@ -8,6 +8,7 @@ import * as Multisig from "~/Workers/net-worker/multisig"
 import * as SEP10 from "~/Workers/net-worker/sep-10"
 import * as Ecosystem from "~/Workers/net-worker/stellar-ecosystem"
 import * as Network from "~/Workers/net-worker/stellar-network"
+import * as Submission from "~/Workers/net-worker/submission"
 
 // TODO: resetAllSubscriptions() if a different horizon server has been selected
 // TODO: selectTransactionFeeWithFallback(), horizon.fetchTimebounds() (see createTransaction())
@@ -24,7 +25,8 @@ const netWorker = {
   ...Logging,
   ...Multisig,
   ...Network,
-  ...SEP10
+  ...SEP10,
+  ...Submission
 }
 
 export type NetWorker = typeof netWorker
