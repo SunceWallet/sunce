@@ -1,6 +1,7 @@
 # Offline-first data layer
 
-Status: draft for approval, revision 2. Nothing here is implemented.
+Status: revision 2, implemented on 2026-12-24, except for the separate work at the end of section 8. Every criterion in section 2 has an automated test, see [T22](offline-first-tasks/T22-acceptance.md). Not checked on phones yet ([H01](offline-first-tasks/H01-check-indexeddb-on-phones.md), [H02](offline-first-tasks/H02-acceptance-on-phones.md)).
+Section 3 describes the app before this work.
 Researched 2026-12-22 against `440723e9`, revised 2026-12-23 after checking the design against the code and the live servers. Runtime tests used the existing local web build, which may predate the last two commits.
 
 ## 1. Summary

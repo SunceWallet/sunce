@@ -1,12 +1,11 @@
 import { Page } from "@playwright/test"
 import { Keypair } from "@stellar/stellar-sdk"
-import { expect, test } from "./app"
+import { expect, historyRows, scrollHistory, test } from "./app"
 import { FakeHorizonServers } from "./fake-horizon"
 
 const alice = Keypair.random()
 const accounts = [{ keypair: alice, name: "Alice" }]
 const historyPath = `/accounts/${alice.publicKey()}/transactions`
-const rows = (page: Page) => page.getByRole("button", { name: /^From .* XLM$/ })
 const loadMore = (page: Page) => page.getByRole("button", { name: "Load more" })
 
 /** 1, 2, 3 … with a path payment as every tenth. Those show half of the amount without their effects */
@@ -32,20 +31,12 @@ const savedHashes = (page: Page) =>
 
 async function openAlice(page: Page) {
   await page.getByRole("button", { name: "Alice" }).click()
-  await expect(rows(page)).toHaveCount(15)
-}
-
-async function scrollTo(page: Page, count: number) {
-  for (let shown = await rows(page).count(); shown < count; shown = await rows(page).count()) {
-    await loadMore(page).click()
-    await expect.poll(() => rows(page).count()).toBeGreaterThan(shown)
-  }
-  await expect(rows(page)).toHaveCount(count)
+  await expect(historyRows(page)).toHaveCount(15)
 }
 
 /** The newest one is the first row, and none is missing or shown twice */
 async function expectAmounts(page: Page, newest: number, count: number) {
-  const names = await rows(page).evaluateAll(all => all.map(row => row.getAttribute("aria-label") || row.textContent))
+  const names = await historyRows(page).evaluateAll(all => all.map(row => row.getAttribute("aria-label") || row.textContent))
   const amounts = names.map(name => Number(name!.match(/([\d.]+)\s*XLM$/)![1]))
   expect(amounts).toEqual(Array.from({ length: count }, (_, index) => newest - index))
 }
@@ -62,9 +53,9 @@ test("saved transactions and effects are not downloaded again", async ({ horizon
   const start = horizon.requests.length
   // Opens the same account again
   const page = await startApp({ keepStorage: true })
-  await expect(rows(page)).toHaveCount(15)
+  await expect(historyRows(page)).toHaveCount(15)
   await expectAmounts(page, 70, 15)
-  await scrollTo(page, 45)
+  await scrollHistory(page, 45)
   await page.waitForTimeout(2000)
 
   // Only those that are newer than the saved ones
@@ -81,13 +72,13 @@ test("offline after a restart, everything that was loaded can be scrolled", asyn
   horizon.addPayments(alice.publicKey(), payments(120))
   const online = await startApp({ accounts })
   await openAlice(online)
-  await scrollTo(online, 120)
+  await scrollHistory(online, 120)
   await expect(loadMore(online)).toHaveCount(0)
 
   horizon.setMode("all", "down")
   const page = await startApp({ keepStorage: true })
-  await expect(rows(page)).toHaveCount(15)
-  await scrollTo(page, 120)
+  await expect(historyRows(page)).toHaveCount(15)
+  await scrollHistory(page, 120)
   await expectAmounts(page, 120, 120)
   await expect(loadMore(page)).toHaveCount(0)
 })
@@ -115,8 +106,8 @@ for (const fails of [false, true]) {
       .toEqual(horizon.mainnet.transactions.map(({ hash }) => hash))
     if (fails) expect(historyRequests(horizon, start).some(({ server }) => server !== "sdf")).toBe(true)
 
-    await expect(rows(page).first()).toHaveAccessibleName(/ 150\.00 XLM$/)
-    await scrollTo(page, 150)
+    await expect(historyRows(page).first()).toHaveAccessibleName(/ 150\.00 XLM$/)
+    await scrollHistory(page, 150)
     await expectAmounts(page, 150, 150)
   })
 }
@@ -132,19 +123,19 @@ test("a server with short history neither ends the list nor leaves a hole", asyn
 
   const page = await startApp({ accounts })
   await openAlice(page)
-  await scrollTo(page, 70)
+  await scrollHistory(page, 70)
   await loadMore(page).click()
   await page.waitForTimeout(1000)
   await expect(loadMore(page)).toBeEnabled()
-  await expect(rows(page)).toHaveCount(70)
+  await expect(historyRows(page)).toHaveCount(70)
   expect(await savedHashes(page)).toEqual(hashes.slice(40))
 
   horizon.setMode("all", "up")
   await expect(async () => {
     await loadMore(page).click({ timeout: 1000 })
-    expect(await rows(page).count()).toBeGreaterThan(70)
+    expect(await historyRows(page).count()).toBeGreaterThan(70)
   }).toPass({ timeout: 60_000 })
-  await scrollTo(page, 110)
+  await scrollHistory(page, 110)
   await expect(loadMore(page)).toHaveCount(0)
   await expectAmounts(page, 110, 110)
   expect(await savedHashes(page)).toEqual(hashes)
@@ -157,11 +148,11 @@ test("a path payment without effects shows an estimate, and the exact amount nex
   const page = await startApp({ accounts })
   await page.route(/\/transactions\/\w+\/effects/, route => (isBlocked ? route.abort() : route.continue()))
   await page.getByRole("button", { name: "Alice" }).click()
-  await expect(rows(page)).toHaveAccessibleName(/ 4\.00 XLM$/)
+  await expect(historyRows(page)).toHaveAccessibleName(/ 4\.00 XLM$/)
 
   isBlocked = false
   await page.reload()
-  await expect(rows(page)).toHaveAccessibleName(/ 8\.00 XLM$/)
+  await expect(historyRows(page)).toHaveAccessibleName(/ 8\.00 XLM$/)
 })
 
 test("testnet history scrolls, and is not saved", async ({ horizon, startApp }) => {
@@ -169,7 +160,7 @@ test("testnet history scrolls, and is not saved", async ({ horizon, startApp }) 
   horizon.addPayments(alice.publicKey(), payments(70))
   const page = await startApp({ accounts: [{ ...accounts[0], testnet: true }] })
   await openAlice(page)
-  await scrollTo(page, 70)
+  await scrollHistory(page, 70)
   await expectAmounts(page, 70, 70)
   await expect(loadMore(page)).toHaveCount(0)
   expect(await savedHashes(page)).toEqual([])
@@ -194,9 +185,9 @@ test("history works without IndexedDB", async ({ horizon, startApp }) => {
   await openAlice(page)
   expect(page.workers()).toHaveLength(1)
   expect(await page.workers()[0].evaluate(() => typeof indexedDB)).toBe("undefined")
-  await scrollTo(page, 70)
+  await scrollHistory(page, 70)
   await expectAmounts(page, 70, 70)
   await expect(loadMore(page)).toHaveCount(0)
   horizon.addPayments(alice.publicKey(), [{ amount: "71" }])
-  await expect(rows(page).first()).toHaveAccessibleName(/ 71\.00 XLM$/)
+  await expect(historyRows(page).first()).toHaveAccessibleName(/ 71\.00 XLM$/)
 })

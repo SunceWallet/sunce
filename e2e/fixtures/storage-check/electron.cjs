@@ -16,7 +16,7 @@ app.whenReady().then(() => {
     }
   })
   window.webContents.session.setPermissionRequestHandler((webContents, permission, callback) => callback(true))
-  window.loadFile(join(__dirname, "index.html"))
+  window.loadFile(process.env.STORAGE_CHECK_PAGE || join(__dirname, "index.html"))
 })
 
 app.on("window-all-closed", () => app.quit())

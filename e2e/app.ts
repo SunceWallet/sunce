@@ -1,18 +1,33 @@
+import { execFileSync } from "node:child_process"
 import { mkdtemp, readFile, rm } from "node:fs/promises"
 import http from "node:http"
 import { AddressInfo } from "node:net"
 import { tmpdir } from "node:os"
 import { extname, join, normalize } from "node:path"
 import { createStore } from "key-store"
-import { BrowserContext, Page, test as base } from "@playwright/test"
+import { BrowserContext, expect, Page, test as base } from "@playwright/test"
 import { Keypair } from "@stellar/stellar-sdk"
 import { FakeHorizonServers, horizonHosts } from "./fake-horizon"
 import { createCertificate } from "./fake-server"
 import { FakeServices, FakeServiceServer, serviceHosts } from "./fake-services"
 
-export { expect } from "@playwright/test"
+export { expect }
 
 const distPath = join(__dirname, "../dist")
+/** The last web build before the offline-first data layer, as deployed to the branch gh-pages */
+const oldBuildCommit = "d6c74bb004c4eac5239d3fcd3ded672768a09596"
+
+/** Extracts the old build into an empty folder */
+export function extractOldBuild(folder: string) {
+  const git = (...args: string[]) => execFileSync("git", args, { cwd: join(__dirname, ".."), maxBuffer: 2 ** 28 })
+  try {
+    git("cat-file", "-e", `${oldBuildCommit}^{tree}`)
+  } catch (error) {
+    // CI has only the latest commit
+    git("fetch", "--depth=1", "origin", oldBuildCommit)
+  }
+  execFileSync("tar", ["-x", "-C", folder], { input: git("archive", oldBuildCommit) })
+}
 
 export interface WalletAccount {
   /** Use random key pairs only */
@@ -28,6 +43,10 @@ interface StartOptions {
   /** Accounts in the wallet, with the IDs "1", "2" and so on. They are not on the ledger until added there */
   accounts?: WalletAccount[]
   settings?: Partial<Platform.SettingsData>
+  /** The folder of another build of the app */
+  build?: string
+  /** Connects to the real Horizon servers instead of the fake ones, and to nothing else. Nothing can be submitted */
+  realHorizon?: boolean
   /** Restart with the storage of the previous start, which then already has its accounts and settings */
   keepStorage?: boolean
 }
@@ -39,7 +58,7 @@ interface TestFixtures {
   startApp: (options?: StartOptions) => Promise<Page>
 }
 
-const defaultSettings: Platform.SettingsData = {
+export const defaultSettings: Platform.SettingsData = {
   agreedToTermsAt: "2026-01-01T00:00:00.000Z",
   biometricLock: false,
   hideMemos: false,
@@ -55,7 +74,7 @@ const defaultSettings: Platform.SettingsData = {
   showAllBalancesOnAccountCards: false
 }
 
-async function createKeys(accounts: WalletAccount[]) {
+export async function createKeys(accounts: WalletAccount[]) {
   let keys = {}
   // One iteration is enough for keys that protect nothing, and does not slow the tests down
   const store = createStore<PrivateKeyData, PublicKeyData>(data => void (keys = data), {}, { iterations: 1 })
@@ -77,6 +96,19 @@ async function createKeys(accounts: WalletAccount[]) {
   return keys
 }
 
+/** Arguments for Chromium that lead to the fake servers */
+export function fakeNetworkArgs(horizon: FakeHorizonServers, services: FakeServices) {
+  const hostRules = [
+    ...Object.keys(horizonHosts).map(host => `MAP ${host}:443 127.0.0.1:${horizon.portOf(host)}`),
+    ...serviceHosts.map(host => `MAP ${host}:443 127.0.0.1:${(services as FakeServiceServer).port}`),
+    // Nothing else can be reached, so no test depends on the internet or leaks into it
+    "MAP * ~NOTFOUND",
+    "EXCLUDE localhost",
+    "EXCLUDE 127.0.0.1"
+  ]
+  return [`--host-resolver-rules=${hostRules.join(",")}`, "--ignore-certificate-errors"]
+}
+
 const contentTypes: Record<string, string> = {
   ".css": "text/css",
   ".html": "text/html",
@@ -86,15 +118,16 @@ const contentTypes: Record<string, string> = {
   ".webmanifest": "application/manifest+json"
 }
 
-export const test = base.extend<TestFixtures, { pem: Buffer; appURL: string }>({
+export const test = base.extend<TestFixtures, { pem: Buffer; app: { url: string; folder: string } }>({
   pem: [async ({}, use) => use(createCertificate()), { scope: "worker" }],
 
-  appURL: [
+  app: [
     async ({}, use) => {
+      const app = { url: "", folder: distPath }
       const server = http.createServer(async (req, res) => {
         const path = normalize(new URL(req.url!, "http://localhost").pathname)
         try {
-          const content = await readFile(join(distPath, path === "/" ? "index.html" : path))
+          const content = await readFile(join(app.folder, path === "/" ? "index.html" : path))
           res.writeHead(200, { "Content-Type": contentTypes[extname(path) || ".html"] || "application/octet-stream" })
           res.end(content)
         } catch (error) {
@@ -102,7 +135,8 @@ export const test = base.extend<TestFixtures, { pem: Buffer; appURL: string }>({
         }
       })
       await new Promise<void>(resolve => server.listen(0, "127.0.0.1", resolve))
-      await use(`http://localhost:${(server.address() as AddressInfo).port}/`)
+      app.url = `http://localhost:${(server.address() as AddressInfo).port}/`
+      await use(app)
       server.close()
       server.closeAllConnections()
     },
@@ -131,7 +165,7 @@ export const test = base.extend<TestFixtures, { pem: Buffer; appURL: string }>({
     services.stop()
   },
 
-  startApp: async ({ appURL, horizon, playwright, services }, use) => {
+  startApp: async ({ app, horizon, playwright, services }, use) => {
     let context: BrowserContext | undefined
     let profile: string | undefined
 
@@ -144,25 +178,26 @@ export const test = base.extend<TestFixtures, { pem: Buffer; appURL: string }>({
       }
     }
 
-    await use(async ({ accounts = [], settings = {}, keepStorage = false } = {}) => {
+    await use(async (options = {}) => {
+      const { accounts = [], settings = {}, keepStorage = false, build = distPath, realHorizon = false } = options
       await close(keepStorage)
       const isRestart = Boolean(profile)
       profile = profile || (await mkdtemp(join(tmpdir(), "sunce-e2e-")))
 
-      const hostRules = [
-        ...Object.keys(horizonHosts).map(host => `MAP ${host}:443 127.0.0.1:${horizon.portOf(host)}`),
-        ...serviceHosts.map(host => `MAP ${host}:443 127.0.0.1:${(services as FakeServiceServer).port}`),
-        // Nothing else can be reached, so no test depends on the internet or leaks into it
-        "MAP * ~NOTFOUND",
-        "EXCLUDE localhost",
-        "EXCLUDE 127.0.0.1"
-      ]
+      app.folder = build
+      const realHosts = ["MAP * ~NOTFOUND", ...Object.keys(horizonHosts).map(host => `EXCLUDE ${host}`)]
+      const realArgs = [`--host-resolver-rules=${[...realHosts, "EXCLUDE localhost"].join(",")}`]
       context = await playwright.chromium.launchPersistentContext(profile, {
         channel: "chrome",
         locale: "en-US",
-        args: [`--host-resolver-rules=${hostRules.join(",")}`, "--ignore-certificate-errors"]
+        args: realHorizon ? realArgs : fakeNetworkArgs(horizon, services)
       })
       const page = context.pages()[0]
+      if (realHorizon) {
+        await context.route(/\/transactions(_async)?$/, route =>
+          route.request().method() === "GET" ? route.continue() : route.abort()
+        )
+      }
 
       if (!isRestart) {
         const keys = JSON.stringify(await createKeys(accounts))
@@ -177,7 +212,7 @@ export const test = base.extend<TestFixtures, { pem: Buffer; appURL: string }>({
           [keys, allSettings]
         )
       }
-      await page.goto(appURL)
+      await page.goto(app.url)
       return page
     })
     await close()
@@ -219,4 +254,18 @@ export function snapshots(page: Page): Promise<{ type: string; accountID: string
     open.result.close()
     return request.result
   })
+}
+
+/** The payments in the history of the open account */
+export const historyRows = (page: Page) => page.getByRole("button", { name: /^From .* XLM$/ })
+
+/** Clicks "Load more" until the history has that many payments */
+export async function scrollHistory(page: Page, count: number) {
+  await expect(async () => {
+    // A page can arrive in parts, and the button goes away with the last one
+    if ((await historyRows(page).count()) < count) {
+      await page.getByRole("button", { name: "Load more" }).click({ timeout: 500 })
+    }
+    expect(await historyRows(page).count()).toBe(count)
+  }).toPass({ intervals: [100], timeout: 30_000 })
 }

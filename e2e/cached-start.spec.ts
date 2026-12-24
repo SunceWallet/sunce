@@ -46,7 +46,7 @@ async function reloadWithoutWorker(page: Page) {
   return page.evaluate(() => (window as any).seen["100.00"] - (window as any).seen.Alice)
 }
 
-test("saved balances need neither the servers nor the worker @perf", async ({ horizon, startApp }, testInfo) => {
+test("A8: saved balances show within 100 ms, without the servers and the worker @perf", async ({ horizon, startApp }, testInfo) => {
   const page = await startAndSave(horizon, startApp)
   horizon.setMode("all", "hang")
   // Those of the previous page may still arrive
@@ -57,6 +57,7 @@ test("saved balances need neither the servers nor the worker @perf", async ({ ho
 
   const duration = await reloadWithoutWorker(page)
   testInfo.annotations.push({ type: "perf:saved balance after the account name", description: duration.toFixed(0) })
+  expect(duration).toBeLessThan(100)
   const before = horizon.requests.length
   await page.waitForTimeout(500)
   expect(horizon.requests).toHaveLength(before)
