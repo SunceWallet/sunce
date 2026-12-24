@@ -12,7 +12,7 @@ A task can start when everything in "Needs" is on `master`. Tasks in the same wa
 | 1 | [T02 Stop idle polls from multiplying](T02-stop-poll-retries.md) | 1 | - | done |
 | 1 | [T05 Horizon client core](T05-horizon-client-core.md) | 2 | - | done |
 | 1 | [T06 Submission outcome rules and storage](T06-submission-rules.md) | 3 | - | done |
-| 1 | [T07 Cache database module](T07-cache-database.md) | 4 | - | todo |
+| 1 | [T07 Cache database module](T07-cache-database.md) | 4 | - | done |
 | 2 | [T01 Stop the endless history loop](T01-stop-history-loop.md) | 1 | T00 | done |
 | 2 | [T03 Read the latest account effect correctly](T03-read-latest-effect.md) | 1 | T00 | done |
 | 2 | [T04 Recover from failed loads without a reload](T04-recover-from-failed-loads.md) | 2 | T00 | done |
