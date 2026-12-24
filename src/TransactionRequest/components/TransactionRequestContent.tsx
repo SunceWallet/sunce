@@ -32,11 +32,12 @@ const useStyles = makeStyles(() => ({
 }))
 
 interface TransactionRequestContentProps {
+  /** Those that can sign. Empty if the link asks for one that is not in the wallet */
   accounts: Account[]
   actionsRef: RefStateObject
   onClose: () => void
   onAccountChange: (account: Account) => void
-  selectedAccount: Account | null
+  selectedAccount: Account | undefined
   sendTransaction: SendTransaction
   txStellarUri: TransactionStellarUri
 }
@@ -56,16 +57,6 @@ function TransactionRequestContent(props: TransactionRequestContentProps) {
   const { t } = useTranslation()
   const getTitle = useTransactionTitle()
   const netWorker = useNetWorker()
-
-  const selectableAccounts = React.useMemo(() => {
-    if (pubkey) {
-      // pubkey parameter specifies public key of the account that should sign
-      const requiredAccount = props.accounts.find(acc => acc.publicKey === pubkey)
-      return requiredAccount ? [requiredAccount] : []
-    } else {
-      return props.accounts
-    }
-  }, [props.accounts, pubkey])
 
   const getNewSeqNumber = React.useCallback(
     async account => {
@@ -183,40 +174,30 @@ function TransactionRequestContent(props: TransactionRequestContentProps) {
           testnet={testnet}
         />
       </Typography>
-      {sourceAccountReplacement ? (
-        selectableAccounts.length > 0 ? (
-          <>
-            <Typography variant="h6">
-              {t("transaction-request.transaction.account-selector.source-account")} <br />
-            </Typography>
-            {sourceAccountReplacement.hint && (
-              <Typography variant="body1">
-                <b>{t("transaction-request.transaction.hint")}:</b> {sourceAccountReplacement.hint}
-              </Typography>
-            )}
-            <AccountSelectionList
-              accounts={selectableAccounts}
-              selectedAccount={props.selectedAccount || undefined}
-              onChange={onAccountChange}
-              testnet={testnet}
-            />
-          </>
-        ) : pubkey ? (
-          <Typography align="center" color="error" variant="h6" style={{ paddingTop: 16 }}>
-            {t("transaction-request.transaction.error.signer-not-imported", { signer: pubkey })}
-          </Typography>
-        ) : (
-          <Typography align="center" color="error" variant="h6" style={{ paddingTop: 16 }}>
-            {t("transaction-request.transaction.error.no-eligible-account")}
-          </Typography>
-        )
-      ) : (
+      {props.accounts.length > 0 ? (
         <>
           <Typography variant="h6">
-            {t("transaction-request.transaction.account-selector.signing-account")} <br />
+            {sourceAccountReplacement
+              ? t("transaction-request.transaction.account-selector.source-account")
+              : t("transaction-request.transaction.account-selector.signing-account")}
+            <br />
           </Typography>
-          <AccountSelectionList accounts={selectableAccounts} onChange={onAccountChange} testnet={testnet} />
+          {sourceAccountReplacement?.hint && (
+            <Typography variant="body1">
+              <b>{t("transaction-request.transaction.hint")}:</b> {sourceAccountReplacement.hint}
+            </Typography>
+          )}
+          <AccountSelectionList
+            accounts={props.accounts}
+            selectedAccount={props.selectedAccount}
+            onChange={onAccountChange}
+            testnet={testnet}
+          />
         </>
+      ) : (
+        <Typography align="center" color="error" variant="h6" style={{ paddingTop: 16 }}>
+          {t("transaction-request.transaction.error.signer-not-imported", { signer: pubkey })}
+        </Typography>
       )}
       <Portal target={props.actionsRef.element}>{dialogActions}</Portal>
     </Box>

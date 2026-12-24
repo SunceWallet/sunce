@@ -74,7 +74,7 @@ interface PaymentRequestContentProps {
   onAccountChange: (account: Account) => void
   onClose: () => void
   payStellarUri: PayStellarUri
-  selectedAccount: Account | null
+  selectedAccount: Account | undefined
   sendTransaction: SendTransaction
 }
 
@@ -135,7 +135,7 @@ function PaymentRequestContent(props: PaymentRequestContentProps) {
         <AccountSelectionList
           accounts={props.accounts}
           onChange={props.onAccountChange}
-          selectedAccount={props.selectedAccount || undefined}
+          selectedAccount={props.selectedAccount}
           testnet={testnet}
         />
       ) : (

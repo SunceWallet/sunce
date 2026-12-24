@@ -223,3 +223,41 @@ for (const [type, params, action] of [
     expect(delayed).toBeGreaterThan(0)
   })
 }
+
+test.describe("a SEP-7 link that says who signs", () => {
+  const carol = Keypair.random()
+  const replacements = {
+    "the source account": "sourceAccount:X,seqNum:Y;X:account to pay from,Y:sequence number",
+    "only the sequence number": "seqNum:Y;Y:sequence number"
+  }
+
+  for (const [title, replace] of Object.entries(replacements)) {
+    const open = async (page: Page, pubkey: string) => {
+      const link = `web+stellar:tx?xdr=${paymentXdr(carol.publicKey())}&replace=${encodeURIComponent(replace)}&pubkey=${pubkey}`
+      await page.goto(`${new URL(page.url()).origin}/?uri=${encodeURIComponent(link)}`)
+    }
+
+    test(`replacing ${title}, preselects that account`, async ({ horizon, startApp }) => {
+      horizon.addAccount({ id: bob, balance: "10" })
+      horizon.addAccount({ id: carol.publicKey(), balance: "100" })
+      const page = await startApp({ accounts: [...accounts, { keypair: carol, name: "Carol" }] })
+      await open(page, carol.publicKey())
+      const select = page.getByRole("button", { name: "Select" })
+      await expect(select).toBeEnabled()
+      await expect.soft(page.getByRole("dialog").getByRole("radio")).toBeChecked()
+      await select.click()
+
+      await confirm(page, horizon)
+      const transaction = TransactionBuilder.fromXDR(horizon.submitted[0].envelopeXdr, Networks.PUBLIC) as Transaction
+      expect(transaction.source).toBe(carol.publicKey())
+      expect(transaction.signatures.map(signature => carol.verify(transaction.hash(), signature.signature()))).toEqual([true])
+    })
+
+    test(`replacing ${title}, cannot be used without that account`, async ({ startApp }) => {
+      const page = await startApp({ accounts })
+      await open(page, carol.publicKey())
+      await expect.soft(page.getByRole("dialog").getByText(carol.publicKey())).toBeVisible()
+      await expect(page.getByRole("button", { name: "Select" })).toBeDisabled()
+    })
+  }
+})
