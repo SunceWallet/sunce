@@ -78,6 +78,7 @@
   },
   "validation": {
     "invalid-key": "Nevažeći Stellar tajni ključ.",
+    "invalid-public-key": "Nevažeći Stellar javni ključ.",
     "no-account-name": "Nije uneto ime računa.",
     "no-password": "Lozinka nije uneta.",
     "password-no-match": "Lozinke se ne poklapaju.",

@@ -63,6 +63,7 @@ function NewAccountSettings(props: NewAccountSettingsProps) {
           />
           <MultisigAccountPubKey
             enabled={props.accountCreation.cosigner}
+            error={props.errors.cosignerOf}
             import
             onEnter={updateMultisigAccount}
             onToggle={toggleMultisigImport}
@@ -71,7 +72,12 @@ function NewAccountSettings(props: NewAccountSettingsProps) {
         </>
       ) : null}
       {props.accountCreation.cosigner && !props.accountCreation.import ? (
-        <MultisigAccountPubKey enabled onEnter={updateMultisigAccount} value={props.accountCreation.cosignerOf || ""} />
+        <MultisigAccountPubKey
+          enabled
+          error={props.errors.cosignerOf}
+          onEnter={updateMultisigAccount}
+          value={props.accountCreation.cosignerOf || ""}
+        />
       ) : null}
       <PasswordSetting
         error={props.errors.password}

@@ -35,6 +35,15 @@ test("fetchLatestAccountEffect returns null for an unknown account", async () =>
   expect(await fetchLatestAccountEffect(true, "GABC")).toBe(null)
 })
 
+test("an account with a malformed ID is an unknown one, other rejected requests fail", async () => {
+  respondWith({ status: 400, extras: { invalid_field: "account_id" } }, 400)
+  expect(await fetchAccountData(true, "GABC")).toBe(null)
+  expect(await fetchLatestAccountEffect(true, "GABC")).toBe(null)
+
+  respondWith({ status: 400, extras: { invalid_field: "cursor" } }, 400)
+  await expect(fetchLatestAccountEffect(true, "GABC")).rejects.toThrow()
+})
+
 describe("live updates", () => {
   const MINUTE = 60_000
   // Later in every test, as the Horizon client is shared and remembers when it sent the last requests

@@ -58,6 +58,7 @@
   },
   "validation": {
     "invalid-key": "Chiave privata stellare non valida.",
+    "invalid-public-key": "Chiave pubblica Stellar non valida.",
     "no-account-name": "Non è stato inserito alcun nome account.",
     "no-password": "Non è stata inserita alcuna password.",
     "password-no-match": "La password non corrisponde.",

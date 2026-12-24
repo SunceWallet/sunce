@@ -78,6 +78,7 @@
   },
   "validation": {
     "invalid-key": "Clave privada Stellar no es válida.",
+    "invalid-public-key": "Clave pública Stellar no es válida.",
     "no-account-name": "No se ha introducido nombre de cuenta.",
     "no-password": "No se ha introducido contraseña.",
     "password-no-match": "Las contraseñas no coinciden.",
