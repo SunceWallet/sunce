@@ -1,7 +1,7 @@
 ---
 id: T08
 title: Check IndexedDB in browsers and Electron
-status: todo
+status: done
 needs: [T00]
 spec: ["8 (check before step 4)", "9"]
 meets: []

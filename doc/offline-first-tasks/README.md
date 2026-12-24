@@ -16,7 +16,7 @@ A task can start when everything in "Needs" is on `master`. Tasks in the same wa
 | 2 | [T01 Stop the endless history loop](T01-stop-history-loop.md) | 1 | T00 | done |
 | 2 | [T03 Read the latest account effect correctly](T03-read-latest-effect.md) | 1 | T00 | done |
 | 2 | [T04 Recover from failed loads without a reload](T04-recover-from-failed-loads.md) | 2 | T00 | done |
-| 2 | [T08 Check IndexedDB in browsers and Electron](T08-check-indexeddb-platforms.md) | 4 | T00 | todo |
+| 2 | [T08 Check IndexedDB in browsers and Electron](T08-check-indexeddb-platforms.md) | 4 | T00 | done |
 | 2 | [T10 Delete cached data with the account](T10-remove-account-data.md) | 4 | T00, T07 | done |
 | 2 | [T11 History sync engine](T11-history-sync-engine.md) | 5 | T05, T07 | done |
 | 3 | [T09 Send all worker requests through the client](T09-use-client-for-requests.md) | 2 | T01, T03, T04, T05 | done |
