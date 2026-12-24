@@ -5,7 +5,6 @@ import {
   Horizon,
   Keypair,
   NotFoundError,
-  Server,
   Transaction,
   LiquidityPoolAsset,
   getLiquidityPoolId
@@ -135,10 +134,6 @@ export function getAssetsFromBalances(balances: BalanceLine[]) {
 export function findMatchingBalanceLine(balances: AccountData["balances"], asset?: Asset): BalanceLine | undefined {
   if (!asset) return undefined
   return balances.find((balance): balance is BalanceLine => balancelineToAsset(balance).equals(asset))
-}
-
-export function getHorizonURL(horizon: Server) {
-  return horizon.serverURL.toString()
 }
 
 export function isSignedByAnyOf(signature: xdr.DecoratedSignature, publicKeys: string[]) {

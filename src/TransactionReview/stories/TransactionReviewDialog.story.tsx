@@ -69,7 +69,7 @@ function SampleWebAuth(props: SampleWebAuthProps) {
 
       return (async () => {
         const account = await horizon.loadAccount(props.accountID)
-        const webauthMetadata = await WebAuth.fetchWebAuthData(String(horizon.serverURL), props.issuerID)
+        const webauthMetadata = await WebAuth.fetchWebAuthData(false, props.issuerID)
 
         const transaction = await WebAuth.fetchChallenge(
           webauthMetadata!.endpointURL,

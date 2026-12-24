@@ -10,7 +10,6 @@ import { initializeEditorState, SignersEditorState } from "../lib/editor"
 
 export interface SignersEditorOptions {
   account: Account
-  horizon: Horizon.Server
   sendTransaction: (tx: Transaction) => void
 }
 
@@ -97,7 +96,6 @@ export function useSignersEditor(options: SignersEditorOptions) {
 
       const tx = await createTransaction(operations, {
         accountData,
-        horizon: options.horizon,
         walletAccount: options.account
       })
 

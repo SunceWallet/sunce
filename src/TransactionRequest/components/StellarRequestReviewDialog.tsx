@@ -86,13 +86,12 @@ function ConnectedStellarRequestReviewDialog(props: Pick<StellarRequestReviewDia
 
   return accountsForNetwork.length > 0 ? (
     <TransactionSender account={selectedAccount || accountsForNetwork[0]} onSubmissionCompleted={props.onClose}>
-      {({ horizon, sendTransaction }) => (
+      {({ sendTransaction }) => (
         <StellarRequestReviewDialog {...props} actionsRef={dialogActionsRef}>
           {props.stellarUri.operation === StellarUriType.Pay ? (
             <PaymentRequestContent
               accounts={accountsForNetwork}
               actionsRef={dialogActionsRef}
-              horizon={horizon}
               selectedAccount={selectedAccount}
               onAccountChange={setSelectedAccount}
               sendTransaction={sendTransaction}
@@ -103,7 +102,6 @@ function ConnectedStellarRequestReviewDialog(props: Pick<StellarRequestReviewDia
             <TransactionRequestContent
               accounts={accountsForNetwork}
               actionsRef={dialogActionsRef}
-              horizon={horizon}
               selectedAccount={selectedAccount}
               onAccountChange={setSelectedAccount}
               sendTransaction={sendTransaction}

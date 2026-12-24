@@ -16,7 +16,6 @@ interface Props {
   account: Account
   accountData: AccountData
   asset: Asset
-  horizon: Horizon.Server
   onClose: () => void
   onRemoved: () => void
   sendTransaction: SendTransaction
@@ -33,7 +32,6 @@ const RemoveTrustlineDialog = React.memo(function RemoveTrustlineDialog(props: P
       const operations = [Operation.changeTrust({ asset: props.asset, limit: "0", withMuxing: true })]
       const transaction = await createTransaction(operations, {
         accountData: props.accountData,
-        horizon: props.horizon,
         walletAccount: props.account
       })
       setTxCreationPending(false)
@@ -88,14 +86,13 @@ const RemoveTrustlineDialog = React.memo(function RemoveTrustlineDialog(props: P
   )
 })
 
-function ConnectedRemoveTrustlineDialog(props: Omit<Props, "balances" | "horizon" | "sendTransaction">) {
+function ConnectedRemoveTrustlineDialog(props: Omit<Props, "balances" | "sendTransaction">) {
   return (
     <TransactionSender account={props.account} onSubmissionCompleted={props.onClose}>
-      {({ horizon, sendTransaction }) => (
+      {({ sendTransaction }) => (
         <RemoveTrustlineDialog
           {...props}
           accountData={props.accountData}
-          horizon={horizon}
           sendTransaction={sendTransaction}
         />
       )}

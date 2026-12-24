@@ -31,7 +31,6 @@ async function createWithdrawalTransaction(
   account: Account,
   accountData: Horizon.AccountResponse,
   amount: BigNumber,
-  horizon: Horizon.Server,
   instructions: WithdrawalInstructionsSuccess,
   withdrawal: Withdrawal
 ): Promise<Transaction> {
@@ -55,7 +54,6 @@ async function createWithdrawalTransaction(
 
   return createTransaction(operations, {
     accountData,
-    horizon,
     memo,
     walletAccount: account
   })
@@ -167,14 +165,7 @@ export function useWithdrawalState(account: Account, closeDialog: () => void) {
       )
     }
 
-    return createWithdrawalTransaction(
-      account,
-      accountData,
-      amount,
-      new Horizon.Server(horizonURL),
-      instructions,
-      withdrawal
-    )
+    return createWithdrawalTransaction(account, accountData, amount, instructions, withdrawal)
   }
 
   const pollKYCStatus = async (withdrawal: Withdrawal, transferTxId: string, authToken?: string) => {

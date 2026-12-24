@@ -230,7 +230,6 @@ const useAddAssetStyles = makeStyles({
 interface AddAssetDialogProps {
   account: Account
   accountData: AccountData
-  horizon: Horizon.Server
   hpadding: number
   itemHPadding: number
   onClose: () => void
@@ -261,7 +260,6 @@ const AddAssetDialog = React.memo(function AddAssetDialog(props: AddAssetDialogP
     const operations = [Operation.changeTrust({ asset, limit: options.limit, withMuxing: true })]
     return createTransaction(operations, {
       accountData: props.accountData,
-      horizon: props.horizon,
       walletAccount: props.account
     })
   }
@@ -373,7 +371,6 @@ const AddAssetDialog = React.memo(function AddAssetDialog(props: AddAssetDialogP
             account={props.account}
             accountData={props.accountData}
             createAddAssetTransaction={createAddAssetTransaction}
-            horizon={props.horizon}
             onClose={closeCustomTrustlineDialog}
             sendTransaction={sendTransaction}
             txCreationPending={txCreationPending}
@@ -384,11 +381,11 @@ const AddAssetDialog = React.memo(function AddAssetDialog(props: AddAssetDialogP
   )
 })
 
-function ConnectedAddAssetDialog(props: Omit<AddAssetDialogProps, "horizon" | "sendTransaction">) {
+function ConnectedAddAssetDialog(props: Omit<AddAssetDialogProps, "sendTransaction">) {
   return (
     <TransactionSender account={props.account} onSubmissionCompleted={props.onClose}>
-      {({ horizon, sendTransaction }) => (
-        <AddAssetDialog {...props} horizon={horizon} sendTransaction={sendTransaction} />
+      {({ sendTransaction }) => (
+        <AddAssetDialog {...props} sendTransaction={sendTransaction} />
       )}
     </TransactionSender>
   )

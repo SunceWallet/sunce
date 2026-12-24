@@ -1,11 +1,10 @@
 import { TFunction } from "i18next"
 import React from "react"
 import { Translation } from "react-i18next"
-import { Networks, Horizon, Transaction } from "@stellar/stellar-sdk"
+import { Networks, Transaction } from "@stellar/stellar-sdk"
 import Zoom from "@material-ui/core/Zoom"
 import { Account } from "~App/contexts/accounts"
 import { SettingsContext, SettingsContextType } from "~App/contexts/settings"
-import { useHorizon } from "~Generic/hooks/stellar"
 import { useIsMobile } from "~Generic/hooks/userinterface"
 import { isWrongPasswordError, getErrorTranslation } from "~Generic/lib/errors"
 import { explainSubmissionErrorResponse, TxSubmissionResponse } from "~Generic/lib/horizonErrors"
@@ -80,7 +79,6 @@ export type SendTransaction = (
 ) => Promise<any>
 
 interface RenderFunctionProps {
-  horizon: Horizon.Server
   sendTransaction: SendTransaction
 }
 
@@ -88,7 +86,6 @@ interface Props {
   account: Account
   completionCallbackDelay?: number
   forceClose?: boolean
-  horizon: Horizon.Server
   settings: SettingsContextType
   t: TFunction
   children: (props: RenderFunctionProps) => React.ReactNode
@@ -384,7 +381,6 @@ class TransactionSender extends React.Component<Props, State> {
     } = this.state
 
     const content = this.props.children({
-      horizon: this.props.horizon,
       sendTransaction: this.setTransaction
     })
 
@@ -424,10 +420,9 @@ class TransactionSender extends React.Component<Props, State> {
   }
 }
 
-function TransactionSenderWithHorizon(props: Omit<Props, "horizon" | "settings" | "t">) {
-  const horizon = useHorizon(props.account.testnet)
+function ConnectedTransactionSender(props: Omit<Props, "settings" | "t">) {
   const settings = React.useContext(SettingsContext)
-  return <Translation>{t => <TransactionSender {...props} horizon={horizon} settings={settings} t={t} />}</Translation>
+  return <Translation>{t => <TransactionSender {...props} settings={settings} t={t} />}</Translation>
 }
 
-export default React.memo(TransactionSenderWithHorizon)
+export default React.memo(ConnectedTransactionSender)

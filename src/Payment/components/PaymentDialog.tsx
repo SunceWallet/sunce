@@ -1,6 +1,6 @@
 import React, { useMemo } from "react"
 import { useTranslation } from "react-i18next"
-import { Asset, Horizon, Transaction } from "@stellar/stellar-sdk"
+import { Asset, Transaction } from "@stellar/stellar-sdk"
 import { Account } from "~App/contexts/accounts"
 import { trackError } from "~App/contexts/notifications"
 import { useLiveAccountData, useLiveAccountOffers } from "~Generic/hooks/stellar-subscriptions"
@@ -20,7 +20,6 @@ interface Props {
   account: Account
   accountData: AccountData
   assetId?: string
-  horizon: Horizon.Server
   onClose: () => void
   preselectedParams?: any
   sendTransaction: (transaction: Transaction, signatureRequest?: MultisigTransactionResponse) => Promise<any>
@@ -39,14 +38,11 @@ function PaymentDialog(props: Props) {
 
   const handleSubmit = React.useCallback(
     async (
-      createTx: (
-        horizon: Horizon.Server,
-        account: Account
-      ) => Promise<{ tx: Transaction; signatureRequest?: MultisigTransactionResponse }>
+      createTx: (account: Account) => Promise<{ tx: Transaction; signatureRequest?: MultisigTransactionResponse }>
     ) => {
       try {
         setTxCreationPending(true)
-        const { tx, signatureRequest } = await createTx(props.horizon, props.account)
+        const { tx, signatureRequest } = await createTx(props.account)
         setTxCreationPending(false)
         await sendTransaction(tx, signatureRequest)
       } catch (error) {
@@ -55,7 +51,7 @@ function PaymentDialog(props: Props) {
         setTxCreationPending(false)
       }
     },
-    [props.account, props.horizon, sendTransaction]
+    [props.account, sendTransaction]
   )
 
   const trustedAssets = React.useMemo(
@@ -103,11 +99,10 @@ function ConnectedPaymentDialog(
 
   return (
     <TransactionSender account={props.account} onSubmissionCompleted={props.onSubmissionCompleted || props.onClose}>
-      {({ horizon, sendTransaction }) => (
+      {({ sendTransaction }) => (
         <PaymentDialog
           {...props}
           accountData={accountData}
-          horizon={horizon}
           sendTransaction={sendTransaction}
           preselectedParams={props.preselectedParams}
         />

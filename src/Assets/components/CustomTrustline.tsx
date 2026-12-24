@@ -1,6 +1,6 @@
 import React from "react"
 import { useTranslation } from "react-i18next"
-import { Asset, Horizon, Transaction } from "@stellar/stellar-sdk"
+import { Asset, Transaction } from "@stellar/stellar-sdk"
 import InputAdornment from "@material-ui/core/InputAdornment"
 import useMediaQuery from "@material-ui/core/useMediaQuery"
 import TextField from "@material-ui/core/TextField"
@@ -18,7 +18,6 @@ interface Props {
   account: Account
   accountData: AccountData
   createAddAssetTransaction: (asset: Asset, options: { limit?: string }) => any
-  horizon: Horizon.Server
   onClose: () => void
   sendTransaction: (createTransactionToSend: () => Promise<Transaction>) => any
   txCreationPending: boolean

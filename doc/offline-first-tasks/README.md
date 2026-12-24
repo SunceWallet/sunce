@@ -22,7 +22,7 @@ A task can start when everything in "Needs" is on `master`. Tasks in the same wa
 | 3 | [H01 Check IndexedDB on phones](H01-check-indexeddb-on-phones.md) (person) | 4 | T08 | todo |
 | 3 | [T09 Send all worker requests through the client](T09-use-client-for-requests.md) | 2 | T01, T03, T04, T05 | done |
 | 4 | [T12 Let streams change servers](T12-streams-through-client.md) | 2 | T02, T09 | done |
-| 4 | [T13 Remove direct Horizon access from the UI](T13-remove-horizon-server-from-ui.md) | 2 | T09 | todo |
+| 4 | [T13 Remove direct Horizon access from the UI](T13-remove-horizon-server-from-ui.md) | 2 | T09 | done |
 | 4 | [T14 Submit and check transactions in the worker](T14-submission-worker.md) | 3 | T06, T09 | todo |
 | 5 | [T15 Cheaper live updates](T15-live-updates.md) | 2 | T12 | todo |
 | 5 | [T16 Show the real outcome of a submission](T16-submission-ui.md) | 3 | T13, T14 | todo |

@@ -7,13 +7,13 @@ import { TransactionStellarUri } from "@suncewallet/stellar-uri"
 import BigNumber from "big.js"
 import React from "react"
 import { useTranslation } from "react-i18next"
-import { Horizon } from "@stellar/stellar-sdk"
 import AccountSelectionList from "~Account/components/AccountSelectionList"
 import { Account } from "~App/contexts/accounts"
 import { trackError } from "~App/contexts/notifications"
 import { ActionButton, DialogActionsBox } from "~Generic/components/DialogActions"
 import Portal from "~Generic/components/Portal"
 import { RefStateObject } from "~Generic/hooks/userinterface"
+import { useNetWorker } from "~Generic/hooks/workers"
 import { useTransactionTitle } from "~TransactionReview/components/TransactionReviewDialog"
 import TransactionSummary from "~TransactionReview/components/TransactionSummary"
 import { SendTransaction } from "../../Transaction/components/TransactionSender"
@@ -34,7 +34,6 @@ const useStyles = makeStyles(() => ({
 interface TransactionRequestContentProps {
   accounts: Account[]
   actionsRef: RefStateObject
-  horizon: Horizon.Server
   onClose: () => void
   onAccountChange: (account: Account) => void
   selectedAccount: Account | null
@@ -56,6 +55,7 @@ function TransactionRequestContent(props: TransactionRequestContentProps) {
   const classes = useStyles()
   const { t } = useTranslation()
   const getTitle = useTransactionTitle()
+  const netWorker = useNetWorker()
 
   const selectableAccounts = React.useMemo(() => {
     if (pubkey) {
@@ -69,13 +69,16 @@ function TransactionRequestContent(props: TransactionRequestContentProps) {
 
   const getNewSeqNumber = React.useCallback(
     async account => {
-      const fetchedSeqNum = await props.horizon.loadAccount(account).then(acc => acc.sequence)
-      const newSeqNum = BigNumber(fetchedSeqNum)
+      const accountData = await netWorker.fetchAccountData(testnet, account, 10, true)
+      if (!accountData) {
+        throw Error(`Failed to query account from horizon server: ${account}`)
+      }
+      const newSeqNum = BigNumber(accountData.sequence)
         .add(1)
         .toString()
       return newSeqNum
     },
-    [props.horizon]
+    [netWorker, testnet]
   )
 
   const onSelect = React.useCallback(async () => {

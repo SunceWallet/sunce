@@ -4,7 +4,6 @@ import {
   Keypair,
   Memo,
   Operation,
-  Server,
   ServerApi,
   TransactionBuilder,
   Transaction,
@@ -17,7 +16,7 @@ import { Account } from "~App/contexts/accounts"
 import { workers } from "~Workers/worker-controller"
 import { WrongPasswordError, CustomError } from "./errors"
 import { applyTimeout } from "./promise"
-import { getAllSources, isNotFoundError } from "./stellar"
+import { getAllSources } from "./stellar"
 import { isMuxedAddress } from "./stellar-address"
 import { MultisigTransactionResponse } from "./multisig-service"
 import { getPaymentSummary } from "./paymentSummary"
@@ -75,23 +74,13 @@ function getBaseAccountId(key: string) {
     : key
 }
 
-async function accountExists(horizon: Server, publicKey: string) {
-  try {
-    const accountId = getBaseAccountId(publicKey)
-    const account = await horizon
-      .accounts()
-      .accountId(accountId)
-      .call()
+/** Rejects if no server answers, which must not be mistaken for a missing account */
+async function accountExists(testnet: boolean, publicKey: string) {
+  const { netWorker } = await workers
+  const account = await netWorker.fetchAccountData(testnet, getBaseAccountId(publicKey), 10, true)
 
-    // Hack to fix SatoshiPay horizons responding with status 200 and an empty object on non-existent accounts
-    return Object.keys(account).length > 0
-  } catch (error) {
-    if (isNotFoundError(error)) {
-      return false
-    } else {
-      throw error
-    }
-  }
+  // Hack to fix SatoshiPay horizons responding with status 200 and an empty object on non-existent accounts
+  return Boolean(account?.id)
 }
 
 function selectTransactionTimeout(accountData: Pick<ServerApi.AccountRecord, "signers">): number {
@@ -101,7 +90,6 @@ function selectTransactionTimeout(accountData: Pick<ServerApi.AccountRecord, "si
 
 interface TxBlueprint {
   accountData: Pick<ServerApi.AccountRecord, "id" | "signers">
-  horizon?: Server
   memo?: Memo | null
   minTransactionFee?: number
   walletAccount: Account
@@ -149,7 +137,7 @@ interface PaymentOperationBlueprint {
   amount: string
   asset: Asset
   destination: string
-  horizon: Server
+  testnet: boolean
 }
 
 interface PathPaymentOperationBlueprint {
@@ -165,8 +153,8 @@ interface PathPaymentOperationBlueprint {
 }
 
 export async function createPaymentOperation(options: PaymentOperationBlueprint) {
-  const { amount, asset, destination, horizon } = options
-  const destinationAccountExists = await accountExists(horizon, destination)
+  const { amount, asset, destination, testnet } = options
+  const destinationAccountExists = await accountExists(testnet, destination)
 
   if (!destinationAccountExists && !Asset.native().equals(options.asset)) {
     throw CustomError(
