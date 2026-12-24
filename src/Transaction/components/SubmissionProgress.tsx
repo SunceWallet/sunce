@@ -44,6 +44,8 @@ const successMessages: { [type: number]: string } = {
 }
 
 interface SubmissionProgressProps {
+  /** It is open whether the transaction went through */
+  checking?: boolean
   onClose?: () => void
   onRetry?: () => Promise<void>
   promise: Promise<any>
@@ -69,7 +71,19 @@ function SubmissionProgress(props: SubmissionProgressProps) {
       pending={
         <Container>
           <CircularProgress size={70} style={{ marginBottom: 24 }} />
-          <Heading>{t("generic.submission-progress.pending")}</Heading>
+          <Heading>
+            {t(props.checking ? "generic.submission-progress.checking" : "generic.submission-progress.pending")}
+          </Heading>
+          {props.checking ? (
+            <>
+              <Typography align="center" style={{ marginTop: 8 }}>
+                {t("generic.submission-progress.checking-note")}
+              </Typography>
+              <DialogActionsBox>
+                <CloseButton onClick={props.onClose} />
+              </DialogActionsBox>
+            </>
+          ) : null}
         </Container>
       }
       then={() => (
@@ -87,7 +101,7 @@ function SubmissionProgress(props: SubmissionProgressProps) {
               : getErrorTranslation(error, t)}
           </Heading>
           <DialogActionsBox>
-            {props.onRetry && (
+            {props.onRetry && !error.isFinal && (
               <ActionButton icon={<RetryIcon />} loading={loading} onClick={retry} type="primary">
                 {t("generic.dialog-actions.retry.label")}
               </ActionButton>

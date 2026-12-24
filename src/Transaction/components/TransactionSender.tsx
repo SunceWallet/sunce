@@ -1,10 +1,12 @@
 import { TFunction } from "i18next"
 import React from "react"
 import { Translation } from "react-i18next"
-import { Networks, Transaction } from "@stellar/stellar-sdk"
+import { Transaction } from "@stellar/stellar-sdk"
 import Zoom from "@material-ui/core/Zoom"
 import { Account } from "~App/contexts/accounts"
+import { PendingSubmissionsContext, PendingSubmissionsContextType } from "~App/contexts/pendingSubmissions"
 import { SettingsContext, SettingsContextType } from "~App/contexts/settings"
+import { ActionButton, CloseButton, ConfirmDialog } from "~Generic/components/DialogActions"
 import { useIsMobile } from "~Generic/hooks/userinterface"
 import { isWrongPasswordError, getErrorTranslation } from "~Generic/lib/errors"
 import { explainSubmissionErrorResponse, TxSubmissionResponse } from "~Generic/lib/horizonErrors"
@@ -18,6 +20,8 @@ import {
 } from "~Generic/lib/third-party-security"
 import { workers } from "~Workers/worker-controller"
 import TransactionReviewDialog from "~TransactionReview/components/TransactionReviewDialog"
+import { newTransactionPolicy } from "../lib/submission-outcome"
+import { explainOutcome } from "./PendingSubmissionNotice"
 import SubmissionProgress, { SubmissionType } from "./SubmissionProgress"
 import { PaymentSummary } from "~Generic/lib/paymentSummary"
 
@@ -27,6 +31,7 @@ type Omit<T, K extends keyof any> = Pick<T, Exclude<keyof T, K>>
 type Timer = any
 
 function ConditionalSubmissionProgress(props: {
+  checking: boolean
   onClose: () => void
   onRetry: () => Promise<void>
   promise: Promise<any> | null
@@ -59,6 +64,7 @@ function ConditionalSubmissionProgress(props: {
         <div style={innerStyle}>
           {props.promise ? (
             <SubmissionProgress
+              checking={props.checking}
               onClose={props.onClose}
               onRetry={props.onRetry}
               promise={props.promise}
@@ -86,6 +92,7 @@ interface Props {
   account: Account
   completionCallbackDelay?: number
   forceClose?: boolean
+  pendingSubmissions: PendingSubmissionsContextType
   settings: SettingsContextType
   t: TFunction
   children: (props: RenderFunctionProps) => React.ReactNode
@@ -96,6 +103,8 @@ interface Props {
 
 interface State {
   confirmationDialogOpen: boolean
+  /** Asks about an earlier transaction that is still open. Without `onContinue` there is no way around it */
+  openSubmissionDialog: { onClose: () => void; onContinue?: () => void } | null
   passwordError: Error | null
   signatureRequest: MultisigTransactionResponse | null
   submissionStatus: "before" | "pending" | "fulfilled" | "rejected"
@@ -112,6 +121,7 @@ interface State {
 class TransactionSender extends React.Component<Props, State> {
   state: State = {
     confirmationDialogOpen: false,
+    openSubmissionDialog: null,
     passwordError: null,
     signatureRequest: null,
     submissionStatus: "before",
@@ -124,8 +134,10 @@ class TransactionSender extends React.Component<Props, State> {
   }
 
   submissionTimeouts: Timer[] = []
+  isUnmounted = false
 
   componentWillUnmount() {
+    this.isUnmounted = true
     for (const timeout of this.submissionTimeouts) {
       clearTimeout(timeout)
     }
@@ -134,6 +146,42 @@ class TransactionSender extends React.Component<Props, State> {
   setTransaction = (
     transaction: Transaction,
     signatureRequest: MultisigTransactionResponse | null = null,
+    paymentSummary?: PaymentSummary,
+    paymentSummaryIsEstimated?: boolean
+  ): Promise<any> => {
+    const { account, pendingSubmissions } = this.props
+    const openEntries = pendingSubmissions.submissions.filter(({ outcome }) => !outcome).map(({ entry }) => entry)
+    const policy = newTransactionPolicy(openEntries, account.id, account.testnet)
+    const review = () =>
+      this.reviewTransaction(transaction, signatureRequest, paymentSummary, paymentSummaryIsEstimated)
+
+    if (policy === "allow") {
+      return review()
+    }
+    return new Promise((resolve, reject) => {
+      const close = () => this.setState({ openSubmissionDialog: null })
+      this.setState({
+        openSubmissionDialog: {
+          onClose: () => {
+            close()
+            this.props.onCloseTransactionDialog?.()
+            reject()
+          },
+          onContinue:
+            policy === "warn"
+              ? () => {
+                  close()
+                  review().then(resolve, reject)
+                }
+              : undefined
+        }
+      })
+    })
+  }
+
+  reviewTransaction = (
+    transaction: Transaction,
+    signatureRequest: MultisigTransactionResponse | null,
     paymentSummary?: PaymentSummary,
     paymentSummaryIsEstimated?: boolean
   ) => {
@@ -170,7 +218,35 @@ class TransactionSender extends React.Component<Props, State> {
     }
   }
 
+  /** Of the transaction in the dialog, if it was sent to Horizon and has no outcome yet */
+  getOpenSubmission = () => {
+    const hash = this.state.signedTransaction?.hash().toString("hex")
+    return this.state.submissionPromise
+      ? this.props.pendingSubmissions.submissions.find(({ entry, outcome }) => entry.hash === hash && !outcome)
+      : undefined
+  }
+
+  /** The submission goes on. Its callbacks wait for the outcome, and the dialog is free for another transaction */
+  closeWhileOpen = () => {
+    const { submissionClosedCallbacks, submissionPromise, submissionSuccessCallbacks } = this.state
+    this.setState({
+      confirmationDialogOpen: false,
+      submissionClosedCallbacks: [],
+      submissionPromise: null,
+      submissionSuccessCallbacks: []
+    })
+    submissionPromise!.then(
+      () => submissionSuccessCallbacks.forEach(callback => callback()),
+      () => submissionClosedCallbacks.forEach(callback => callback())
+    )
+  }
+
   onConfirmationDrawerCloseRequest = () => {
+    if (this.getOpenSubmission()) {
+      this.closeWhileOpen()
+      this.props.onCloseTransactionDialog?.()
+      return
+    }
     if (!this.state.submissionPromise || this.state.submissionStatus !== "pending") {
       // Prevent manually closing the submission progress if tx submission is pending
       this.clearSubmissionPromise()
@@ -191,19 +267,19 @@ class TransactionSender extends React.Component<Props, State> {
   setSubmissionPromise = (submissionPromise: Promise<any>) => {
     this.setState({ submissionPromise, submissionStatus: "pending" })
 
-    submissionPromise.then(() => {
-      this.setState({ submissionStatus: "fulfilled" })
-      this.triggerSubmissionSuccessCallbacks()
-      // Auto-close tx confirmation dialog shortly after submission successfully done
-      this.submissionTimeouts.push(
-        setTimeout(() => {
-          this.setState({ confirmationDialogOpen: false })
-        }, 1200)
-      )
-    })
-    submissionPromise.catch(() => {
-      this.setState({ submissionStatus: "rejected" })
-    })
+    // Not after closeWhileOpen()
+    const isCurrent = () => this.state.submissionPromise === submissionPromise
+
+    submissionPromise.then(
+      () => {
+        if (!isCurrent()) return
+        this.setState({ submissionStatus: "fulfilled" })
+        this.triggerSubmissionSuccessCallbacks()
+        // Auto-close tx confirmation dialog shortly after submission successfully done
+        this.submissionTimeouts.push(setTimeout(() => isCurrent() && this.clearSubmissionPromise(), 1000))
+      },
+      () => isCurrent() && this.setState({ submissionStatus: "rejected" })
+    )
   }
 
   submitTransaction = async (transaction: Transaction, formValues: { password: string | null }) => {
@@ -250,18 +326,25 @@ class TransactionSender extends React.Component<Props, State> {
       ) {
         await this.submitTransactionToMultisigService(signedTx, unsignedTx)
       } else if (!this.state.signatureRequest || !this.state.signatureRequest.external) {
-        // skip submission for SEP-07 links with callback
         await this.submitTransactionToHorizon(signedTx)
+      } else {
+        // skip submission for SEP-07 links with callback
+        setTimeout(() => {
+          this.clearSubmissionPromise()
+        }, 1000)
       }
-      setTimeout(() => {
-        this.clearSubmissionPromise()
-      }, 1000)
 
       setTimeout(() => {
-        this.setState({ signedTransaction: null })
+        // Forms navigate in this callback, which the user would not expect minutes after leaving them
+        if (this.isUnmounted) return
+        this.setState(state => (state.signedTransaction === signedTx ? { signedTransaction: null } : null))
         onSubmissionCompleted(signedTx)
       }, completionCallbackDelay)
     } catch (error) {
+      if (!this.state.submissionPromise && this.state.confirmationDialogOpen) {
+        // Failed before anything was sent
+        this.setSubmissionPromise(Promise.reject(error))
+      }
       if (onSubmissionFailure && error instanceof Error) {
         onSubmissionFailure(error, signedTx)
       }
@@ -284,22 +367,21 @@ class TransactionSender extends React.Component<Props, State> {
   }
 
   submitTransactionToHorizon = async (signedTransaction: Transaction) => {
-    const { netWorker } = await workers
+    const { account, pendingSubmissions, t } = this.props
 
-    const network = this.props.account.testnet ? Networks.TESTNET : Networks.PUBLIC
-    const txEnvelopeXdr = signedTransaction
-      .toEnvelope()
-      .toXDR()
-      .toString("base64")
+    const send = async () => {
+      const { outcome, wasChecked } = await pendingSubmissions.submit(account, signedTransaction)
 
-    const promise = netWorker
-      .submitTransaction(this.props.account.testnet, txEnvelopeXdr, network)
-      .then(response => {
-        if (response.status !== 200) {
-          throw explainSubmissionErrorResponse(response, this.props.t)
-        }
-        return response
-      })
+      if (this.state.submissionPromise === promise && !this.isUnmounted && !this.props.forceClose) {
+        // The dialog shows the outcome. Otherwise the account does
+        pendingSubmissions.dismiss(signedTransaction.hash().toString("hex"))
+      }
+      if (outcome.type !== "succeeded") {
+        // Sending it again makes no sense once it was in a ledger or cannot be applied anymore
+        throw Object.assign(explainOutcome(outcome, t), { isFinal: wasChecked })
+      }
+    }
+    const promise = send()
 
     this.setSubmissionPromise(promise)
     this.setState({ submissionType: SubmissionType.default })
@@ -372,6 +454,7 @@ class TransactionSender extends React.Component<Props, State> {
   render() {
     const {
       confirmationDialogOpen,
+      openSubmissionDialog,
       passwordError,
       signatureRequest,
       submissionPromise,
@@ -408,6 +491,7 @@ class TransactionSender extends React.Component<Props, State> {
           onSubmitTransaction={this.submitTransaction}
           submissionProgress={
             <ConditionalSubmissionProgress
+              checking={Boolean(this.getOpenSubmission()?.isChecking)}
               onClose={this.onConfirmationDrawerCloseRequest}
               onRetry={this.retrySubmission}
               promise={submissionPromise}
@@ -415,14 +499,34 @@ class TransactionSender extends React.Component<Props, State> {
             />
           }
         />
+        <ConfirmDialog
+          cancelButton={<CloseButton onClick={openSubmissionDialog?.onClose} />}
+          confirmButton={
+            openSubmissionDialog?.onContinue ? (
+              <ActionButton onClick={openSubmissionDialog.onContinue} type="primary">
+                {this.props.t("generic.submission-policy.continue")}
+              </ActionButton>
+            ) : null
+          }
+          onClose={() => openSubmissionDialog?.onClose()}
+          open={Boolean(openSubmissionDialog)}
+          title={this.props.t("generic.submission-policy.title")}
+        >
+          {this.props.t(`generic.submission-policy.${openSubmissionDialog?.onContinue ? "warn" : "block"}`)}
+        </ConfirmDialog>
       </>
     )
   }
 }
 
-function ConnectedTransactionSender(props: Omit<Props, "settings" | "t">) {
+function ConnectedTransactionSender(props: Omit<Props, "pendingSubmissions" | "settings" | "t">) {
+  const pendingSubmissions = React.useContext(PendingSubmissionsContext)
   const settings = React.useContext(SettingsContext)
-  return <Translation>{t => <TransactionSender {...props} settings={settings} t={t} />}</Translation>
+  return (
+    <Translation>
+      {t => <TransactionSender {...props} pendingSubmissions={pendingSubmissions} settings={settings} t={t} />}
+    </Translation>
+  )
 }
 
 export default React.memo(ConnectedTransactionSender)

@@ -2,11 +2,10 @@ import DebugLogger from "debug"
 import throttle from "lodash.throttle"
 import { filter, flatMap, map, merge, multicast, Observable } from "observable-fns"
 import qs from "qs"
-import { Asset, Horizon, Networks, Transaction } from "@stellar/stellar-sdk"
+import { Asset, Horizon } from "@stellar/stellar-sdk"
 import pkg from "../../../package.json"
 import { Cancellation, CustomError } from "~Generic/lib/errors"
 import { horizonProbeAccountID, resolveHorizonEndpointURL } from "~Generic/lib/horizon-servers"
-import { applyTimeout } from "~Generic/lib/promise"
 import { parseAssetID } from "~Generic/lib/stellar"
 import { createReconnectingSSE } from "../lib/event-source"
 import { horizonClient, HorizonReply, HorizonServers } from "../lib/horizon-client"
@@ -16,7 +15,6 @@ import { ServiceID } from "./errors"
 import {
   accountDataUpdates,
   offerUpdates,
-  handleSubmittedTransaction,
   optimisticallyUpdateAccountData,
   optimisticallyUpdateOffers,
   removeStaleOptimisticUpdates,
@@ -139,25 +137,6 @@ export function resetAllSubscriptions() {
   ordersSubscriptionCache.clear()
   transactionsSubscriptionCache.clear()
   resetSubscriptions()
-}
-
-export async function submitTransaction(testnet: boolean, txEnvelopeXdr: string, network: Networks) {
-  // Not a client request, as that would send the transaction again if the answer is lost. The second answer may then
-  // be a rejection although the first attempt succeeded.
-  const horizonURL = await horizonClient.pickServer(testnet)
-  const url = resolveHorizonEndpointURL(horizonURL, `transactions?${qs.stringify({ tx: txEnvelopeXdr })}`)
-  const response = await applyTimeout(fetch(String(url), { method: "POST" }), 10_000, () => {
-    throw Error(`${url.host} did not answer within 10 s`)
-  })
-
-  if (response.status === 200) {
-    handleSubmittedTransaction(testnet, new Transaction(txEnvelopeXdr, network))
-  }
-
-  return {
-    status: response.status,
-    data: await response.json()
-  }
 }
 
 async function waitForAccountDataUncached(testnet: boolean, accountID: string, shouldCancel?: () => boolean) {

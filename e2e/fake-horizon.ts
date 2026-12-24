@@ -15,12 +15,13 @@ import {
 } from "./ledger"
 
 export type ServerName = "sdf" | "stellarx" | "lobstr"
-export type ServerMode =
+type SimpleMode =
   | "up"
   | "down" // connection refused
   | "hang" // accepts, never answers
   | "lose-replies" // handles the request, then drops the connection
   | { status: number }
+export type ServerMode = SimpleMode | { posts: SimpleMode } // only for submissions, and "up" for the rest
 
 export interface FakeHorizon {
   setMode(server: ServerName | "all", mode: ServerMode): void
@@ -251,7 +252,7 @@ export class FakeHorizonServers implements FakeHorizon {
           throw error
         })
       }
-      if (mode !== "up" && mode !== "hang") {
+      if (mode !== "up" && mode !== "hang" && !(typeof mode === "object" && "posts" in mode)) {
         this.streams.forEach(stream => stream.server === name && this.closeStream(stream))
       }
     }
@@ -305,7 +306,9 @@ export class FakeHorizonServers implements FakeHorizon {
     const url = new URL(req.url, `https://${req.authority || req.headers.host}`)
     const network = url.hostname === "horizon-testnet.stellar.org" ? this.testnet : this.mainnet
     const stream = String(req.headers.accept).includes("text/event-stream")
-    const mode = this.modes[server]
+    const setting = this.modes[server]
+    const onlyPosts = typeof setting === "object" && "posts" in setting
+    const mode = onlyPosts && req.method !== "POST" ? "up" : onlyPosts ? setting.posts : setting
     const { pathname: path, searchParams: query } = url
 
     this.requests.push({ at: Date.now(), server, method: req.method, path, query, stream })
