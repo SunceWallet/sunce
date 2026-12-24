@@ -1,7 +1,7 @@
 ---
 id: T20
 title: Show saved balances and orders at startup
-status: todo
+status: done
 needs: [T10, T17, T18, T19]
 spec: ["6.4"]
 meets: [A1, A4, A8]

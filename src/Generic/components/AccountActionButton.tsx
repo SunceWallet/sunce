@@ -2,8 +2,8 @@ import React from "react"
 import { useTranslation } from "react-i18next"
 import { Account } from "~App/contexts/accounts"
 import { trackError } from "~App/contexts/notifications"
+import { workers } from "~Workers/worker-controller"
 import { useAccountStatus } from "../hooks/useAccountStatus"
-import { useNetWorker } from "../hooks/workers"
 import { ActionButton } from "./DialogActions"
 
 type AccountRef = Pick<Account, "accountID" | "testnet">
@@ -15,14 +15,13 @@ type AccountRef = Pick<Account, "accountID" | "testnet">
 export function useBlockedReason({ accountID, testnet }: AccountRef): string | undefined {
   const { confirmed } = useAccountStatus(accountID, testnet)
   const isConfirmedRef = React.useRef(confirmed)
-  const netWorker = useNetWorker()
   const { t } = useTranslation()
 
   React.useEffect(() => {
     if (!isConfirmedRef.current && navigator.onLine !== false) {
-      netWorker.refreshAccount(testnet, accountID).catch(trackError)
+      workers.then(({ netWorker }) => netWorker.refreshAccount(testnet, accountID)).catch(trackError)
     }
-  }, [accountID, netWorker, testnet])
+  }, [accountID, testnet])
 
   return confirmed ? undefined : t("generic.error.unconfirmed-account-error")
 }

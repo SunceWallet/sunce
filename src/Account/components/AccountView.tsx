@@ -27,7 +27,6 @@ import * as routes from "~App/routes"
 import { warningColor, FullscreenDialogTransition } from "~App/theme"
 import { useLiveAccountData } from "~Generic/hooks/stellar-subscriptions"
 import { useClipboard, useIsMobile, useRouter } from "~Generic/hooks/userinterface"
-import { useNetWorker } from "~Generic/hooks/workers"
 import { getLastArgumentFromURL } from "~Generic/lib/url"
 import { matchesRoute, matchesRouteWithParams } from "~Generic/lib/routes"
 import { InlineErrorBoundary, HideOnError } from "~Generic/components/ErrorBoundaries"
@@ -38,6 +37,7 @@ import { isStellarUri, parseStellarUri, StellarUriType } from "@suncewallet/stel
 import { isPublicKey, isStellarAddress } from "~Generic/lib/stellar-address"
 import QRImportDialog from "~Generic/components/QRImport"
 import { isWalletConnectURI } from "~WalletConnect/lib/stellar"
+import { workers } from "~Workers/worker-controller"
 
 const modules = {
   AssetDetailsDialog: import("../../Assets/components/AssetDetailsDialog"),
@@ -128,7 +128,6 @@ interface AccountPageContentProps {
 
 const AccountPageContent = React.memo(function AccountPageContent(props: AccountPageContentProps) {
   const isSmallScreen = useIsMobile()
-  const netWorker = useNetWorker()
   const router = useRouter()
   const { t } = useTranslation()
   const { renameAccount } = React.useContext(AccountsContext)
@@ -147,10 +146,14 @@ const AccountPageContent = React.memo(function AccountPageContent(props: Account
 
   React.useEffect(() => {
     if (visibleAccountID) {
-      netWorker.setVisibleAccount(props.testnet, visibleAccountID).catch(trackError)
-      return () => void netWorker.setVisibleAccount(props.testnet, null).catch(trackError)
+      // Without suspending, as saved data can be shown before the worker has started
+      const setVisible = (accountID: string | null) =>
+        workers.then(({ netWorker }) => netWorker.setVisibleAccount(props.testnet, accountID)).catch(trackError)
+
+      setVisible(visibleAccountID)
+      return () => void setVisible(null)
     }
-  }, [netWorker, props.testnet, visibleAccountID])
+  }, [props.testnet, visibleAccountID])
 
   const showAccountCreation =
     matchesRoute(router.location.pathname, routes.createAccount(props.testnet), false) ||

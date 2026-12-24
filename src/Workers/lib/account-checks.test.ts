@@ -210,15 +210,24 @@ test("an account that does not exist is noticed, sooner if it is visible", async
   const visible = watch("GA")
   const hidden = watch("GB")
   await settle(2 * MINUTE)
-  expect([visible, hidden, streams]).toEqual([[], [], []])
+  // Once, as the UI may show what was saved before the account was removed
+  expect([visible, hidden, streams]).toEqual([[{ type: "refresh" }], [{ type: "refresh" }], []])
 
   network.GA = [effect(5, 1, "account_created")]
   network.GB = [effect(5, 1, "account_created")]
   await settle(5000)
-  expect(visible).toEqual([{ type: "effects", effects: network.GA, ledger: 5 }])
+  expect(visible.slice(1)).toEqual([{ type: "effects", effects: network.GA, ledger: 5 }])
   expect(openStreams()).toEqual(["GA"])
   await settle(MINUTE)
-  expect(hidden).toEqual([{ type: "effects", effects: network.GB, ledger: 5 }])
+  expect(hidden.slice(1)).toEqual([{ type: "effects", effects: network.GB, ledger: 5 }])
+})
+
+test("who watches a missing account later is told to look, too", async () => {
+  watch("GA")
+  await settle()
+  const events = watch("GA")
+  await settle()
+  expect(events).toEqual([{ type: "refresh" }])
 })
 
 test("an account whose effects are gone counts as existing", async () => {

@@ -37,3 +37,16 @@ export const createEmptyAccountData = (accountID: string): AccountData => ({
     high_threshold: 0
   }
 })
+
+/** What the screens use, from what the server or a snapshot says. `null` if the account does not exist */
+export function prepareAccountData(accountID: string, account: Horizon.AccountResponse | null): AccountData {
+  return account
+    ? {
+        ...account,
+        balances: account.balances.filter(
+          (balance): balance is BalanceLine => balance.asset_type !== "liquidity_pool_shares"
+        ),
+        data_attr: account.data
+      }
+    : createEmptyAccountData(accountID)
+}

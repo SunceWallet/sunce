@@ -80,7 +80,7 @@ describe("live updates", () => {
 
   test("a new effect refreshes account, transactions and orders once each, and nothing else does", async () => {
     const seen: Record<string, unknown[]> = { account: [], effects: [], offers: [], transactions: [] }
-    subscribeToAccount(true, "GABC").subscribe(value => seen.account.push(value))
+    subscribeToAccount(true, "GABC").subscribe(value => seen.account.push(value.account))
     subscribeToAccountEffects(true, "GABC").subscribe(value => seen.effects.push(value))
     subscribeToAccountTransactions(true, "GABC").subscribe(value => seen.transactions.push(value))
     subscribeToOpenOrders(true, "GABC").subscribe(value => seen.offers.push(value))
@@ -123,6 +123,31 @@ describe("live updates", () => {
     answers.transactions = answer
     expect(seen).toEqual(["1", "2", "3"])
     expect(urls.map(query => query.get("cursor"))).toEqual([null, cursor])
+  })
+
+  test("a missing account is reported once at first, but not if a server is just behind later", async () => {
+    const { fetch } = globalThis
+    let isMissing = true
+    vi.stubGlobal("fetch", async (url: string) =>
+      isMissing && url.includes("/accounts/")
+        ? new Response("{}", { status: 404, headers: { "Content-Type": "application/json" } })
+        : fetch(url)
+    )
+    const accounts: unknown[] = []
+    const offers: unknown[] = []
+    subscribeToAccount(true, "GABC").subscribe(value => accounts.push(value.account))
+    subscribeToOpenOrders(true, "GABC").subscribe(value => offers.push(value))
+    await vi.advanceTimersByTimeAsync(3 * MINUTE)
+    expect([accounts, offers]).toEqual([[null], [[]]])
+
+    isMissing = false
+    await vi.advanceTimersByTimeAsync(MINUTE)
+    expect(accounts[1]).toMatchObject({ account_id: "GABC" })
+    isMissing = true
+    ledger = 2
+    await vi.advanceTimersByTimeAsync(3 * MINUTE)
+    expect(accounts).toHaveLength(2)
+    expect(offers).toHaveLength(2)
   })
 
   test("a reset ends the retries of a failed refresh", async () => {

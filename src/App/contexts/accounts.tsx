@@ -1,5 +1,6 @@
 import React from "react"
 import { Keypair, Transaction } from "@stellar/stellar-sdk"
+import { restoreSnapshots } from "~Generic/hooks/saved-account-data"
 import { CustomError, WrongPasswordError } from "~Generic/lib/errors"
 import getKeyStore, { KeyStoreAPI } from "~Platform/key-store"
 import { deleteCachedData, updateSavedAccounts } from "../lib/account-data"
@@ -167,6 +168,8 @@ export function AccountsProvider(props: Props) {
         .getKeyIDs()
         .then(async keyIDs => {
           const loadedAccounts = await Promise.all(keyIDs.map(keyID => createAccountInstance(keyStore, keyID)))
+          // First, so that every screen that needs an account finds or waits for its saved data
+          restoreSnapshots(loadedAccounts.filter(account => !account.testnet).map(account => account.accountID))
           setAccounts(loadedAccounts)
           setNetworkSwitch(getInitialNetwork(loadedAccounts))
         })
