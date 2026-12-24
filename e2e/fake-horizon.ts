@@ -10,6 +10,7 @@ import {
   HistoryRecord,
   Ledger,
   liabilities,
+  NewTransaction,
   Offer,
   subentryCount
 } from "./ledger"
@@ -33,6 +34,8 @@ export interface FakeHorizon {
   addAccount(account: { id: string; balance: string; signers?: string[]; offers?: number; testnet?: boolean }): void
   /** Adds transactions with envelopes, effects and paging tokens, and updates balances */
   addPayments(accountID: string, payments: { amount: string; from?: string; pathPayment?: boolean }[]): string[] // hashes
+  /** Adds any other transaction, and the trades it causes. Orders are only filled by this. Returns its hash */
+  addTransaction(transaction: NewTransaction): string
   /** The ledger a transaction is in, for use with setElderLedger */
   ledgerOf(hash: string): number
   /** The paths of those that are open right now */
@@ -290,6 +293,14 @@ export class FakeHorizonServers implements FakeHorizon {
     const hashes = payments.map(payment => network.addPayment(accountID, payment))
     this.updateStreams()
     return hashes
+  }
+
+  addTransaction(transaction: NewTransaction) {
+    const accountID = transaction.from || transaction.fills?.[0]?.owner
+    const network = accountID && this.testnet.latest.accounts.has(accountID) ? this.testnet : this.mainnet
+    const hash = network.addTransaction(transaction)
+    this.updateStreams()
+    return hash
   }
 
   ledgerOf(hash: string): number {
