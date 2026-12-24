@@ -35,6 +35,8 @@ export interface FakeHorizon {
   addPayments(accountID: string, payments: { amount: string; from?: string; pathPayment?: boolean }[]): string[] // hashes
   /** The ledger a transaction is in, for use with setElderLedger */
   ledgerOf(hash: string): number
+  /** The paths of those that are open right now */
+  openStreams(): string[]
   requests: { at: number; server: ServerName; method: string; path: string; query: URLSearchParams; stream: boolean }[]
   submitted: { hash: string; envelopeXdr: string; server: ServerName; applied: boolean }[]
 }
@@ -52,6 +54,7 @@ const IDLE_STREAM_TIMEOUT = 10_000
 
 interface Stream {
   server: ServerName
+  path: string
   res: Response
   lastEventAt: number
   read(): { id?: string; data: any }[]
@@ -295,6 +298,10 @@ export class FakeHorizonServers implements FakeHorizon {
     return record.ledger
   }
 
+  openStreams() {
+    return Array.from(this.streams, ({ path }) => path)
+  }
+
   private view(server: ServerName, network: Ledger): View {
     network.closeOverdue()
     const newest = network.latest.sequence - this.lags[server]
@@ -514,7 +521,7 @@ export class FakeHorizonServers implements FakeHorizon {
       return false
     }
 
-    const stream: Stream = { server, res, read, lastEventAt: Date.now() }
+    const stream: Stream = { server, path, res, read, lastEventAt: Date.now() }
     startEventStream(res, headers)
     this.streams.add(stream)
     res.on("close", () => this.streams.delete(stream))

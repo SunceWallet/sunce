@@ -1,25 +1,22 @@
 import DebugLogger from "debug"
-import throttle from "lodash.throttle"
-import { filter, flatMap, map, merge, multicast, Observable } from "observable-fns"
+import { filter, flatMap, multicast, Observable } from "observable-fns"
 import qs from "qs"
 import { Asset, Horizon } from "@stellar/stellar-sdk"
 import pkg from "../../../package.json"
-import { Cancellation, CustomError } from "~Generic/lib/errors"
+import { CustomError } from "~Generic/lib/errors"
 import { horizonProbeAccountID, resolveHorizonEndpointURL } from "~Generic/lib/horizon-servers"
 import { parseAssetID } from "~Generic/lib/stellar"
+import { createAccountChecks } from "../lib/account-checks"
 import { createReconnectingSSE } from "../lib/event-source"
 import { horizonClient, HorizonReply, HorizonServers } from "../lib/horizon-client"
 import { parseJSONResponse } from "../lib/rest"
-import { resetSubscriptions, subscribeToUpdatesAndPoll } from "../lib/subscription"
-import { ServiceID } from "./errors"
+import { createRefresher, resetSubscriptions, subscribeToUpdatesAndPoll } from "../lib/subscription"
+import { raiseConnectionError, ServiceID } from "./errors"
 import {
   accountDataUpdates,
   offerUpdates,
   optimisticallyUpdateAccountData,
-  optimisticallyUpdateOffers,
-  removeStaleOptimisticUpdates,
-  type OptimisticAccountUpdate,
-  type OptimisticOfferUpdate
+  removeStaleOptimisticUpdates
 } from "./optimistic-updates/index"
 import { AssetRecord } from "stellar-sdk/lib/types/assets"
 
@@ -78,8 +75,8 @@ const orderbookSubscriptionCache = new Map<string, Observable<Horizon.ServerApi.
 const ordersSubscriptionCache = new Map<string, Observable<Horizon.ServerApi.OfferRecord[]>>()
 const transactionsSubscriptionCache = new Map<string, Observable<Horizon.HorizonApi.TransactionResponse>>()
 
-const accountDataCache = new Map<string, Horizon.AccountResponse | null>()
-const accountDataWaitingCache = new Map<string, ReturnType<typeof waitForAccountDataUncached>>()
+const ISSUED_ASSETS_LIFETIME = 60 * 60_000
+const issuedAssetsCache = new Map<string, { assets: Promise<AssetRecord[]>; expiresAt: number; sequence: string }>()
 
 const identification = {
   "X-Client-Name": "Sunce",
@@ -130,152 +127,49 @@ export function configureHorizon(servers: HorizonServers) {
 export function resetAllSubscriptions() {
   debugSubscriptionReset(`Resetting all active subscriptions…`)
 
-  accountDataCache.clear()
   accountSubscriptionCache.clear()
   effectsSubscriptionCache.clear()
   orderbookSubscriptionCache.clear()
   ordersSubscriptionCache.clear()
   transactionsSubscriptionCache.clear()
+  issuedAssetsCache.clear()
+  accountChecks.reset()
   resetSubscriptions()
 }
 
-async function waitForAccountDataUncached(testnet: boolean, accountID: string, shouldCancel?: () => boolean) {
-  const debug = DebugLogger(`net-worker:wait-for-account:${accountID}`)
-
-  let accountData = null
-  let initialFetchFailed = false
-
-  for (let interval = 2500; ; interval = Math.min(interval * 1.05, 5000)) {
-    if (shouldCancel && shouldCancel()) {
-      debug(`Received signal to cancel waiting for account to be created`)
-      throw Cancellation("Stopping to wait for account to become present in network.")
+const accountChecks = createAccountChecks({
+  accountExists: async (testnet, accountID) => Boolean((await requestAccount(testnet, accountID)).data),
+  fetchEffects,
+  onConnectionError: (testnet, error) => void raiseConnectionError(error, getServiceID(testnet)),
+  openStream(testnet, accountID, { getCursor, onEffect, onError }) {
+    const createURL = (horizonURL: string) => {
+      const query = { ...identification, cursor: getCursor() || "now" }
+      return String(resolveHorizonEndpointURL(horizonURL, `accounts/${accountID}/effects?${qs.stringify(query)}`))
     }
-
-    const { response } = await horizonClient.request(testnet, `accounts/${accountID}?${qs.stringify(identification)}`)
-
-    if (response.status === 200) {
-      accountData = await parseJSONResponse<Horizon.AccountResponse>(response)
-      break
-    } else if (response.status === 404) {
-      initialFetchFailed = true
-      await delay(interval)
-    } else {
-      throw CustomError("RequestFailedError", `Request to ${response.url} failed with status ${response.status}`, {
-        target: response.url,
-        status: response.status
-      })
-    }
-  }
-
-  debug(`Successfully fetched account meta data. ${initialFetchFailed ? "Had to wait." : ""}`)
-
-  return {
-    accountData,
-    initialFetchFailed
-  }
-}
-
-async function waitForAccountData(testnet: boolean, accountID: string, shouldCancel?: () => boolean) {
-  // Cache promise to make sure we don't poll the same account twice simultaneously
-  const cacheKey = createAccountCacheKey(testnet, accountID)
-  const pending = accountDataWaitingCache.get(cacheKey)
-
-  if (pending) {
-    return pending
-  } else {
-    const justStarted = waitForAccountDataUncached(testnet, accountID, shouldCancel)
-    accountDataWaitingCache.set(cacheKey, justStarted)
-    justStarted.then(
-      () => accountDataWaitingCache.delete(cacheKey),
-      () => accountDataWaitingCache.delete(cacheKey)
+    return createReconnectingSSE(
+      { testnet, createURL, getCursor },
+      { onMessage: message => onEffect(JSON.parse(message.data)), onUnexpectedError: onError }
     )
-    return justStarted
   }
+})
+
+/** Which account has a stream. null: none */
+export function setVisibleAccount(testnet: boolean, accountID: string | null): void {
+  accountChecks.setVisible(testnet, accountID)
 }
+
+/** After each successful check, changed or not, and after each successful account fetch */
+export const subscribeToAccountChecks = () => accountChecks.checks()
 
 function subscribeToAccountEffectsUncached(testnet: boolean, accountID: string) {
-  const debug = DebugLogger(`net-worker:subscriptions:account-effects:${accountID}`)
-  const serviceID = getServiceID(testnet)
-
-  let latestCursor: string | undefined
-  let latestEffectCreatedAt: string | undefined
-
-  return subscribeToUpdatesAndPoll<Horizon.ServerApi.EffectRecord>(
-    {
-      async applyUpdate(update) {
-        debug(`Received new effect:`, update)
-        latestCursor = update.paging_token
-        latestEffectCreatedAt = update.created_at
-        return update
-      },
-      async fetchUpdate(streamedUpdate) {
-        if (streamedUpdate) {
-          return streamedUpdate
-        } else {
-          const effect = await fetchLatestAccountEffect(testnet, accountID)
-          return effect || undefined
+  return multicast(
+    accountChecks.watch(testnet, accountID).pipe(
+      flatMap(async function*(event): AsyncIterableIterator<Horizon.ServerApi.EffectRecord> {
+        if (event.type === "effects") {
+          yield* event.effects
         }
-      },
-      async init() {
-        debug(`Subscribing to account effects…`)
-        let effect = await fetchLatestAccountEffect(testnet, accountID)
-
-        if (!effect) {
-          debug(`Waiting for account to be created on the network…`)
-          await waitForAccountData(testnet, accountID)
-          effect = await fetchLatestAccountEffect(testnet, accountID)
-        }
-
-        latestCursor = effect ? effect.paging_token : latestCursor
-        latestEffectCreatedAt = effect ? effect.created_at : latestEffectCreatedAt
-
-        return effect || undefined
-      },
-      shouldApplyUpdate(update) {
-        return (
-          !latestEffectCreatedAt || (update.created_at >= latestEffectCreatedAt && update.paging_token !== latestCursor)
-        )
-      },
-      subscribeToUpdates() {
-        const createURL = (horizonURL: string) => {
-          const query = {
-            ...identification,
-            cursor: latestCursor || "now"
-          }
-          return String(resolveHorizonEndpointURL(horizonURL, `accounts/${accountID}/effects?${qs.stringify(query)}`))
-        }
-
-        return multicast(
-          new Observable<Horizon.ServerApi.EffectRecord>(observer =>
-            createReconnectingSSE(
-              { testnet, createURL, getCursor: () => latestCursor },
-              {
-                onMessage(message) {
-                  const effect: Horizon.ServerApi.EffectRecord = JSON.parse(message.data)
-
-                  // Don't update latestCursor cursor here – if we do it too early it might cause
-                  // shouldApplyUpdate() to return false, since it compares the new effect with itself
-                  observer.next(effect)
-
-                  if (effect.type === "account_removed" && effect.account === accountID) {
-                    debug(`Closing subscription as account has been merged.`)
-                    observer.complete()
-                  }
-                },
-                onUnexpectedError(error) {
-                  debug(`Unexpected error:`, error)
-                  observer.error(error)
-                }
-              }
-            )
-          )
-        )
-      }
-    },
-    serviceID,
-    {
-      retryFetchOnNoUpdate: false
-    }
+      })
+    )
   )
 }
 
@@ -285,157 +179,110 @@ export const subscribeToAccountEffects = cachify(
   createAccountCacheKey
 )
 
-function subscribeToAccountUncached(testnet: boolean, accountID: string) {
-  const debug = DebugLogger(`net-worker:subscriptions:account:${accountID}`)
-  const serviceID = getServiceID(testnet)
+interface LiveDataSource<T> {
+  /** `undefined` if the account does not exist */
+  fetch(): Promise<{ data: T | undefined; ledger?: number }>
+  /** Equal for data without a difference that matters */
+  getRevision(data: T): string
+  /** Own transactions whose effects do not tell everything */
+  ownUpdates: Observable<{ effectsAccountID: string; testnet: boolean }>[]
+}
 
-  let latestSnapshot: string | undefined
+function subscribeToLiveData<T>(testnet: boolean, accountID: string, source: LiveDataSource<T>) {
+  return multicast(
+    new Observable<T>(observer => {
+      let revision: string | undefined
 
-  const cacheKey = createAccountCacheKey(testnet, accountID)
-  const createSnapshot = (accountData: Horizon.AccountResponse) =>
-    JSON.stringify([accountData.sequence, accountData.balances])
+      const refresher = createRefresher(async () => {
+        const { data, ledger } = await source.fetch()
+        const changed = data !== undefined && source.getRevision(data) !== revision
 
-  return subscribeToUpdatesAndPoll<Horizon.AccountResponse | null>(
-    {
-      async applyUpdate(update) {
-        if (update) {
-          debug(`Received account meta data update:`, update)
-          accountDataCache.set(cacheKey, update)
-          latestSnapshot = createSnapshot(update)
+        if (data !== undefined && changed) {
+          revision = source.getRevision(data)
+          observer.next(data)
         }
-        return update
-      },
-      async fetchUpdate() {
-        debug(`Fetching update…`)
-        const accountData = await fetchAccountData(testnet, accountID)
-        return accountData || undefined
-      },
-      async init() {
-        debug(`Subscribing to account meta data updates…`)
-        const lastKnownAccountData = accountDataCache.get(cacheKey)
+        return { changed, ledger }
+      })
+      const events = accountChecks.watch(testnet, accountID).subscribe({
+        next: event => refresher.request(event.type === "effects" ? { ledger: event.ledger } : {}),
+        complete: () => observer.complete()
+      })
+      const ownUpdates = source.ownUpdates.map(updates =>
+        updates
+          .pipe(filter(update => update.effectsAccountID === accountID && update.testnet === testnet))
+          .subscribe(() => refresher.request({ untilChanged: true }))
+      )
 
-        if (lastKnownAccountData) {
-          latestSnapshot = createSnapshot(lastKnownAccountData)
-          return lastKnownAccountData
-        } else {
-          const { accountData: initialAccountData } = await waitForAccountData(testnet, accountID)
-
-          accountDataCache.set(cacheKey, initialAccountData)
-          // Don't set `latestSnapshot` yet or the value will initially not be emitted
-
-          return initialAccountData
-        }
-      },
-      shouldApplyUpdate(update) {
-        return Boolean(update && (!latestSnapshot || createSnapshot(update) !== latestSnapshot))
-      },
-      subscribeToUpdates() {
-        const handleNewOptimisticUpdate = (newOptimisticUpdate: OptimisticAccountUpdate) => {
-          const accountData = accountDataCache.get(cacheKey)
-
-          if (newOptimisticUpdate.effectsAccountID === accountID && newOptimisticUpdate.testnet === testnet) {
-            return accountData ? optimisticallyUpdateAccountData(testnet, accountData) : accountData
-          } else {
-            return accountData
-          }
-        }
-        const handleNewOfferUpdate = (newOptimisticUpdate: OptimisticOfferUpdate) => {
-          return newOptimisticUpdate.effectsAccountID === accountID && newOptimisticUpdate.testnet === testnet
-            ? fetchAccountData(testnet, accountID, 20)
-            : undefined
-        }
-        return merge(
-          // Update whenever we receive an account effect push notification
-          subscribeToAccountEffects(testnet, accountID).pipe(map(() => fetchAccountData(testnet, accountID))),
-          // Update on new optimistic updates
-          accountDataUpdates.observe().pipe(
-            map(handleNewOptimisticUpdate),
-            filter(accountData => Boolean(accountData))
-          ),
-          // Order creation/cancellation changes liabilities, but account effects for
-          // those operations are unreliable. Refresh account data after local offer updates.
-          offerUpdates.observe().pipe(
-            map(handleNewOfferUpdate),
-            filter(accountData => Boolean(accountData))
-          ),
-          // Initially fetch data with a delay to make sure we don't miss anything
-          Observable.from([0]).pipe(
-            map(async () => {
-              await delay(1000)
-              return fetchAccountData(testnet, accountID)
-            })
-          )
-        )
+      return () => {
+        events.unsubscribe()
+        ownUpdates.forEach(subscription => subscription.unsubscribe())
+        refresher.stop()
       }
-    },
-    serviceID
+    })
   )
+}
+
+function subscribeToAccountUncached(testnet: boolean, accountID: string) {
+  return subscribeToLiveData<Horizon.AccountResponse>(testnet, accountID, {
+    fetch: () => requestAccountData(testnet, accountID),
+    getRevision: account => JSON.stringify([account.sequence, account.balances]),
+    // Creating or cancelling an order changes the liabilities, but has no effects
+    ownUpdates: [accountDataUpdates.observe(), offerUpdates.observe()]
+  })
 }
 
 export const subscribeToAccount = cachify(accountSubscriptionCache, subscribeToAccountUncached, createAccountCacheKey)
 
 function subscribeToAccountTransactionsUncached(testnet: boolean, accountID: string) {
   const debug = DebugLogger(`net-worker:subscriptions:account-transactions:${accountID}`)
-
-  let latestCursor: string | undefined
-
-  const fetchInitial = async () => {
-    const page = await fetchAccountTransactions(testnet, accountID, {
-      limit: 1,
-      order: "desc"
-    })
-    const latestTxs = page._embedded.records
-
-    if (latestTxs.length > 0) {
-      latestCursor = latestTxs[0].paging_token
-    }
-  }
-
-  const fetchLatestTxs = throttle(
-    async () => {
-      debug(`Fetching latest transactions…`)
-
-      if (latestCursor) {
-        const page = await fetchAccountTransactions(testnet, accountID, { cursor: latestCursor, limit: 10 })
-        return [page, "asc"] as const
-      } else {
-        const page = await fetchAccountTransactions(testnet, accountID, { limit: 10, order: "desc" })
-        return [page, "desc"] as const
-      }
-    },
-    200,
-    { leading: true, trailing: true }
-  )
-
-  debug(`Subscribing to account's transactions…`)
-
-  fetchInitial().catch(error => {
-    // tslint:disable-next-line no-console
-    console.error(error)
-  })
+  const limit = 50
 
   return multicast(
-    subscribeToAccountEffects(testnet, accountID).pipe(
-      flatMap(async function*(): AsyncIterableIterator<Horizon.HorizonApi.TransactionResponse> {
-        for (let i = 0; i < 3; i++) {
-          const [page, order] = await fetchLatestTxs()
-          const newTxs = order === "asc" ? page._embedded.records : page._embedded.records.reverse()
+    new Observable<Horizon.HorizonApi.TransactionResponse>(observer => {
+      let latestCursor: string | undefined
+      let isFirst = true
 
-          yield* newTxs
+      const refresher = createRefresher(async () => {
+        let changed = false
 
-          if (newTxs.length > 0) {
-            debug(`Received new transactions:`, newTxs)
+        for (;;) {
+          // Everything older is in the history that the UI has loaded itself
+          const options: FetchTransactionsOptions = latestCursor
+            ? { cursor: latestCursor, limit }
+            : { limit: isFirst ? 1 : 10, order: "desc" }
+          const { ledger, page } = await requestAccountTransactions(testnet, accountID, { ...options, emptyOn404: true })
+          const { records } = page._embedded
+          const transactions = options.order === "desc" ? records.slice().reverse() : records
 
-            const latestTx = newTxs[newTxs.length - 1]
-            latestCursor = latestTx.paging_token
+          isFirst = false
+          transactions.forEach(transaction => {
+            debug(`Received new transaction:`, transaction)
+            latestCursor = transaction.paging_token
+            changed = true
+            observer.next(transaction)
+          })
+          if (options.order === "desc" || records.length < limit) {
+            return { changed, ledger }
           }
-
-          // There might be race conditions between the different horizon endpoints
-          // Wait 350ms, then fetch again, in case the previous fetch didn't return the latest txs yet
-          await delay(350)
         }
       })
-    )
+      const events = accountChecks.watch(testnet, accountID).subscribe({
+        next: event => {
+          if (event.type === "effects") {
+            refresher.request({ ledger: event.ledger })
+          } else if (isFirst) {
+            // To know where new ones start
+            refresher.request()
+          }
+        },
+        complete: () => observer.complete()
+      })
+
+      return () => {
+        events.unsubscribe()
+        refresher.stop()
+      }
+    })
   )
 }
 
@@ -446,61 +293,22 @@ export const subscribeToAccountTransactions = cachify(
 )
 
 function subscribeToOpenOrdersUncached(testnet: boolean, accountID: string) {
-  const debug = DebugLogger(`net-worker:subscriptions:account-orders:${accountID}`)
-  const serviceID = getServiceID(testnet)
+  return subscribeToLiveData<Horizon.ServerApi.OfferRecord[]>(testnet, accountID, {
+    async fetch() {
+      // All of them, as otherwise deleted ones could not be noticed
+      const { response, ledger } = await requestOpenOrders(testnet, accountID, { order: "desc" })
 
-  let latestSet: Horizon.ServerApi.OfferRecord[] = []
-
-  // An updated or partially filled offer keeps its ID and paging token, only `last_modified_ledger` changes
-  const getRevision = (offers: Horizon.ServerApi.OfferRecord[]) =>
-    offers.map(offer => `${offer.id}:${offer.last_modified_ledger}`).join()
-
-  const fetchUpdate = async () => {
-    debug(`Fetching account's open orders…`)
-
-    // Don't use latest cursor as we want to fetch all open orders
-    // (otherwise we could not handle order deletions)
-    const page = await fetchAccountOpenOrders(testnet, accountID, { order: "desc" })
-    return page._embedded.records
-  }
-
-  return subscribeToUpdatesAndPoll<Horizon.ServerApi.OfferRecord[]>(
-    {
-      async applyUpdate(update) {
-        debug(`Received updated open orders:`, update)
-
-        latestSet = update
-        return update
-      },
-      fetchUpdate,
-      async init() {
-        debug(`Subscribing to open orders…`)
-        const records = await fetchUpdate()
-
-        latestSet = records
-        return records
-      },
-      shouldApplyUpdate(update) {
-        return getRevision(update) !== getRevision(latestSet)
-      },
-      subscribeToUpdates() {
-        const handleNewOptimisticUpdate = (newOptimisticUpdate: OptimisticOfferUpdate) => {
-          return newOptimisticUpdate.effectsAccountID === accountID && newOptimisticUpdate.testnet === testnet
-            ? optimisticallyUpdateOffers(testnet, accountID, latestSet)
-            : latestSet
-        }
-        // We somewhat rely on the optimistic updates as a trigger to fetch
-        // actual on-ledger data as the open orders SSE stream turns out to be
-        // unreliable and the account effects stream only indicates a trade
-        // happening, not the creation/cancellation of one
-        return merge(
-          subscribeToAccountEffects(testnet, accountID).pipe(map(() => fetchUpdate())),
-          offerUpdates.observe().pipe(map(handleNewOptimisticUpdate))
-        )
+      if (response.status === 404) {
+        return { data: undefined }
       }
+      const page = await parseJSONResponse<CollectionPage<Horizon.ServerApi.OfferRecord>>(response)
+      return { data: page._embedded.records, ledger }
     },
-    serviceID
-  )
+    // An updated or partially filled offer keeps its ID and paging token, only `last_modified_ledger` changes
+    getRevision: offers => offers.map(offer => `${offer.id}:${offer.last_modified_ledger}`).join(),
+    // Creating or cancelling an order has no effects
+    ownUpdates: [offerUpdates.observe()]
+  })
 }
 
 export const subscribeToOpenOrders = cachify(
@@ -635,47 +443,79 @@ export interface PaginationOptions {
   order?: "asc" | "desc"
 }
 
+type AccountDataResponse = Horizon.AccountResponse & { home_domain?: string | undefined }
+
+async function requestAccount(testnet: boolean, accountID: string, priority: number = 2) {
+  const { ledger, response } = await horizonClient.request(
+    testnet,
+    `accounts/${accountID}?${qs.stringify(identification)}`,
+    { priority }
+  )
+
+  return response.status === 404
+    ? { data: undefined }
+    : { data: await parseJSONResponse<AccountDataResponse>(response), ledger }
+}
+
+/** At most once an hour, and after each transaction of the account, as only those have a new sequence number */
+function getIssuedAssets(testnet: boolean, accountID: string, sequence: string): Promise<AssetRecord[]> {
+  const cacheKey = createAccountCacheKey(testnet, accountID)
+  const cached = issuedAssetsCache.get(cacheKey)
+
+  // Older if it comes from a server that is behind
+  if (cached && Date.now() < cached.expiresAt && BigInt(sequence) <= BigInt(cached.sequence)) {
+    return cached.assets
+  }
+
+  const assets = fetchIssuedAssetsData(testnet, accountID).then(page => page._embedded.records)
+  const entry = { assets, expiresAt: Date.now() + ISSUED_ASSETS_LIFETIME, sequence }
+  issuedAssetsCache.set(cacheKey, entry)
+  assets.catch(() => issuedAssetsCache.get(cacheKey) === entry && issuedAssetsCache.delete(cacheKey))
+  return assets
+}
+
+async function requestAccountData(
+  testnet: boolean,
+  accountID: string,
+  priority: number = 2,
+  skipIssuedAssets = false
+): Promise<{ data: AccountDataResponse | undefined; ledger?: number }> {
+  const { data: accountData, ledger } = await requestAccount(testnet, accountID, priority)
+
+  if (accountData && !skipIssuedAssets) {
+    const issuedAssets = (await getIssuedAssets(testnet, accountID, accountData.sequence)).map(a => ({
+      balance: "0",
+      limit: "0",
+      asset_type: a.asset_type as any, // TODO: possible to resolve?
+      asset_code: a.asset_code,
+      asset_issuer: a.asset_issuer,
+      buying_liabilities: "0",
+      selling_liabilities: "0",
+      last_modified_ledger: "",
+      is_authorized: true,
+      is_authorized_to_maintain_liabilities: true,
+      is_clawback_enabled: a.flags.auth_clawback_enabled
+    }))
+    // FIXME: Add support for liquidity pools
+    // Remove liquidity pools from account data
+    // Add self-issued assets
+    accountData.balances = [
+      ...accountData.balances.filter(b => b.asset_type !== "liquidity_pool_shares"),
+      ...issuedAssets
+    ]
+  }
+
+  accountChecks.reportCheck(testnet, accountID)
+  return { data: accountData && optimisticallyUpdateAccountData(testnet, accountData), ledger }
+}
+
 export async function fetchAccountData(
   testnet: boolean,
   accountID: string,
   priority: number = 2,
   skipIssuedAssets = false
-): Promise<(Horizon.AccountResponse & { home_domain?: string | undefined }) | null> {
-  const { response } = await horizonClient.request(testnet, `accounts/${accountID}?${qs.stringify(identification)}`, {
-    priority
-  })
-
-  if (response.status === 404) {
-    return null
-  }
-
-  const accountData = await parseJSONResponse<Horizon.AccountResponse & { home_domain: string | undefined }>(response)
-
-  if (skipIssuedAssets) {
-    return optimisticallyUpdateAccountData(testnet, accountData)
-  }
-
-  const issuedAssets = (await fetchIssuedAssetsData(testnet, accountID))._embedded.records.map((a: AssetRecord) => ({
-    balance: "0",
-    limit: "0",
-    asset_type: a.asset_type as any, // TODO: possible to resolve?
-    asset_code: a.asset_code,
-    asset_issuer: a.asset_issuer,
-    buying_liabilities: "0",
-    selling_liabilities: "0",
-    last_modified_ledger: "",
-    is_authorized: true,
-    is_authorized_to_maintain_liabilities: true,
-    is_clawback_enabled: a.flags.auth_clawback_enabled
-  }))
-  // FIXME: Add support for liquidity pools
-  // Remove liquidity pools from account data
-  // Add self-issued assets
-  accountData.balances = [
-    ...accountData.balances.filter(b => b.asset_type !== "liquidity_pool_shares"),
-    ...issuedAssets
-  ]
-  return optimisticallyUpdateAccountData(testnet, accountData)
+): Promise<AccountDataResponse | null> {
+  return (await requestAccountData(testnet, accountID, priority, skipIssuedAssets)).data || null
 }
 
 function createEmptyPage(url: string): CollectionPage<never> {
@@ -706,15 +546,15 @@ export async function fetchIssuedAssetsData(
   return parseJSONResponse<CollectionPage<AssetRecord>>(response)
 }
 
-export async function fetchLatestAccountEffect(testnet: boolean, accountID: string) {
+/** Only the latest one without a cursor, otherwise those after it, oldest first. `null` if there is no such account */
+async function fetchEffects(testnet: boolean, accountID: string, cursor?: string) {
   const { response } = await horizonClient.request(
     testnet,
     `accounts/${accountID}/effects?${qs.stringify({
       ...identification,
-      limit: 1,
-      order: "desc"
+      ...(cursor ? { cursor, limit: 200, order: "asc" } : { limit: 1, order: "desc" })
     })}`,
-    { priority: 2 }
+    { cursor, priority: 2 }
   )
 
   if (response.status === 404) {
@@ -722,7 +562,11 @@ export async function fetchLatestAccountEffect(testnet: boolean, accountID: stri
   }
 
   const page = await parseJSONResponse<CollectionPage<Horizon.ServerApi.EffectRecord>>(response)
-  return page._embedded.records[0] || null
+  return page._embedded.records
+}
+
+export async function fetchLatestAccountEffect(testnet: boolean, accountID: string) {
+  return (await fetchEffects(testnet, accountID))?.[0] || null
 }
 
 export async function fetchTransactionEffects(testnet: boolean, transactionHash: string) {
@@ -753,11 +597,11 @@ export interface TransactionsPage extends CollectionPage<Horizon.HorizonApi.Tran
   endOfHistory: boolean
 }
 
-export async function fetchAccountTransactions(
+async function requestAccountTransactions(
   testnet: boolean,
   accountID: string,
-  options: FetchTransactionsOptions = {}
-): Promise<TransactionsPage> {
+  options: FetchTransactionsOptions
+): Promise<{ ledger?: number; page: TransactionsPage }> {
   const { cursor, limit = 10, order } = options
   const path = `accounts/${accountID}/transactions?${qs.stringify({ ...identification, cursor, limit, order })}`
   let reply: HorizonReply
@@ -767,15 +611,15 @@ export async function fetchAccountTransactions(
   } catch (error) {
     if (order === "desc" && error instanceof Error && error.name === "HistoryUnavailableError") {
       // By now, every server has removed what is older than the cursor
-      return { ...createEmptyPage(path), endOfHistory: true }
+      return { page: { ...createEmptyPage(path), endOfHistory: true } }
     }
     throw error
   }
 
-  const { response, server } = reply
+  const { ledger, response, server } = reply
 
   if (response.status === 404 && options.emptyOn404) {
-    return { ...createEmptyPage(response.url), endOfHistory: true }
+    return { page: { ...createEmptyPage(response.url), endOfHistory: true } }
   }
 
   const collection = await parseJSONResponse<CollectionPage<Horizon.HorizonApi.TransactionResponse>>(response)
@@ -785,10 +629,25 @@ export async function fetchAccountTransactions(
     testnet,
     records.map(record => record.hash)
   )
-  return {
-    ...collection,
-    endOfHistory: order === "desc" && records.length < limit && (await horizonClient.isEndOfHistory(testnet, server))
-  }
+  const endOfHistory =
+    order === "desc" && records.length < limit && (await horizonClient.isEndOfHistory(testnet, server))
+  return { ledger, page: { ...collection, endOfHistory } }
+}
+
+export async function fetchAccountTransactions(
+  testnet: boolean,
+  accountID: string,
+  options: FetchTransactionsOptions = {}
+): Promise<TransactionsPage> {
+  return (await requestAccountTransactions(testnet, accountID, options)).page
+}
+
+function requestOpenOrders(testnet: boolean, accountID: string, options: PaginationOptions) {
+  return horizonClient.request(
+    testnet,
+    `accounts/${accountID}/offers?${qs.stringify({ ...identification, ...options })}`,
+    { priority: 1 }
+  )
 }
 
 export async function fetchAccountOpenOrders(
@@ -796,11 +655,7 @@ export async function fetchAccountOpenOrders(
   accountID: string,
   options: PaginationOptions = {}
 ) {
-  const { response } = await horizonClient.request(
-    testnet,
-    `accounts/${accountID}/offers?${qs.stringify({ ...identification, ...options })}`,
-    { priority: 1 }
-  )
+  const { response } = await requestOpenOrders(testnet, accountID, options)
 
   return parseJSONResponse<CollectionPage<Horizon.ServerApi.OfferRecord>>(response)
 }

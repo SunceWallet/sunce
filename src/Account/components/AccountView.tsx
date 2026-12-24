@@ -26,6 +26,7 @@ import * as routes from "~App/routes"
 import { warningColor, FullscreenDialogTransition } from "~App/theme"
 import { useLiveAccountData } from "~Generic/hooks/stellar-subscriptions"
 import { useClipboard, useIsMobile, useRouter } from "~Generic/hooks/userinterface"
+import { useNetWorker } from "~Generic/hooks/workers"
 import { getLastArgumentFromURL } from "~Generic/lib/url"
 import { matchesRoute, matchesRouteWithParams } from "~Generic/lib/routes"
 import { InlineErrorBoundary, HideOnError } from "~Generic/components/ErrorBoundaries"
@@ -126,6 +127,7 @@ interface AccountPageContentProps {
 
 const AccountPageContent = React.memo(function AccountPageContent(props: AccountPageContentProps) {
   const isSmallScreen = useIsMobile()
+  const netWorker = useNetWorker()
   const router = useRouter()
   const { t } = useTranslation()
   const { renameAccount } = React.useContext(AccountsContext)
@@ -139,6 +141,15 @@ const AccountPageContent = React.memo(function AccountPageContent(props: Account
   const { openSavedAddresses, openHiddenSenders } = React.useContext(DialogsContext)
   const { setURI } = React.useContext(TransactionRequestContext)
   const walletConnect = React.useContext(WalletConnectContext)
+
+  const visibleAccountID = props.account?.accountID
+
+  React.useEffect(() => {
+    if (visibleAccountID) {
+      netWorker.setVisibleAccount(props.testnet, visibleAccountID).catch(trackError)
+      return () => void netWorker.setVisibleAccount(props.testnet, null).catch(trackError)
+    }
+  }, [netWorker, props.testnet, visibleAccountID])
 
   const showAccountCreation =
     matchesRoute(router.location.pathname, routes.createAccount(props.testnet), false) ||

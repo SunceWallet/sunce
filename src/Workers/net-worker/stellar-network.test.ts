@@ -1,5 +1,15 @@
-import { afterEach, beforeAll, expect, test, vi } from "vitest"
-import { configureHorizon, fetchLatestAccountEffect } from "./stellar-network"
+import { afterEach, beforeAll, beforeEach, describe, expect, test, vi } from "vitest"
+import {
+  configureHorizon,
+  fetchAccountData,
+  fetchLatestAccountEffect,
+  resetAllSubscriptions,
+  subscribeToAccount,
+  subscribeToAccountChecks,
+  subscribeToAccountEffects,
+  subscribeToAccountTransactions,
+  subscribeToOpenOrders
+} from "./stellar-network"
 
 const respondWith = (body: unknown, status: number = 200) =>
   vi.stubGlobal(
@@ -23,4 +33,143 @@ test("fetchLatestAccountEffect returns null for an empty page", async () => {
 test("fetchLatestAccountEffect returns null for an unknown account", async () => {
   respondWith({ status: 404 }, 404)
   expect(await fetchLatestAccountEffect(true, "GABC")).toBe(null)
+})
+
+describe("live updates", () => {
+  const MINUTE = 60_000
+  // Later in every test, as the Horizon client is shared and remembers when it sent the last requests
+  let startedAt = Date.now()
+  let ledger: number
+  let sequence: number
+  let requests: string[]
+  const token = () => String(BigInt(ledger) * BigInt(2 ** 32))
+
+  const answers: Record<string, () => unknown> = {
+    // How far back the server's history goes
+    "": () => ({ history_elder_ledger: 1, history_latest_ledger: ledger, history_latest_ledger_closed_at: "2026-01-01" }),
+    account: () => ({ account_id: "GABC", balances: [], sequence: String(sequence) }),
+    assets: () => ({ _embedded: { records: [] } }),
+    effects: () => ({ _embedded: { records: [{ created_at: "", paging_token: `${token()}-1`, type: "trade" }] } }),
+    offers: () => ({ _embedded: { records: [{ id: "1", last_modified_ledger: ledger }] } }),
+    transactions: () => ({ _embedded: { records: [{ hash: String(ledger), paging_token: token() }] } })
+  }
+
+  beforeEach(() => {
+    vi.useFakeTimers()
+    vi.setSystemTime((startedAt += 24 * 60 * MINUTE))
+    vi.stubGlobal("self", new EventTarget())
+    ledger = 1
+    sequence = 1
+    requests = []
+    vi.stubGlobal("fetch", async (url: string) => {
+      const [, last = ""] = String(url).match(/([^/?]+)(\?|$)/) || []
+      const resource = last === "GABC" ? "account" : last
+      if (resource) requests.push(resource)
+      return new Response(JSON.stringify(answers[resource]()), {
+        headers: { "Content-Type": "application/json", "Latest-Ledger": String(ledger) }
+      })
+    })
+  })
+
+  afterEach(() => {
+    resetAllSubscriptions()
+    vi.useRealTimers()
+  })
+
+  const count = () => requests.splice(0).reduce((sum: any, name) => ({ ...sum, [name]: (sum[name] || 0) + 1 }), {})
+
+  test("a new effect refreshes account, transactions and orders once each, and nothing else does", async () => {
+    const seen: Record<string, unknown[]> = { account: [], effects: [], offers: [], transactions: [] }
+    subscribeToAccount(true, "GABC").subscribe(value => seen.account.push(value))
+    subscribeToAccountEffects(true, "GABC").subscribe(value => seen.effects.push(value))
+    subscribeToAccountTransactions(true, "GABC").subscribe(value => seen.transactions.push(value))
+    subscribeToOpenOrders(true, "GABC").subscribe(value => seen.offers.push(value))
+    await vi.advanceTimersByTimeAsync(MINUTE)
+    count()
+
+    await vi.advanceTimersByTimeAsync(5 * MINUTE)
+    expect(count()).toEqual({ effects: 5 })
+    Object.values(seen).forEach(values => expect(values).toHaveLength(1))
+
+    ledger = 2
+    sequence = 2
+    await vi.advanceTimersByTimeAsync(MINUTE)
+    // The second one asks for those since the last check
+    expect(count()).toEqual({ account: 1, assets: 1, effects: 2, offers: 1, transactions: 1 })
+    Object.values(seen).forEach(values => expect(values).toHaveLength(2))
+  })
+
+  test("no transaction is missed if the account was already watched before", async () => {
+    const urls: URLSearchParams[] = []
+    const answer = answers.transactions
+    const { fetch } = globalThis
+    vi.stubGlobal("fetch", async (url: string) => {
+      if (url.includes("/transactions")) urls.push(new URL(url).searchParams)
+      return fetch(url)
+    })
+    subscribeToAccountEffects(true, "GABC").subscribe(() => undefined)
+    await vi.advanceTimersByTimeAsync(MINUTE)
+
+    const seen: string[] = []
+    subscribeToAccountTransactions(true, "GABC").subscribe(({ hash }) => seen.push(hash))
+    await vi.advanceTimersByTimeAsync(MINUTE)
+    const cursor = token()
+
+    ledger = 3
+    answers.transactions = () => ({
+      _embedded: { records: [2, 3].map(id => ({ hash: String(id), paging_token: String(id * 2 ** 32) })) }
+    })
+    await vi.advanceTimersByTimeAsync(MINUTE)
+    answers.transactions = answer
+    expect(seen).toEqual(["1", "2", "3"])
+    expect(urls.map(query => query.get("cursor"))).toEqual([null, cursor])
+  })
+
+  test("a reset ends the retries of a failed refresh", async () => {
+    const { offers } = answers
+    answers.offers = () => {
+      throw Error("No server")
+    }
+    subscribeToOpenOrders(true, "GABC").subscribe(() => undefined)
+    await vi.advanceTimersByTimeAsync(MINUTE)
+    expect(count().offers).toBeGreaterThan(1)
+    resetAllSubscriptions()
+    await vi.advanceTimersByTimeAsync(2 * MINUTE)
+    answers.offers = offers
+    expect(count()).toEqual({})
+  })
+
+  test("issued assets are fetched once an hour, and after a transaction of the account", async () => {
+    await Promise.all([fetchAccountData(true, "GABC"), fetchAccountData(true, "GABC")])
+    await vi.advanceTimersByTimeAsync(59 * MINUTE)
+    await fetchAccountData(true, "GABC")
+    expect(count()).toEqual({ account: 3, assets: 1 })
+
+    await vi.advanceTimersByTimeAsync(MINUTE)
+    await fetchAccountData(true, "GABC")
+    expect(count()).toEqual({ account: 1, assets: 1 })
+
+    sequence = 2
+    await fetchAccountData(true, "GABC")
+    // From a server that is behind
+    sequence = 1
+    await fetchAccountData(true, "GABC")
+    expect(count()).toEqual({ account: 2, assets: 1 })
+  })
+
+  test("a failed request for issued assets is not remembered", async () => {
+    const { assets } = answers
+    answers.assets = () => ({})
+    await expect(fetchAccountData(true, "GABC")).rejects.toThrow()
+    answers.assets = assets
+    await expect(fetchAccountData(true, "GABC")).resolves.toMatchObject({ balances: [] })
+  })
+
+  test("a fetched account counts as a check", async () => {
+    const checks: unknown[] = []
+    const subscription = subscribeToAccountChecks().subscribe(check => checks.push(check))
+    await fetchAccountData(true, "GABC")
+    expect(checks).toEqual([{ accountID: "GABC", checkedAt: Date.now(), testnet: true }])
+    subscription.unsubscribe()
+  })
 })

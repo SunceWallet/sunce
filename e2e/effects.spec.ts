@@ -1,5 +1,5 @@
 import { Keypair } from "@stellar/stellar-sdk"
-import { expect, test } from "./app"
+import { expect, recordNotifications, test } from "./app"
 import { FakeHorizonServers } from "./fake-horizon"
 
 const alice = Keypair.random()
@@ -13,7 +13,8 @@ test("the effect stream starts at the latest effect", async ({ horizon, startApp
   horizon.addAccount({ id: alice.publicKey(), balance: "100" })
   horizon.addPayments(alice.publicKey(), [{ amount: "1" }, { amount: "2" }])
 
-  await startApp({ accounts })
+  const page = await startApp({ accounts })
+  await page.getByRole("button", { name: "Alice" }).click()
   await expect.poll(() => effectStreams(horizon).length).toBeGreaterThan(0)
   const latestEffect = horizon.mainnet.effects.filter(({ account }) => account === alice.publicKey()).pop()!
   expect(effectStreams(horizon)[0].query.get("cursor")).toBe(latestEffect.paging_token)
@@ -24,22 +25,10 @@ test("notifies once about a new payment, and never about an old one", async ({ h
   horizon.addPayments(alice.publicKey(), [{ amount: "7" }])
 
   const page = await startApp({ accounts })
-  await page.addInitScript(() => {
-    const shown: string[] = []
-    class NotificationRecorder extends EventTarget {
-      static permission = "granted"
-      static requestPermission = async () => "granted"
-      constructor(title: string, options: { body: string }) {
-        super()
-        shown.push(options.body)
-      }
-    }
-    Object.assign(window, { Notification: NotificationRecorder, shownNotifications: shown })
-  })
-  await page.reload()
-  const shown = () => page.evaluate(() => (window as any).shownNotifications as string[])
+  const shown = await recordNotifications(page)
 
   await expect(page.getByRole("button", { name: "Alice" })).toContainText("107.00 XLM")
+  await page.getByRole("button", { name: "Alice" }).click()
   await page.waitForTimeout(5000)
   expect(await shown()).toEqual([])
 

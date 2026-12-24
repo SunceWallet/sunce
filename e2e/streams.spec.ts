@@ -16,15 +16,16 @@ for (const mode of ["down", "hang"] as const) {
     horizon.addPayments(alice.publicKey(), [{ amount: "1" }])
 
     const page = await startApp({ accounts })
-    const card = page.getByRole("button", { name: "Alice" })
-    await expect(card).toContainText("101.00 XLM")
+    await page.getByRole("button", { name: "Alice" }).click()
+    const expectBalance = (balance: string) => expect(page.getByText(balance, { exact: true })).toBeVisible()
+    await expectBalance("101.00")
     await expect
       .poll(() => horizon.requests.some(({ path, server, stream }) => stream && server === "sdf" && path === effects))
       .toBe(true)
 
     // Seen in the stream, so it moves the cursor
     horizon.addPayments(alice.publicKey(), [{ amount: "2" }])
-    await expect(card).toContainText("103.00 XLM")
+    await expectBalance("103.00")
     const cursor = horizon.mainnet.effects.filter(({ account }) => account === alice.publicKey()).slice(-1)[0]
       .paging_token
 
@@ -35,10 +36,10 @@ for (const mode of ["down", "hang"] as const) {
     const timeout = mode === "down" ? 15_000 : 40_000
     test.setTimeout(timeout + 30_000)
     await expect.poll(() => nextStream(horizon, effects, before)?.query.get("cursor"), { timeout }).toBe(cursor)
-    await expect(card).toContainText("107.00 XLM")
+    await expectBalance("107.00")
 
     horizon.addPayments(alice.publicKey(), [{ amount: "8" }])
-    await expect(card).toContainText("115.00 XLM")
+    await expectBalance("115.00")
   })
 }
 

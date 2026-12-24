@@ -15,6 +15,94 @@ export function resetSubscriptions() {
   subscriptionReset.next()
 }
 
+interface RefreshResult {
+  changed: boolean
+  /** The latest one the server knew. Some answers do not tell */
+  ledger?: number
+}
+
+interface RefreshRequirement {
+  /** The server must know this ledger */
+  ledger?: number
+  /** For a change in an unknown ledger */
+  untilChanged?: boolean
+}
+
+/**
+ * Returns a function that requests a refresh, at once and never two at the same time. Repeats it after an error, and
+ * 5 times as long as the server is behind.
+ */
+export function createRefresher(refresh: () => Promise<RefreshResult>) {
+  let isRunning = false
+  let requests = 0
+  let requiredLedger = 0
+  let stopped = false
+  let untilChanged = false
+  let wakeUp = () => undefined as void
+
+  const sleep = (ms: number) =>
+    new Promise<void>(resolve => {
+      const timer = setTimeout(resolve, ms)
+      wakeUp = () => {
+        clearTimeout(timer)
+        resolve()
+      }
+    })
+
+  async function run() {
+    let failures = 0
+    let retries = 0
+
+    while (!stopped) {
+      const handledRequests = requests
+      let result: RefreshResult | undefined
+
+      try {
+        result = await refresh()
+        failures = 0
+        untilChanged = untilChanged && !result.changed
+      } catch (error) {
+        failures += 1
+      }
+
+      if (requests !== handledRequests) {
+        retries = 0
+      } else if (!result) {
+        await sleep(retryDelay(failures - 1))
+      } else {
+        const isBehind = result.ledger ? result.ledger < requiredLedger : requiredLedger > 0 && !result.changed
+
+        if ((!isBehind && !untilChanged) || retries === 5) {
+          break
+        }
+        await sleep(500 * 2 ** retries++)
+      }
+    }
+    isRunning = false
+    requiredLedger = 0
+    untilChanged = false
+  }
+
+  return {
+    request(requirement: RefreshRequirement = {}) {
+      requests += 1
+      requiredLedger = Math.max(requiredLedger, requirement.ledger || 0)
+      untilChanged = untilChanged || Boolean(requirement.untilChanged)
+
+      if (isRunning) {
+        wakeUp()
+      } else {
+        isRunning = true
+        run()
+      }
+    },
+    stop() {
+      stopped = true
+      wakeUp()
+    }
+  }
+}
+
 export interface SubscriberImplementation<ValueT, UpdateT = ValueT> {
   applyUpdate(update: UpdateT): Promise<ValueT>
   fetchUpdate(streamedUpdate?: UpdateT): Promise<UpdateT | undefined>
