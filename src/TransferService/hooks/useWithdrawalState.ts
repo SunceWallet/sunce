@@ -1,5 +1,5 @@
 import BigNumber from "big.js"
-import { Horizon, Networks, Operation, Transaction, xdr } from "@stellar/stellar-sdk"
+import { Networks, Operation, Transaction, xdr } from "@stellar/stellar-sdk"
 import { WebauthData } from "@suncewallet/stellar-sep-10"
 import {
   fetchTransferInfos,
@@ -12,6 +12,7 @@ import {
 } from "@suncewallet/stellar-transfer"
 import { Account } from "~App/contexts/accounts"
 import { useHorizonURLs, useWebAuth } from "~Generic/hooks/stellar"
+import { AccountDataResponse } from "~Generic/lib/account"
 import { CustomError } from "~Generic/lib/errors"
 import { useNetWorker } from "~Generic/hooks/workers"
 import { createTransaction } from "~Generic/lib/transaction"
@@ -29,7 +30,7 @@ function createWithdrawal(state: Omit<TransferStates.EnterBasics, "step">): With
 
 async function createWithdrawalTransaction(
   account: Account,
-  accountData: Horizon.AccountResponse,
+  accountData: AccountDataResponse,
   amount: BigNumber,
   instructions: WithdrawalInstructionsSuccess,
   withdrawal: Withdrawal

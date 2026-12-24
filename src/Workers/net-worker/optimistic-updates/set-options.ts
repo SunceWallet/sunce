@@ -1,12 +1,12 @@
-import { Horizon, Operation, Signer, Transaction } from "@stellar/stellar-sdk"
-import { type OptimisticUpdate } from "../../lib/optimistic-updates"
+import { Operation, Signer, Transaction } from "@stellar/stellar-sdk"
+import { type OptimisticAccountUpdate } from "../../lib/optimistic-updates"
 
 function addSigner(
   testnet: boolean,
   operation: Operation.SetOptions,
   signer: Signer.Ed25519PublicKey,
   transaction: Transaction
-): OptimisticUpdate<Horizon.AccountResponse> {
+): OptimisticAccountUpdate {
   return {
     apply(prevAccountData) {
       const allOtherSigners = prevAccountData.signers.filter(existing => {
@@ -36,7 +36,7 @@ function removeSigner(
   operation: Operation.SetOptions,
   signer: Signer.Ed25519PublicKey,
   transaction: Transaction
-): OptimisticUpdate<Horizon.AccountResponse> {
+): OptimisticAccountUpdate {
   return {
     apply(prevAccountData) {
       return {
@@ -58,7 +58,7 @@ function setMasterWeight(
   operation: Operation.SetOptions,
   masterWeight: number,
   transaction: Transaction
-): OptimisticUpdate<Horizon.AccountResponse> {
+): OptimisticAccountUpdate {
   const accountID = operation.source || transaction.source
   return {
     apply(prevAccountData) {
@@ -85,7 +85,7 @@ function setThresholds(
   testnet: boolean,
   operation: Operation.SetOptions,
   transaction: Transaction
-): OptimisticUpdate<Horizon.AccountResponse> {
+): OptimisticAccountUpdate {
   return {
     apply(prevAccountData) {
       const thresholds = { ...prevAccountData.thresholds }
@@ -115,8 +115,8 @@ function setAccountOptions(
   testnet: boolean,
   operation: Operation.SetOptions,
   transaction: Transaction
-): OptimisticUpdate<Horizon.AccountResponse>[] {
-  const updates: OptimisticUpdate<Horizon.AccountResponse>[] = []
+): OptimisticAccountUpdate[] {
+  const updates: OptimisticAccountUpdate[] = []
   const { signer } = operation
 
   if (signer && "ed25519PublicKey" in signer && typeof signer.weight === "number" && signer.weight > 0) {

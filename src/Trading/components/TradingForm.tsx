@@ -214,16 +214,14 @@ function TradingForm(props: Props) {
                 buying: primaryAsset,
                 offerId: props.offerId || 0,
                 price: effectivePrice.toFixed(),
-                selling: secondaryAsset,
-                withMuxing: true
+                selling: secondaryAsset
               })
             : Operation.manageSellOffer({
                 amount: primaryAmount.toFixed(7),
                 buying: secondaryAsset,
                 offerId: props.offerId || 0,
                 price: effectivePrice.toFixed(),
-                selling: primaryAsset,
-                withMuxing: true
+                selling: primaryAsset
               })
         ],
         {

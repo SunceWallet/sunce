@@ -24,7 +24,7 @@ export async function lookupFederationRecord(
   let resolved: Federation.Api.Record
   try {
     resolved = await netWorker.resolveStellarAddress(stellarAddress)
-  } catch (error) {
+  } catch (error: any) {
     if (error && error.request && !error.response) {
       throw CustomError(
         "StellarAddressRequestFailedError",

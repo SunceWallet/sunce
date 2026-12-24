@@ -31,7 +31,7 @@ export async function handleMessageEvent<Message extends keyof IPC.MessageType>(
     try {
       const result = await messageHandler(secureStorage, keyStore, ...args)
       sendSuccessResponse(contentWindow, messageType, callID, result)
-    } catch (error) {
+    } catch (error: any) {
       const extras = pick(error, error.__extraProps || [])
       sendErrorResponse(contentWindow, messageType, callID, {
         ...extras,

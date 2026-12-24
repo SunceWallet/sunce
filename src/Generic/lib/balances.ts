@@ -82,9 +82,12 @@ export function sortBalances(balances: BalanceLine[], assetSettings: Platform.As
   }
 
   const nativeBalance = balances.find(balance => balance.asset_type === "native")
-  const favoriteAssets = balances.filter(balance => balance.asset_type !== "native" && assetSettings[stringifyAsset(balance)]?.visibility === "favorite")
-  const hiddenAssets = balances.filter(balance => balance.asset_type !== "native" && assetSettings[stringifyAsset(balance)]?.visibility === "hidden")
-  const otherAssets = balances.filter(balance => balance.asset_type !== "native" && [undefined, "default"].indexOf(assetSettings[stringifyAsset(balance)]?.visibility) >= 0)
+  const assets = balances.filter(
+    (balance): balance is Horizon.HorizonApi.BalanceLineAsset => balance.asset_type !== "native"
+  )
+  const favoriteAssets = assets.filter(balance => assetSettings[stringifyAsset(balance)]?.visibility === "favorite")
+  const hiddenAssets = assets.filter(balance => assetSettings[stringifyAsset(balance)]?.visibility === "hidden")
+  const otherAssets = assets.filter(balance => [undefined, "default"].indexOf(assetSettings[stringifyAsset(balance)]?.visibility) >= 0)
 
   return [
     ...favoriteAssets.sort(sorter),

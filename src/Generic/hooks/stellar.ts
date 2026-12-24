@@ -123,7 +123,7 @@ export function useStellarToml(domain: string | undefined): StellarToml | undefi
 
   try {
     return stellarTomlCache.suspend(domain, fetchStellarTomlData)
-  } catch (thrown) {
+  } catch (thrown: any) {
     // if Promise thrown to suspend component – prevent suspension
     if (thrown && typeof thrown.then === "function") {
       return
@@ -168,7 +168,7 @@ export function useAccountHomeDomains(
       return (accountHomeDomainCache.get(selector) ||
         accountHomeDomainCache.suspend(selector, () => fetchHomeDomain(accountID)))[0]
     })
-  } catch (thrown) {
+  } catch (thrown: any) {
     // Something like a missing logo must not replace the balance next to it with an error
     const hasFailed = isLoadError(thrown)
 

@@ -1,10 +1,10 @@
 import {
   Account as StellarAccount,
   Asset,
+  Horizon,
   Keypair,
   Memo,
   Operation,
-  ServerApi,
   TransactionBuilder,
   Transaction,
   xdr,
@@ -14,6 +14,7 @@ import {
 import BigNumber from "big.js"
 import { Account } from "~App/contexts/accounts"
 import { workers } from "~Workers/worker-controller"
+import { AccountData } from "./account"
 import { isConfirmed } from "./confirmed-accounts"
 import { UnconfirmedAccountError, WrongPasswordError, CustomError } from "./errors"
 import { applyTimeout } from "./promise"
@@ -30,7 +31,7 @@ const maximumFeeToSpend = 1_000_000
 // on the network later when the tx will be submitted to the network
 export const multisigMinimumFee = 10_000
 
-export function createCheapTxID(transaction: Transaction | ServerApi.TransactionRecord): string {
+export function createCheapTxID(transaction: Transaction | Horizon.ServerApi.TransactionRecord): string {
   const source = "source" in transaction ? transaction.source : transaction.source_account
   const sequence = "sequence" in transaction ? transaction.sequence : transaction.source_account_sequence
 
@@ -84,7 +85,7 @@ async function accountExists(testnet: boolean, publicKey: string) {
   return Boolean(account?.id)
 }
 
-function selectTransactionTimeout(accountData: Pick<ServerApi.AccountRecord, "signers">): number {
+function selectTransactionTimeout(accountData: Pick<AccountData, "signers">): number {
   // Don't forget that we must give the user enough time to enter their password and click ok
   return accountData.signers.length > 1 ? 30 * 24 * 60 * 60 : 90
 }
@@ -168,8 +169,8 @@ export async function createPaymentOperation(options: PaymentOperationBlueprint)
   }
 
   const operation = destinationAccountExists
-    ? Operation.payment({ destination, amount, asset, withMuxing: true })
-    : Operation.createAccount({ destination: getBaseAccountId(destination), startingBalance: amount, withMuxing: true }) // CreateAccount operation cannot set destination to muxed account
+    ? Operation.payment({ destination, amount, asset })
+    : Operation.createAccount({ destination: getBaseAccountId(destination), startingBalance: amount }) // CreateAccount operation cannot set destination to muxed account
 
   return operation as xdr.Operation<Operation.CreateAccount | Operation.Payment>
 }
@@ -182,8 +183,7 @@ export function createPathPaymentOperation(options: PathPaymentOperationBlueprin
         destination: options.destination,
         destAsset: options.destinationAsset,
         destMin: options.destMin || options.destinationAmount,
-        path: options.path,
-        withMuxing: true
+        path: options.path
       } as any))
     : Operation.pathPaymentStrictReceive(({
         sendAsset: options.sourceAsset,
@@ -191,8 +191,7 @@ export function createPathPaymentOperation(options: PathPaymentOperationBlueprin
         destination: options.destination,
         destAsset: options.destinationAsset,
         destAmount: options.destinationAmount,
-        path: options.path,
-        withMuxing: true
+        path: options.path
       } as any))) as xdr.Operation<Operation.PathPaymentStrictSend | Operation.PathPaymentStrictReceive>
 }
 

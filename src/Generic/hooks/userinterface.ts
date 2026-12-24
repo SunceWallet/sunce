@@ -47,8 +47,8 @@ export function useDialogActions(): RefStateObject {
 }
 
 // TODO: Get rid of this hook once react-router is shipped with a hook out-of-the-box
-export function useRouter<Params = {}>() {
-  const routerContext = React.useContext<RouteComponentProps<Params>>(__RouterContext)
+export function useRouter() {
+  const routerContext = React.useContext<RouteComponentProps>(__RouterContext)
   const [updateEnforcementState, setUpdateEnforcementState] = React.useState(0)
 
   // eslint-disable-next-line react-hooks/exhaustive-deps

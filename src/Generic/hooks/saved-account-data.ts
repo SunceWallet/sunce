@@ -1,7 +1,7 @@
 import { Horizon } from "@stellar/stellar-sdk"
 import { trackError } from "~App/contexts/notifications"
 import { workers } from "~Workers/worker-controller"
-import { prepareAccountData } from "../lib/account"
+import { AccountDataResponse, prepareAccountData } from "../lib/account"
 import { readSnapshots } from "../lib/cache-db"
 import { markLoaded, restoreLastChecked } from "../lib/confirmed-accounts"
 import { delay } from "../lib/promise"
@@ -20,7 +20,7 @@ export function restoreSnapshots(accountIDs: string[]): void {
     for (const { accountID, fetchedAt, value } of await readSnapshots("account", accountIDs)) {
       const selector = [false, accountID] as const
       if (!accountDataCache.has(selector)) {
-        accountDataCache.set(selector, prepareAccountData(accountID, value as Horizon.AccountResponse))
+        accountDataCache.set(selector, prepareAccountData(accountID, value as AccountDataResponse))
         restoreLastChecked(false, accountID, fetchedAt)
       }
     }

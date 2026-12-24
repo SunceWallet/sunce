@@ -2,7 +2,7 @@ import React from "react"
 import { props as QRReaderProps } from "react-qr-reader"
 import ViewLoading from "../../Generic/components/ViewLoading"
 
-function patchComponentModule<T>(mod: T | { default: T }): { default: T } {
+function patchComponentModule<T extends object>(mod: T | { default: T }): { default: T } {
   return mod && "default" in mod && mod.default ? mod : { default: mod as T }
 }
 

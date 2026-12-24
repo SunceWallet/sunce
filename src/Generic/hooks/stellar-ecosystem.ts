@@ -25,7 +25,7 @@ export function useWellKnownAccounts(testnet: boolean) {
   try {
     accounts = wellKnownAccountsCache.get(testnet) || wellKnownAccountsCache.suspend(testnet, fetchAccounts)
     failedRef.current = false
-  } catch (thrown) {
+  } catch (thrown: any) {
     if (thrown && typeof thrown.then === "function") {
       // Promise thrown to suspend component – prevent suspension
       accounts = noAccounts

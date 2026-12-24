@@ -5,7 +5,8 @@ import { CustomError } from "~Generic/lib/errors"
 import {
   createSignatureRequestURI,
   MultisigServerInfo,
-  MultisigTransactionResponse
+  MultisigTransactionResponse,
+  TxParameters
 } from "~Generic/lib/multisig-service"
 import { manageStreamConnection, whenBackOnline } from "~Generic/lib/stream"
 import { joinURL } from "~Generic/lib/url"
@@ -41,12 +42,24 @@ function parseRequestURI(requestURI: string) {
   }
 
   const [operation, queryString] = requestURI.replace(/^web\+stellar:/, "").split("?", 2)
-  const parameters = qs.parse(queryString)
+  const parameters = qs.parse(queryString) as TxParameters
 
   return {
     operation,
     parameters
   }
+}
+
+function getCallbackURL(multisigTx: MultisigTransactionResponse) {
+  const callbackURL = parseRequestURI(multisigTx.req).parameters.callback?.replace(/^url:/, "")
+
+  if (!callbackURL) {
+    throw CustomError(
+      "NoCallbackUrlError",
+      "Cannot submit back to multi-signature service. Signature request has no callback URL set."
+    )
+  }
+  return callbackURL
 }
 
 export async function fetchServerInfo(serviceURL: string) {
@@ -204,14 +217,7 @@ export async function shareTransaction(
 }
 
 export async function submitSignature(multisigTx: MultisigTransactionResponse, signedTxXdr: string) {
-  const collateEndpointURL = parseRequestURI(multisigTx.req).parameters.callback.replace(/^url:/, "")
-
-  if (!collateEndpointURL) {
-    throw CustomError(
-      "NoCallbackUrlError",
-      "Cannot submit back to multi-signature service. Signature request has no callback URL set."
-    )
-  }
+  const collateEndpointURL = getCallbackURL(multisigTx)
 
   const response = await fetch(collateEndpointURL, {
     method: "POST",
@@ -254,7 +260,7 @@ export async function submitSignature(multisigTx: MultisigTransactionResponse, s
 }
 
 export async function submitMultisigTransactionToStellarNetwork(multisigTx: MultisigTransactionResponse) {
-  const collateEndpointURL = parseRequestURI(multisigTx.req).parameters.callback.replace(/^url:/, "")
+  const collateEndpointURL = getCallbackURL(multisigTx)
   const submissionEndpointURL = collateEndpointURL.replace(
     `/transactions/${multisigTx.hash}/signatures`,
     `/transactions/${multisigTx.hash}/submit`

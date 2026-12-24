@@ -24,7 +24,7 @@ export async function verifyTransactionRequest(request: string, options: Verific
       if (!["http:", "https:"].includes(callbackURI.protocol)) {
         throw new Error("Unsupported schema")
       }
-    } catch (e) {
+    } catch (e: any) {
       throw CustomError(
         "StellarUriVerificationError",
         i18next.t("stellar-uri-callback-format-error", { reason: e.message || "" })

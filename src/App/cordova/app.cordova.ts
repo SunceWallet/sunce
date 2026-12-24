@@ -173,7 +173,7 @@ function initializeStorage(contentWindow: Window) {
       const keyStore = await initKeyStore(secureStorage)
 
       return [secureStorage, keyStore] as const
-    } catch (error) {
+    } catch (error: any) {
       const message = error && error.message ? error.message : "Unknown error."
       alert(
         "Could not initialize keystore: " +
@@ -233,7 +233,7 @@ function setupBioAuthTestHandler() {
       await bioAuthenticate()
       refreshLastNativeInteractionTime()
       return undefined
-    } catch (error) {
+    } catch (error: any) {
       return error
     }
   }

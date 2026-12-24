@@ -1,4 +1,5 @@
-import { Horizon, Operation, OperationType, Transaction } from '@stellar/stellar-sdk';
+import { Operation, OperationType, Transaction } from '@stellar/stellar-sdk';
+import { AccountDataResponse } from './account';
 
 export type ThresholdLevel = 'low' | 'med' | 'high';
 
@@ -44,7 +45,7 @@ const reverseThresholdValues: Record<number, ThresholdLevel> = {
   3: 'high',
 };
 
-function getAccountThreshold(account: Horizon.AccountResponse, threshold: ThresholdLevel): number {
+function getAccountThreshold(account: AccountDataResponse, threshold: ThresholdLevel): number {
   switch (threshold) {
     case 'low':
       return account.thresholds.low_threshold
@@ -75,7 +76,7 @@ export function getRequiredThreshold(operations: Operation[]): ThresholdLevel {
   return reverseThresholdValues[maxThresholdValue] || 'high';
 }
 
-export function getAccountTransactionThreshold(sourceAccount: Horizon.AccountResponse, transaction: Transaction): number {
+export function getAccountTransactionThreshold(sourceAccount: AccountDataResponse, transaction: Transaction): number {
   const sourceAccountOps = transaction.operations.filter(op => !op.source || op.source === sourceAccount.account_id)
   const opsThreshold = getRequiredThreshold(sourceAccountOps)
   const accountThreshold = getAccountThreshold(sourceAccount, opsThreshold)

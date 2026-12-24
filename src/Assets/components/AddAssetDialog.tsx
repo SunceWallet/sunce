@@ -40,7 +40,7 @@ function issuerMatches(issuerDetails: AssetRecord["issuer_detail"], search: stri
   return issuerDetails.name.toLowerCase().startsWith(search)
 }
 
-function assetToBalance(asset: Asset): Horizon.BalanceLineAsset {
+function assetToBalance(asset: Asset): Horizon.HorizonApi.BalanceLineAsset {
   return {
     asset_code: asset.getCode(),
     asset_issuer: asset.getIssuer(),
@@ -257,7 +257,7 @@ const AddAssetDialog = React.memo(function AddAssetDialog(props: AddAssetDialogP
   const closeCustomTrustlineDialog = () => setCustomTrustlineDialogOpen(false)
 
   const createAddAssetTransaction = async (asset: Asset, options: { limit?: string } = {}) => {
-    const operations = [Operation.changeTrust({ asset, limit: options.limit, withMuxing: true })]
+    const operations = [Operation.changeTrust({ asset, limit: options.limit })]
     return createTransaction(operations, {
       walletAccount: props.account
     })

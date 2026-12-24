@@ -75,7 +75,7 @@ function AssetLogo(props: AssetLogoProps) {
     ].join(" ")
     const iconClassName = [classes.icon, applyPadding ? classes.padding : ""].join(" ")
     return (
-      <Avatar alt={name} className={avatarClassName} style={props.style}>
+      <Avatar className={avatarClassName} style={props.style}>
         {props.imageURL ? <img className={iconClassName} src={props.imageURL} /> : assetCode}
       </Avatar>
     )

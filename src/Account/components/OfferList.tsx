@@ -6,12 +6,10 @@ import ListItem from "@material-ui/core/ListItem"
 import ListItemIcon from "@material-ui/core/ListItemIcon"
 import ListItemSecondaryAction from "@material-ui/core/ListItemSecondaryAction"
 import ListItemText from "@material-ui/core/ListItemText"
-import makeStyles from "@material-ui/core/styles/makeStyles"
 import ArrowRightIcon from "@material-ui/icons/ArrowRightAlt"
 import BarChartIcon from "@material-ui/icons/BarChart"
 import CloseIcon from "@material-ui/icons/Close"
 import { Account } from "~App/contexts/accounts"
-import { breakpoints } from "~App/theme"
 import { trackError } from "~App/contexts/notifications"
 import { useBlockedReason } from "~Generic/components/AccountActionButton"
 import { useLiveAccountOffers } from "~Generic/hooks/stellar-subscriptions"
@@ -164,38 +162,6 @@ interface Props {
   onEdit: (offer: Horizon.ServerApi.OfferRecord) => void
   title: React.ReactNode
 }
-
-const useStyles = makeStyles({
-  expansionPanel: {
-    background: "transparent",
-
-    "&:before": {
-      background: "transparent"
-    }
-  },
-  expansionPanelSummary: {
-    justifyContent: "flex-start",
-    minHeight: "48px !important",
-    padding: 0
-  },
-  expansionPanelSummaryContent: {
-    flexGrow: 0,
-    marginTop: "0 !important",
-    marginBottom: "0 !important"
-  },
-  expansionPanelDetails: {
-    display: "block",
-    padding: 0
-  },
-  listItem: {
-    padding: "8px 24px",
-
-    [breakpoints.down(600)]: {
-      paddingLeft: 24,
-      paddingRight: 24
-    }
-  }
-})
 
 function OfferList(props: Props & { sendTransaction: (tx: Transaction) => Promise<void> }) {
   const cancelBlockedReason = useBlockedReason(props.account)

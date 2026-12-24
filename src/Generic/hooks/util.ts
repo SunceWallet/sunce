@@ -143,7 +143,7 @@ export function useLoadingState<T = any>(
     } catch (error) {
       setLoadingState({
         type: "rejected",
-        error
+        error: error as Error
       })
     }
   }, [])
