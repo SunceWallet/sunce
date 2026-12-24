@@ -20,13 +20,11 @@ import { VerticalLayout } from "~Layout/components/Box"
 import FriendbotButton from "./FriendbotButton"
 import { InteractiveSignatureRequestList } from "./SignatureRequestList"
 import TransactionList from "./TransactionList"
-import { isDustTransaction } from "~Generic/lib/transaction"
+import { isDustTransaction, isForeignClaimableBalance } from "~Generic/lib/transaction"
 import OfferOverview from "./OfferOverview"
 
 const excludeClaimableFilter = (account: Account, tx: DecodedTransactionResponse) =>
-  !tx.decodedTx.operations.every(
-    o => o.type === "createClaimableBalance" || (o.type === "claimClaimableBalance" && o.source !== account.publicKey)
-  )
+  !isForeignClaimableBalance(tx.decodedTx, account)
 
 const excludeDustFilter = (account: Account, tx: DecodedTransactionResponse) =>
   !isDustTransaction(tx.decodedTx, account)
