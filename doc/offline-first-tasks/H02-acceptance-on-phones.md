@@ -2,7 +2,7 @@
 id: H02
 title: Acceptance check on phones
 status: todo
-needs: [H01, T22]
+needs: [T22]
 spec: ["2"]
 meets: [A1, A2, A8, A9]
 human: true
@@ -25,6 +25,9 @@ Install the release build over the previous release, with a mainnet and a testne
 | 5 | Leave the app in the background for 10 minutes, then return | Data refreshes, and send works after that | | |
 | 6 | Send a testnet payment, and switch on aeroplane mode right after confirming | "Checking…" is shown. After reconnecting, the real result | | |
 | 7 | The same, but force-quit while it is checking | After reopening, the real result | | |
+| 8 | Leave the app in the background overnight, return, wait for the refresh, then repeat step 2 | The age counts from this morning's refresh, not from yesterday | | |
+
+Step 8 is there because iOS can [lose the connection to IndexedDB](https://bugs.webkit.org/show_bug.cgi?id=277615) after hours in the background.
 
 ## Done when
 
