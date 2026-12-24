@@ -8,7 +8,6 @@ import { PaymentSummary } from "../lib/paymentSummary"
 import { stringifyAsset } from "../lib/stellar"
 import { AccountRecord } from "../lib/stellar-expert"
 import { AssetRecord } from "../lib/stellar-ticker"
-import { max } from "../lib/strings"
 
 const ERROR_LIFETIME = 1000
 const loadErrors = new WeakSet<object>()
@@ -19,8 +18,7 @@ export function isLoadError(error: unknown): boolean {
 }
 
 export function createCache<SelectorT, DataT, UpdateT>(
-  createCacheKey: (selector: SelectorT) => string,
-  isDataNewer: (prev: DataT, next: DataT) => boolean = () => true
+  createCacheKey: (selector: SelectorT) => string
 ) {
   const values = new Map<string, DataT>()
   const fetchs = new Map<string, Promise<DataT>>()
@@ -41,10 +39,7 @@ export function createCache<SelectorT, DataT, UpdateT>(
     has(selector: SelectorT) {
       return values.has(createCacheKey(selector))
     },
-    set(selector: SelectorT, value: DataT, force: boolean = false) {
-      const cacheKey = createCacheKey(selector)
-      const cached = values.get(cacheKey)
-
+    set(selector: SelectorT, value: DataT) {
       if (!value) {
         throw Error(
           "Trying to set a cache item value to something falsy. " +
@@ -52,9 +47,7 @@ export function createCache<SelectorT, DataT, UpdateT>(
         )
       }
 
-      if (!cached || isDataNewer(cached, value) || force) {
-        values.set(cacheKey, value)
-      }
+      values.set(createCacheKey(selector), value)
     },
     suspend(selector: SelectorT, fetcher: () => Promise<DataT>): never {
       const cacheKey = createCacheKey(selector)
@@ -120,9 +113,12 @@ function createAssetPairCacheKey([testnet, selling, buying]: readonly [boolean, 
   return `${testnet}:${stringifyAsset(selling)}:${stringifyAsset(buying)}`
 }
 
-export interface DecodedTransactionResponse extends Horizon.HorizonApi.TransactionResponse {
+export interface DecodedTransactionResponse {
+  created_at: string
   decodedTx: Transaction
   exactPaymentSummary?: PaymentSummary
+  hash: string
+  paging_token: string
 }
 
 export interface TransactionHistory {
@@ -132,27 +128,6 @@ export interface TransactionHistory {
 
 export interface OfferHistory {
   offers: Horizon.ServerApi.OfferRecord[]
-}
-
-function asComparableTimestamp(value: unknown): string {
-  return typeof value === "string" ? value : ""
-}
-
-function areTransactionsNewer(prev: TransactionHistory, next: TransactionHistory) {
-  const prevMaxTimestamp =
-    (prev
-      ? max(
-          prev.transactions.map(tx => asComparableTimestamp((tx as any).created_at)),
-          "0"
-        )
-      : undefined) || ""
-  const nextMaxTimestamp =
-    max(
-      next.transactions.map(tx => asComparableTimestamp((tx as any).created_at)),
-      "0"
-    ) || ""
-
-  return !prev || nextMaxTimestamp > prevMaxTimestamp
 }
 
 export const accountDataCache = createCache<readonly [boolean, string], AccountData, AccountData>(
@@ -174,8 +149,8 @@ export const accountOpenOrdersCache = createCache<
 export const accountTransactionsCache = createCache<
   readonly [boolean, string],
   TransactionHistory,
-  Horizon.HorizonApi.TransactionResponse
->(createAccountCacheKey, areTransactionsNewer)
+  TransactionHistory
+>(createAccountCacheKey)
 
 export const orderbookCache = createCache<
   readonly [boolean, Asset, Asset],

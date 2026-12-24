@@ -3,22 +3,29 @@ import { filter, flatMap, multicast, Observable } from "observable-fns"
 import qs from "qs"
 import { Asset, Horizon } from "@stellar/stellar-sdk"
 import pkg from "../../../package.json"
+import * as cacheDatabase from "~Generic/lib/cache-db"
+import type { StoredTransaction } from "~Generic/lib/cache-db"
 import { CustomError } from "~Generic/lib/errors"
+import { decodeTransaction, hasPathPayment } from "~Generic/lib/history-transaction"
 import { horizonProbeAccountID, resolveHorizonEndpointURL } from "~Generic/lib/horizon-servers"
+import { applyTimeout } from "~Generic/lib/promise"
 import { parseAssetID } from "~Generic/lib/stellar"
 import { createAccountChecks } from "../lib/account-checks"
 import { createReconnectingSSE } from "../lib/event-source"
-import { horizonClient, HorizonReply, HorizonServers } from "../lib/horizon-client"
+import { horizonClient, HorizonServers } from "../lib/horizon-client"
+import { createMemoryHistoryStore } from "../lib/memory-history-store"
 import { parseJSONResponse } from "../lib/rest"
 import { createRefresher, resetSubscriptions, subscribeToUpdatesAndPoll } from "../lib/subscription"
 import { raiseConnectionError, ServiceID } from "./errors"
+import { createSavedHistoryStore } from "./history-store"
+import { createHistorySync, HistoryPage, HistoryStore } from "./history-sync"
 import {
   accountDataUpdates,
   offerUpdates,
   optimisticallyUpdateAccountData,
   removeStaleOptimisticUpdates
 } from "./optimistic-updates/index"
-import { saveWalletSnapshot } from "./snapshots"
+import { isWalletAccount, saveWalletSnapshot } from "./snapshots"
 import { AssetRecord } from "stellar-sdk/lib/types/assets"
 
 export { setWalletAccounts } from "./snapshots"
@@ -76,7 +83,7 @@ const accountSubscriptionCache = new Map<string, Observable<{ account: Horizon.A
 const effectsSubscriptionCache = new Map<string, Observable<Horizon.ServerApi.EffectRecord>>()
 const orderbookSubscriptionCache = new Map<string, Observable<Horizon.ServerApi.OrderbookRecord>>()
 const ordersSubscriptionCache = new Map<string, Observable<Horizon.ServerApi.OfferRecord[]>>()
-const transactionsSubscriptionCache = new Map<string, Observable<Horizon.HorizonApi.TransactionResponse>>()
+const transactionsSubscriptionCache = new Map<string, Observable<{ newest: string }>>()
 
 const ISSUED_ASSETS_LIFETIME = 60 * 60_000
 const issuedAssetsCache = new Map<string, { assets: Promise<AssetRecord[]>; expiresAt: number; sequence: string }>()
@@ -247,45 +254,34 @@ function subscribeToAccountUncached(testnet: boolean, accountID: string) {
 
 export const subscribeToAccount = cachify(accountSubscriptionCache, subscribeToAccountUncached, createAccountCacheKey)
 
+/** Emits after new transactions were stored. To be read with `fetchNewerHistory` */
 function subscribeToAccountTransactionsUncached(testnet: boolean, accountID: string) {
-  const debug = DebugLogger(`net-worker:subscriptions:account-transactions:${accountID}`)
-  const limit = 50
+  const { store, syncNewer } = getHistory(testnet)
 
   return multicast(
-    new Observable<Horizon.HorizonApi.TransactionResponse>(observer => {
-      let latestCursor: string | undefined
+    new Observable<{ newest: string }>(observer => {
+      let announced: string | undefined
       let isFirst = true
 
       const refresher = createRefresher(async () => {
-        let changed = false
+        await syncNewer(accountID)
+        isFirst = false
+        // Not what `syncNewer` returns, as an attempt that failed may have stored a part before
+        const { newest } = await store.readHistoryRange(accountID)
+        const changed = newest !== undefined && newest !== announced
 
-        for (;;) {
-          // Everything older is in the history that the UI has loaded itself
-          const options: FetchTransactionsOptions = latestCursor
-            ? { cursor: latestCursor, limit }
-            : { limit: isFirst ? 1 : 10, order: "desc" }
-          const { ledger, page } = await requestAccountTransactions(testnet, accountID, { ...options, emptyOn404: true })
-          const { records } = page._embedded
-          const transactions = options.order === "desc" ? records.slice().reverse() : records
-
-          isFirst = false
-          transactions.forEach(transaction => {
-            debug(`Received new transaction:`, transaction)
-            latestCursor = transaction.paging_token
-            changed = true
-            observer.next(transaction)
-          })
-          if (options.order === "desc" || records.length < limit) {
-            return { changed, ledger }
-          }
+        if (newest !== undefined && changed) {
+          announced = newest
+          observer.next({ newest })
         }
+        return { changed, ledger: historyLedgers.get(createAccountCacheKey(testnet, accountID)) }
       })
       const events = accountChecks.watch(testnet, accountID).subscribe({
         next: event => {
           if (event.type === "effects") {
+            // Effects do not say which transaction they belong to, but the ledger shows if a server is behind
             refresher.request({ ledger: event.ledger })
           } else if (isFirst) {
-            // To know where new ones start
             refresher.request()
           }
         },
@@ -443,12 +439,6 @@ export const subscribeToOrderbook = cachify(
   createOrderbookCacheKey
 )
 
-export interface PaginationOptions {
-  cursor?: string
-  limit?: number
-  order?: "asc" | "desc"
-}
-
 type AccountDataResponse = Horizon.AccountResponse & { home_domain?: string | undefined }
 
 async function requestAccount(testnet: boolean, accountID: string, priority: number = 2) {
@@ -576,77 +566,155 @@ export async function fetchLatestAccountEffect(testnet: boolean, accountID: stri
   return (await fetchEffects(testnet, accountID))?.[0] || null
 }
 
-export async function fetchTransactionEffects(testnet: boolean, transactionHash: string) {
+/** Those of this account. Rejects if they are not there, which does not mean that there are none */
+async function fetchOwnEffects(testnet: boolean, accountID: string, { hash, pagingToken }: StoredTransaction) {
   const { response } = await horizonClient.request(
     testnet,
-    `transactions/${transactionHash}/effects?${qs.stringify({
+    `transactions/${hash}/effects?${qs.stringify({
       ...identification,
       limit: 200,
       order: "asc"
     })}`,
-    { priority: 1 }
+    { cursor: pagingToken, priority: 1 }
   )
-
-  if (response.status === 404) {
-    return []
-  }
-
   const page = await parseJSONResponse<CollectionPage<Horizon.ServerApi.EffectRecord>>(response)
-  return page._embedded.records
+  return page._embedded.records.filter(effect => effect.account === accountID)
 }
 
-export interface FetchTransactionsOptions extends PaginationOptions {
-  emptyOn404?: boolean
-}
+/** The ledger of the last server that was asked for an account's history */
+const historyLedgers = new Map<string, number | undefined>()
 
-export interface TransactionsPage extends CollectionPage<Horizon.HorizonApi.TransactionResponse> {
-  /** Only for descending order. A short page is no proof, as the server may just have less history than others */
-  endOfHistory: boolean
-}
-
-async function requestAccountTransactions(
+async function fetchHistoryPage(
   testnet: boolean,
   accountID: string,
-  options: FetchTransactionsOptions
-): Promise<{ ledger?: number; page: TransactionsPage }> {
-  const { cursor, limit = 10, order } = options
-  const path = `accounts/${accountID}/transactions?${qs.stringify({ ...identification, cursor, limit, order })}`
-  let reply: HorizonReply
+  options: { cursor?: string; limit: number; order: "asc" | "desc" }
+): Promise<HistoryPage> {
+  const { ledger, response, server } = await horizonClient.request(
+    testnet,
+    `accounts/${accountID}/transactions?${qs.stringify({ ...identification, ...options })}`,
+    { cursor: options.cursor, priority: 1 }
+  )
+  historyLedgers.set(createAccountCacheKey(testnet, accountID), ledger)
 
-  try {
-    reply = await horizonClient.request(testnet, path, { cursor, priority: 1 })
-  } catch (error) {
-    if (order === "desc" && error instanceof Error && error.name === "HistoryUnavailableError") {
-      // By now, every server has removed what is older than the cursor
-      return { page: { ...createEmptyPage(path), endOfHistory: true } }
-    }
-    throw error
-  }
-
-  const { ledger, response, server } = reply
-
-  if (response.status === 404 && options.emptyOn404) {
-    return { page: { ...createEmptyPage(response.url), endOfHistory: true } }
-  }
-
-  const collection = await parseJSONResponse<CollectionPage<Horizon.HorizonApi.TransactionResponse>>(response)
-  const { records } = collection._embedded
+  // 404: the server does not know the account
+  const records =
+    response.status === 404
+      ? []
+      : (await parseJSONResponse<CollectionPage<Horizon.HorizonApi.TransactionResponse>>(response))._embedded.records
 
   removeStaleOptimisticUpdates(
     testnet,
     records.map(record => record.hash)
   )
-  const endOfHistory =
-    order === "desc" && records.length < limit && (await horizonClient.isEndOfHistory(testnet, server))
-  return { ledger, page: { ...collection, endOfHistory } }
+  return {
+    // A short page is no proof, as the server may just have less history than others
+    endOfHistory:
+      options.order === "desc" &&
+      records.length < options.limit &&
+      (await horizonClient.isEndOfHistory(testnet, server)),
+    transactions: records.map(record => ({
+      hash: record.hash,
+      pagingToken: record.paging_token,
+      envelopeXdr: record.envelope_xdr,
+      createdAt: record.created_at,
+      sourceAccount: record.source_account,
+      sourceAccountSequence: record.source_account_sequence
+    }))
+  }
 }
 
-export async function fetchAccountTransactions(
+function createHistory(testnet: boolean, store: HistoryStore) {
+  const fetchPage = fetchHistoryPage.bind(undefined, testnet)
+  return { store, ...createHistorySync({ fetchPage, store }) }
+}
+
+// Testnet is reset from time to time, and nobody could tell the old transactions from the new ones
+const histories = {
+  mainnet: createHistory(false, createSavedHistoryStore(cacheDatabase, isWalletAccount)),
+  testnet: createHistory(true, createMemoryHistoryStore())
+}
+const getHistory = (testnet: boolean) => histories[testnet ? "testnet" : "mainnet"]
+
+/** Without them, the app shows an estimate for path payments. Tries again whenever such a transaction is read */
+async function addMissingEffects(testnet: boolean, accountID: string, transactions: StoredTransaction[]) {
+  return Promise.all(
+    transactions.map(async transaction => {
+      if (transaction.effects || !hasPathPayment(decodeTransaction(transaction.envelopeXdr, testnet))) {
+        return transaction
+      }
+      try {
+        const effects = await fetchOwnEffects(testnet, accountID, transaction)
+        // They can be shown, saved or not
+        await getHistory(testnet)
+          .store.saveTransactionEffects(accountID, transaction.pagingToken, effects)
+          .catch(() => undefined)
+        return { ...transaction, effects }
+      } catch (error) {
+        return transaction
+      }
+    })
+  )
+}
+
+/** Newest first */
+export interface TransactionsPage {
+  olderTransactionsAvailable: boolean
+  transactions: StoredTransaction[]
+}
+
+/** How long saved transactions wait for missing effects. They have to show without a server, too */
+const SAVED_EFFECTS_TIMEOUT = 2000
+
+async function createTransactionsPage(
   testnet: boolean,
   accountID: string,
-  options: FetchTransactionsOptions = {}
+  transactions: StoredTransaction[],
+  wasSaved: boolean
 ): Promise<TransactionsPage> {
-  return (await requestAccountTransactions(testnet, accountID, options)).page
+  const { endReached, oldest } = await getHistory(testnet).store.readHistoryRange(accountID)
+  const complete = addMissingEffects(testnet, accountID, transactions)
+
+  return {
+    olderTransactionsAvailable: !endReached || transactions[transactions.length - 1]?.pagingToken !== oldest,
+    transactions: await (wasSaved ? applyTimeout(complete, SAVED_EFFECTS_TIMEOUT, () => transactions) : complete)
+  }
+}
+
+/** Older than `before`, or the newest ones. Asks the servers only if nothing is stored */
+export async function fetchAccountHistory(
+  testnet: boolean,
+  accountID: string,
+  { before, limit }: { before?: string; limit: number }
+): Promise<TransactionsPage> {
+  const { loadOlder, store } = getHistory(testnet)
+
+  for (let wasSaved = true; ; wasSaved = false) {
+    const transactions = await store.readTransactions(accountID, { before, limit })
+    if (transactions.length > 0) {
+      return createTransactionsPage(testnet, accountID, transactions, wasSaved)
+    }
+
+    const { added, endReached } = await loadOlder(accountID)
+    if (added === 0) {
+      return { olderTransactionsAvailable: !endReached, transactions: [] }
+    }
+  }
+}
+
+/**
+ * Stored transactions that are newer than `after`. They do not continue that list if it is not part of the stored
+ * history any more, or if there are more than `limit`. Then these are the newest ones, to replace it.
+ */
+export async function fetchNewerHistory(
+  testnet: boolean,
+  accountID: string,
+  { after, limit }: { after?: string; limit: number }
+): Promise<TransactionsPage & { continuesList: boolean }> {
+  const newest = await getHistory(testnet).store.readTransactions(accountID, { limit: limit + 1 })
+  const index = newest.findIndex(({ pagingToken }) => pagingToken === after)
+  const transactions = newest.slice(0, index === -1 ? limit : index)
+
+  return { ...(await createTransactionsPage(testnet, accountID, transactions, false)), continuesList: index !== -1 }
 }
 
 async function requestOpenOrders(

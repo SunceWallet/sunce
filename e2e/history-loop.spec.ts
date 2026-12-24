@@ -27,21 +27,23 @@ test("failing servers are not asked for history again and again", async ({ horiz
 test("a failed request for older history is not repeated", async ({ horizon, startApp }) => {
   horizon.addAccount({ id: alice.publicKey(), balance: "100" })
   // Hidden as dust, so the app looks for older ones
-  horizon.addPayments(alice.publicKey(), Array.from({ length: 40 }, () => ({ amount: "0.001" })))
+  horizon.addPayments(alice.publicKey(), Array.from({ length: 120 }, () => ({ amount: "0.001" })))
 
   const page = await startApp({ accounts })
-  await expect(page.getByRole("button", { name: "Alice" })).toContainText("100.04")
+  await expect(page.getByRole("button", { name: "Alice" })).toContainText("100.12")
   // The latency leaves the time to let only the first page and the orders succeed
   horizon.setLatency(1000)
   await page.getByRole("button", { name: "Alice" }).click()
-  await expect.poll(() => horizon.requests.some(({ query }) => query.get("limit") === "15")).toBe(true)
+  await expect.poll(() => horizon.requests.some(({ query }) => query.get("limit") === "50")).toBe(true)
   await expect.poll(() => horizon.requests.some(({ path }) => path.endsWith("/offers"))).toBe(true)
   horizon.setMode("all", { status: 500 })
   const requestsBefore = horizon.requests.length
 
-  // The live updates ask for the latest one, without a cursor, and may do so only now
+  // The live updates ask for newer ones, in ascending order
   const olderRequests = () =>
-    horizon.requests.slice(requestsBefore).filter(request => isHistoryRequest(request) && request.query.has("cursor"))
+    horizon.requests
+      .slice(requestsBefore)
+      .filter(request => isHistoryRequest(request) && request.query.get("order") === "desc")
   await expect.poll(() => olderRequests().length).toBe(1)
   await page.waitForTimeout(10_000)
   expect(olderRequests().length).toBe(1)
@@ -50,7 +52,7 @@ test("a failed request for older history is not repeated", async ({ horizon, sta
 
 test("load more adds rows, also after it failed once", async ({ horizon, startApp }) => {
   horizon.addAccount({ id: alice.publicKey(), balance: "100" })
-  horizon.addPayments(alice.publicKey(), amounts(40))
+  horizon.addPayments(alice.publicKey(), amounts(70))
 
   const page = await startApp({ accounts })
   await page.getByRole("button", { name: "Alice" }).click()
@@ -58,20 +60,24 @@ test("load more adds rows, also after it failed once", async ({ horizon, startAp
   const loadMore = page.getByRole("button", { name: "Load more" })
 
   await expect(rows).toHaveCount(15)
-  await loadMore.click()
-  await expect(rows).toHaveCount(30)
-
   horizon.setMode("all", { status: 500 })
+  // The first page of 50 is on the device
+  for (const count of [30, 45, 50]) {
+    await loadMore.click()
+    await expect(rows).toHaveCount(count)
+  }
   await loadMore.click()
   // The error covers the button, and stays as long as the mouse is on it
   await expect(page.getByText("Server Error")).toBeVisible()
   await page.mouse.move(0, 0)
   await expect(page.getByText("Server Error")).toHaveCount(0)
-  await expect(rows).toHaveCount(30)
+  await expect(rows).toHaveCount(50)
 
   horizon.setMode("all", "up")
-  await loadMore.click()
-  await expect(rows).toHaveCount(40)
+  for (const count of [65, 70]) {
+    await loadMore.click()
+    await expect(rows).toHaveCount(count)
+  }
   await expect(rows.last()).toHaveAccessibleName(/ 1\.00 XLM$/)
   await expect(loadMore).toHaveCount(0)
 })

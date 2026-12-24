@@ -107,11 +107,13 @@ describe("live updates", () => {
       if (url.includes("/transactions")) urls.push(new URL(url).searchParams)
       return fetch(url)
     })
-    subscribeToAccountEffects(true, "GABC").subscribe(() => undefined)
+    // Other tests have loaded the history of the usual one
+    const account = "GDEF"
+    subscribeToAccountEffects(true, account).subscribe(() => undefined)
     await vi.advanceTimersByTimeAsync(MINUTE)
 
     const seen: string[] = []
-    subscribeToAccountTransactions(true, "GABC").subscribe(({ hash }) => seen.push(hash))
+    subscribeToAccountTransactions(true, account).subscribe(({ newest }) => seen.push(newest))
     await vi.advanceTimersByTimeAsync(MINUTE)
     const cursor = token()
 
@@ -121,7 +123,7 @@ describe("live updates", () => {
     })
     await vi.advanceTimersByTimeAsync(MINUTE)
     answers.transactions = answer
-    expect(seen).toEqual(["1", "2", "3"])
+    expect(seen).toEqual([1, 3].map(id => String(id * 2 ** 32)))
     expect(urls.map(query => query.get("cursor"))).toEqual([null, cursor])
   })
 
