@@ -1,7 +1,7 @@
 ---
 id: T04
 title: Recover from failed loads without a reload
-status: todo
+status: done
 needs: [T00]
 spec: ["3.1 (B2)", "6.1 (errors are never remembered)", "6.8"]
 meets: [A2 in part, A4 in part]
@@ -15,9 +15,10 @@ A failed request no longer breaks a card or screen until the app is reloaded.
 
 - `src/Generic/hooks/_caches.ts`: only `createCache`
 - `src/Generic/components/ErrorBoundaries.tsx`
-- `i18n/locales/en/generic.json`
+- `src/Workers/net-worker/stellar-network.ts`: only `checkHorizonOrFailover`, which must not fail when all servers are down. Otherwise the app waits for the server selection forever, and no request is made that could be retried. T09 removes the function
 - new: `src/Generic/lib/retry-delay.ts`, tests for it and for `createCache`
 - new: `e2e/recovery.spec.ts`
+- `e2e/harness.spec.ts`: the B2 test passes without `test.fail()`, since a retry goes to the next server
 
 ## Contract
 

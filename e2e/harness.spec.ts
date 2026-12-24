@@ -155,14 +155,11 @@ test.describe("app", () => {
     expect(historyRequests(horizon, alice.publicKey()).length).toBeLessThanOrEqual(2)
   })
 
-  // The mark comes after the setup, so that a broken setup does not pass for the bug
   test("B2: one dead server does not hide the balance", async ({ horizon, startApp }) => {
     horizon.addAccount({ id: alice.publicKey(), balance: "100" })
     horizon.setMode("sdf", "down")
 
     const page = await startApp({ accounts })
-    await expect(page.getByRole("button", { name: "Alice" })).toBeVisible()
-    test.fail() // T09 removes this
     await expect(page.getByRole("button", { name: "Alice" })).toContainText("100.00 XLM")
   })
 

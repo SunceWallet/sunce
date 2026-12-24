@@ -10,13 +10,21 @@ import { AccountRecord } from "../lib/stellar-expert"
 import { AssetRecord } from "../lib/stellar-ticker"
 import { max } from "../lib/strings"
 
-function createCache<SelectorT, DataT, UpdateT>(
+const ERROR_LIFETIME = 1000
+const loadErrors = new WeakSet<object>()
+
+/** True for errors that came from a cache's fetcher, as opposed to bugs */
+export function isLoadError(error: unknown): boolean {
+  return typeof error === "object" && error !== null && loadErrors.has(error)
+}
+
+export function createCache<SelectorT, DataT, UpdateT>(
   createCacheKey: (selector: SelectorT) => string,
   isDataNewer: (prev: DataT, next: DataT) => boolean = () => true
 ) {
   const values = new Map<string, DataT>()
   const fetchs = new Map<string, Promise<DataT>>()
-  const errors = new Map<string, Error>()
+  const errors = new Map<string, { error: Error; expiresAt: number }>()
   const observables = new Map<string, Observable<UpdateT>>()
 
   const cache = {
@@ -47,22 +55,31 @@ function createCache<SelectorT, DataT, UpdateT>(
     suspend(selector: SelectorT, fetcher: () => Promise<DataT>): never {
       const cacheKey = createCacheKey(selector)
       let loading = fetchs.get(cacheKey)
+      const failure = errors.get(cacheKey)
 
-      if (errors.has(cacheKey)) {
+      if (failure && Date.now() < failure.expiresAt) {
         // Important to re-throw the error synchronously, so it gets caught by the next
         // error boundary, not React.Suspense, to prevent endless re-render loops
-        throw errors.get(cacheKey)
+        throw failure.error
       }
 
       if (!loading) {
         loading = fetcher().then(
           value => {
             cache.set(selector, value)
+            errors.delete(cacheKey)
             return value
           },
           error => {
-            errors.set(cacheKey, error)
-            trackError(error)
+            if (typeof error === "object" && error !== null) {
+              loadErrors.add(error)
+            }
+            // Don't show another message for every retry
+            if (!errors.has(cacheKey)) {
+              trackError(error)
+            }
+            errors.set(cacheKey, { error, expiresAt: Date.now() + ERROR_LIFETIME })
+            fetchs.delete(cacheKey)
             throw error
           }
         )
