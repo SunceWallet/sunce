@@ -89,7 +89,7 @@ function TradingForm(props: Props) {
 
   const [expanded, setExpanded] = React.useState(Boolean(props.offerId))
   const [priceMode, setPriceMode] = React.useState<"primary" | "secondary">("secondary")
-  const [convertedPrice, setConvertedPrice] = React.useState<string>()
+  const [isPriceConverted, setPriceConverted] = React.useState(false)
   const [pending, setPending] = React.useState(false)
 
   const form = useForm<TradingFormValues>({
@@ -154,8 +154,8 @@ function TradingForm(props: Props) {
     primaryAmount.eq(props.initialValues.primaryAmountString) &&
     effectivePrice.toPrecision(15) === BigNumber(props.initialValues.manualPrice).toPrecision(15)
 
-  // show the rounded price until another one is entered, the form keeps the exact one
-  const showDefaultPrice = !form.formState.touched.manualPrice || manualPrice === convertedPrice
+  // show the rounded price until the user types, the form keeps the exact one
+  const showDefaultPrice = !form.formState.touched.manualPrice || isPriceConverted
   const isPriceShown = effectivePrice.gt(0) && (showDefaultPrice || isPositiveAmount(manualPrice))
   const inversePrice = isPriceShown
     ? (priceMode === "secondary" ? BigNumber(1).div(effectivePrice) : effectivePrice).round(7).toFixed()
@@ -164,9 +164,8 @@ function TradingForm(props: Props) {
   const changePriceMode = (mode: "primary" | "secondary") => {
     // keep the price of the existing offer, only denote it in the other asset
     if (props.offerId && mode !== priceMode && isPositiveAmount(manualPrice)) {
-      const price = BigNumber(1).div(FormBigNumber(manualPrice)).toFixed()
-      form.setValue("manualPrice", price)
-      setConvertedPrice(price)
+      form.setValue("manualPrice", BigNumber(1).div(FormBigNumber(manualPrice)).toFixed())
+      setPriceConverted(true)
     }
     setPriceMode(mode)
   }
@@ -436,6 +435,10 @@ function TradingForm(props: Props) {
               }
               control={form.control}
               name="manualPrice"
+              onChange={([event]) => {
+                setPriceConverted(false)
+                return event
+              }}
               rules={{
                 validate: value => {
                   // zero stands for the market price, which must not silently replace the price of an existing offer
