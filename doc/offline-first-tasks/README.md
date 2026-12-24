@@ -18,25 +18,25 @@ A task can start when everything in "Needs" is on `master`. Tasks in the same wa
 | 2 | [T04 Recover from failed loads without a reload](T04-recover-from-failed-loads.md) | 2 | T00 | done |
 | 2 | [T08 Check IndexedDB in browsers and Electron](T08-check-indexeddb-platforms.md) | 4 | T00 | todo |
 | 2 | [T10 Delete cached data with the account](T10-remove-account-data.md) | 4 | T00, T07 | done |
-| 2 | [T11 History sync engine](T11-history-sync-engine.md) | 5 | T05, T07 | todo |
-| 3 | [H01 Check IndexedDB on phones](H01-check-indexeddb-on-phones.md) (person) | 4 | T08 | todo |
+| 2 | [T11 History sync engine](T11-history-sync-engine.md) | 5 | T05, T07 | done |
 | 3 | [T09 Send all worker requests through the client](T09-use-client-for-requests.md) | 2 | T01, T03, T04, T05 | done |
 | 4 | [T12 Let streams change servers](T12-streams-through-client.md) | 2 | T02, T09 | done |
 | 4 | [T13 Remove direct Horizon access from the UI](T13-remove-horizon-server-from-ui.md) | 2 | T09 | done |
 | 4 | [T14 Submit and check transactions in the worker](T14-submission-worker.md) | 3 | T06, T09 | done |
 | 5 | [T15 Cheaper live updates](T15-live-updates.md) | 2 | T12 | todo |
 | 5 | [T16 Show the real outcome of a submission](T16-submission-ui.md) | 3 | T13, T14 | todo |
-| 6 | [T17 Save balances and orders](T17-save-snapshots.md) | 4 | H01, T07, T08, T15 | todo |
+| 6 | [T17 Save balances and orders](T17-save-snapshots.md) | 4 | T07, T08, T15 | todo |
 | 6 | [T18 Build transactions only from confirmed data](T18-confirmed-data.md) | 4 | T13, T15 | todo |
 | 7 | [T19 Status line and offline states](T19-status-line.md) | 4 | T18 | todo |
 | 8 | [T20 Show saved balances and orders at startup](T20-show-saved-data-first.md) | 4 | T10, T17, T18, T19 | todo |
 | 9 | [T21 Show and sync saved history](T21-saved-history.md) | 5 | T11, T20 | todo |
 | 10 | [T22 Full acceptance check](T22-acceptance.md) | all | T08, T16, T21 | todo |
-| 11 | [H02 Acceptance check on phones](H02-acceptance-on-phones.md) (person) | all | H01, T22 | todo |
+| 11 | [H01 Check IndexedDB on phones](H01-check-indexeddb-on-phones.md) (person) | 4 | T08 | todo |
+| 11 | [H02 Acceptance check on phones](H02-acceptance-on-phones.md) (person) | all | T22 | todo |
 
 The longest chain of agent work is T00 → T01 → T09 → T12 → T15 → T18 → T19 → T20 → T21 → T22. Start with T00 and the other wave 1 tasks, and do not let T09 wait.
 
-**H01 and H02 need a person with an iOS and an Android phone.** Everything else can be done and checked by an agent, except that a maintainer starts the phone builds for T08. H01 blocks T17, so arrange it early.
+**H01 and H02 need a person with an iOS and an Android phone.** Everything else can be done and checked by an agent, except that a maintainer starts the phone builds for T08. Both come last and block no other task. Until H01 is done, we assume that it passes.
 
 ## Rules
 

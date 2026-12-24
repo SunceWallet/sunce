@@ -1,7 +1,7 @@
 ---
 id: T11
 title: History sync engine
-status: todo
+status: done
 needs: [T05, T07]
 spec: ["6.6", "3.2"]
 meets: [A5, A6]

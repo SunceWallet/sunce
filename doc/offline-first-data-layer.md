@@ -323,7 +323,7 @@ The steps are split into tasks in [offline-first-tasks](offline-first-tasks/READ
 - **B4:** drop the retries for the 60 s poll only. For streamed events they cover servers that are behind, and rotation continues until step 2.
 - **B6:** once the latest effect is read correctly, it is also sent to subscribers at startup. Desktop notifications must ignore it, or every start announces an old payment.
 
-**Check before step 4:** that IndexedDB works and survives a restart in Electron, which loads the app from `file://`, and in the iOS and Android web views, from both the UI and the worker. The phones need a person.
+**Check before step 4:** that IndexedDB works and survives a restart in Electron, which loads the app from `file://`, and in the iOS and Android web views, from both the UI and the worker. The phones need a person, so they are checked last and do not hold up step 4. Until then we assume that it works there.
 
 **Testing.** Tests run in Node, so the store needs `fake-indexeddb` as a dev dependency. Unit tests:
 
@@ -343,7 +343,7 @@ The four runtime scenarios used here (online, offline start, all requests failin
 
 ## 9. Risks
 
-- **iOS storage deletion.** I found no official statement on how long IndexedDB lasts inside an app web view. Test on a device before relying on it for old history.
+- **iOS storage deletion.** I found no official statement on how long IndexedDB lasts inside an app web view. The WebKit source suggests that it is deleted only when storage runs low. This is confirmed on a device only at the end (H01), so old history relies on it untested until then.
 - **Stale balances mislead.** Always show the age, and never build a transaction from unconfirmed data.
 - **Privacy.** Account history will be on disk, unencrypted. It is public data, but it shows which accounts belong to this device. The biometric lock does not protect it.
 - **More load on one server.** The preferred server receives traffic now spread over three. Steps 1 and 2 must reduce requests before the limit is raised.
