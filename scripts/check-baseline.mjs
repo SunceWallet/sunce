@@ -24,7 +24,7 @@ function run(script, args) {
 }
 
 async function findTypeErrors() {
-  const output = await run("typescript/bin/tsc", ["--noEmit", "--pretty", "false"])
+  const output = await run("typescript/bin/tsc", ["--project", "scripts/check-tsconfig.json", "--noEmit", "--pretty", "false"])
   const errors = Array.from(output.matchAll(/^(.+?)\((\d+),\d+\): error (TS\d+): (.*)$/gm))
   const total = output.match(/^\S.*error TS\d+/gm)?.length ?? 0
   // For example a broken tsconfig.json, which is reported without a file
