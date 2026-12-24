@@ -1,6 +1,6 @@
 # Trades in the transaction history
 
-Status: approved on 2026-12-24 and revised the same day after a review against the code and mainnet. Not implemented. For [SunceWallet/sunce#135](https://github.com/SunceWallet/sunce/issues/135).
+Status: approved on 2026-12-24 and revised the same day after a review against the code and mainnet. Tasks 1 and 2 are done. For [SunceWallet/sunce#135](https://github.com/SunceWallet/sunce/issues/135).
 Written 2026-12-24 against `abb8d2e4`. Builds on the saved history of the [offline-first data layer](offline-first-data-layer.md), called "the data layer spec" below.
 
 ## 1. Summary
@@ -53,10 +53,12 @@ Measured on mainnet on 2026-12-24, on `horizon.stellar.org` unless noted. Sample
 | F7 | The sender of a path payment has `trade` effects **as well as** `account_credited` and `account_debited` | Adding all of them would count amounts twice |
 | F8 | A new account has `account_created` with a starting balance, and no `account_credited` | 3 of 3 |
 | F9 | The position of a transaction works as a cursor for both endpoints, also if that transaction is not in the account's list | Next older and next newer record were the expected ones |
-| F10 | The paging rule in section 4.2 works | A prototype returned the same entries as a full download, in both directions, for 12 accounts with 31 to 1,211 entries. Not seen: a transaction with more than 200 effects, and servers that differ |
+| F10 | The paging rule in section 4.2 works | The code of task 2 returned the same entries as a full download, in both directions, for 14 accounts with 379 to 1,010 entries, up to 716 of them only fills. Not seen: a transaction with more than 200 effects, and servers that differ |
 | F11 | Claiming a claimable balance has `account_credited`, creating one has `account_debited` | 5 of 5 and 2 of 2 |
 | F12 | A 404 does not mean that an account is unknown, or that the server is behind | 14 dormant EURMTL holders: 7 had history on SDF, but a 404 for both endpoints on LOBSTR. 4 had a 404 on both, although the accounts exist. A 404 has no `Latest-Ledger` |
 | F13 | The dust filter hides real payments today | It reads the minimum from the envelope. An incoming path payment of 500 XLM with a tiny minimum counts as dust |
+| F14 | The history endpoints do not send `Latest-Ledger` | None of the 3 default servers sends it with `/transactions`, `/effects` or the root page, only with accounts and orders. The fake Horizon sends it everywhere |
+| F15 | Two answers can differ even on one server | 187 pairs of requests: once, `/effects` had a ledger that `/transactions` did not have yet. The `history_latest_ledger` of the root page, asked just before, was never ahead of either |
 
 ## 4. Design
 
@@ -105,17 +107,21 @@ export interface StoredHistoryEntry {
 2. Work out which part of the history **both** answers cover (table below). Everything outside of it is dropped.
 3. If that leaves no entry at all, and a full page of effects is what ends the covered part, request the next 200 effects and go back to 2. This only happens if a single transaction has more than 200 effects for the account.
 4. Return all entries that are left, not just 50. Otherwise a trading account would download most effects several times.
-5. `moreAvailable` is true if a **full page** is what ends the covered part. It is false if `Latest-Ledger` ends it, even if the other answer was a full page. The sync would otherwise ask the server that is behind over and over.
+5. `moreAvailable` is true if a **full page** is what ends the covered part. It is false if the latest ledger ends it, even if the other answer was a full page. The sync would otherwise ask the server that is behind over and over.
 
 | Answer | Covers |
 |---|---|
 | Full page of transactions | Up to and including its last transaction |
 | Full page of effects | Up to but **not** including the transaction of its last effect, which may have more |
-| Short page, newer (`asc`) | Everything up to the server's `Latest-Ledger` |
+| Short page, newer (`asc`) | Everything up to the server's latest ledger, see below |
 | Short page, older (`desc`) | Everything if `isEndOfHistory`, otherwise back to the server's oldest ledger, see below |
-| Any page | Nothing newer than the server's `Latest-Ledger` |
+| Any page | Nothing newer than the server's latest ledger |
 
-**Why `Latest-Ledger` matters.** The two answers can come from servers that are not equally far. Without this rule, a transaction could be saved without its effects, or a newer entry before an older one. As the sync never goes back, that would be a permanent hole. The older of the two ledgers also goes into `historyLedgers`, so the existing retry for servers that are behind keeps working.
+**Why the latest ledger matters.** The two answers can come from servers that are not equally far, and a ledger can also close between them on the same server (F15). Without this rule, a transaction could be saved without its effects, or a newer entry before an older one. As the sync never goes back, that would be a permanent hole. The older of the two ledgers also goes into `historyLedgers`, so the existing retry for servers that are behind works.
+
+**Where it comes from.** Not from the header, as it is missing (F14). Instead, ask the server's root page **before** the two lists and take its `history_latest_ledger`. What closes later is left for the next sync. An older value is safe too, as it only covers less, so one per server is enough while catching up on many pages.
+
+**One server per page.** The root page only tells about its own server, so all requests of a page go to the same one. If one of them fails, the whole page is repeated with the next server. `horizon-client.ts` needs a way to do that for a cursor, `withServer` does not take one yet.
 
 **Cursors,** for an entry with token `T`:
 
@@ -128,11 +134,12 @@ export interface StoredHistoryEntry {
 
 - `endOfHistory` needs a short page and `isEndOfHistory` from both servers. It must not depend on the number of entries left after step 2.
 - **The oldest ledger must be fresh.** `getServerInfo` remembers it for up to an hour, and the server may have deleted ledgers since. Ask again after a short older page has arrived, with a `maxAge` of 0 and before `isEndOfHistory`. Otherwise deleted fills could count as covered.
-- **404.** If both answers are one, the page is empty. If only one is, the page fails: a 404 does not say what the server covers (F12), so the other answer cannot be trusted to be complete. This happens if one of the two requests fails over to a server with a shorter history, and the next sync tries again.
-- If a server does not send `Latest-Ledger`, its answer is not cut. This can leave a hole on a custom server that hides the header. All default servers send it.
+- **404.** If both answers are one, the page is empty. If only one is, the page fails: a 404 does not say what the server covers (F12), so the other answer cannot be trusted to be complete. With one server per page this should not happen, but a server can have several machines behind it. The next sync tries again.
+- **An older page fails if a server has not got to the cursor's ledger yet.** It would leave out what is between its latest ledger and the cursor, and that hole would stay.
+- If a server does not tell its latest ledger, the page fails.
 - `removeStaleOptimisticUpdates` still gets the hashes of all fetched transactions, including those that were dropped.
 
-The rules go into a pure function in a new file, `src/Workers/net-worker/history-page.ts`. `history-sync.ts` changes its types, and `extendToNewest` goes on while `moreAvailable`. The `until` option of `syncNewer` goes away, with `isSaved`, the retries and their two tests. Only those tests use it.
+The rules go into a new file, `src/Workers/net-worker/history-page.ts`: a pure function for the page, and one for the requests that gets the servers passed in. `history-sync.ts` changes its types, and `extendToNewest` goes on while `moreAvailable`. The `until` option of `syncNewer` goes away, with `isSaved`, the retries and their two tests. Only those tests use it.
 
 ### 4.3 From effects to amounts
 
@@ -193,7 +200,7 @@ No change. A fill has an effect, which already starts a history sync.
 
 - **Both endpoints are needed.** If all servers fail for one of them, the history does not update. Today it would, with estimated amounts.
 - **Path payments no longer show estimates** in the history, since entries are only saved with their effects.
-- **Requests.** One more per page, and none per path payment any more. Idle accounts cause none. An older page that is short also asks for the server's oldest ledger.
+- **Requests.** One more per page, and none per path payment any more. Idle accounts cause none. A sync also asks for the server's latest ledger, and an older page that is short for its oldest one.
 - **Very active traders.** The sampled ones had 200 fills within minutes to hours. An account with 2,000 a day that was closed for a month has to catch up on 60,000. That is about 600 requests and 60 MB before compression. Half of them ask for transactions and return next to nothing, which is not worth extra code. Each page is saved, so it continues after an interruption, but new entries only show at the end. Accepted, see decision 6.
 - **Many fills hide payments.** 2 of 5 sampled accounts with open orders had 50 fills within about two days. Accepted, see decision 5.
 
@@ -205,7 +212,7 @@ Every push to `master` deploys the web app, so each task leaves it working. One 
 |---|---|---|---|
 | 1 | **Fake Horizon with trades.** One helper that adds a transaction with a given operation and the trades it causes. It changes balances and orders, and adds the `trade` effects of both sides (F6, F7). Orders still do not match on their own | `e2e/ledger.ts`, and `e2e/fake-horizon.ts` if needed | - |
 | 2 | **Rules.** The page builder (4.2) and the amounts (4.3), as pure functions that are not used yet. The filter for claimable balances (4.5), which already works without the rest | new `history-page.ts`, `paymentSummary.ts`, `transaction.ts`, `AccountTransactions.tsx`, their tests | - |
-| 3 | **Switch over.** New entries, database version 2, requests, hooks, rows, exact amounts in the dust filter. Remove the old effects code and `until` | `cache-db.ts`, `history-transaction.ts`, `history-sync.ts`, `history-store.ts`, `memory-history-store.ts`, `stellar-network.ts`, `_caches.ts`, `stellar-subscriptions.ts`, `useFilteredTransactions.ts`, `transaction.ts`, `AccountTransactions.tsx`, `TransactionList.tsx`, `i18n/locales/en/account.json`, tests | 1, 2 |
+| 3 | **Switch over.** New entries, database version 2, requests, hooks, rows, exact amounts in the dust filter, one server per page. Remove the old effects code and `until`. The fake Horizon sends `Latest-Ledger` only where the real one does (F14) | `horizon-client.ts`, `e2e/fake-horizon.ts`, `cache-db.ts`, `history-transaction.ts`, `history-sync.ts`, `history-store.ts`, `memory-history-store.ts`, `stellar-network.ts`, `_caches.ts`, `stellar-subscriptions.ts`, `useFilteredTransactions.ts`, `transaction.ts`, `AccountTransactions.tsx`, `TransactionList.tsx`, `i18n/locales/en/account.json`, tests | 1, 2 |
 
 Task 3 is one PR because the saved format, the worker and the screen only work together.
 
@@ -220,6 +227,7 @@ Done when all of these exist, and `npm run test:unit`, `npm run test:e2e` and `n
 - The effects come from a server that is behind, and the other way round
 - One of the servers has a shorter history, or answers with a 404
 - One transaction has more than 200 effects
+- An older page from a server that has not got to the cursor yet
 - `moreAvailable` for each reason that can end the covered part, above all a full page next to a server that is behind
 - Random histories, page sizes, delays and failures: what is saved is always one unbroken part of the full history, and complete. Prints its seed on failure
 
@@ -279,3 +287,7 @@ Added by the review on 2026-12-24:
 
 7. **The filter for claimable balances no longer hides the user's own** (4.5). Without this, R8 would need a changed setting.
 8. **No order matching in the fake Horizon** (task 1). Tests say which trades happen.
+
+Added during task 2, **not agreed yet**:
+
+9. **Ask for the latest ledger before each sync, and use one server per page** (4.2). Costs one small request per sync. Without it, history could get permanent holes on the real network.
