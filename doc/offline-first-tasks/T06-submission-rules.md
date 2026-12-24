@@ -1,7 +1,7 @@
 ---
 id: T06
 title: Submission outcome rules and storage
-status: todo
+status: done
 needs: []
 spec: ["6.2"]
 meets: [A9]
