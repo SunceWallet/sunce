@@ -44,6 +44,7 @@
     "stellar-uri-callback-format-error": "Callback за Стеллар URI није валидан: {{reason}}",
     "submission-failed-error": "Слање трансакције ка {{endpoint}} није успело (статус {{status}}): {{message}}",
     "testnet-endpoint-not-available-error": "{{service}} не пружа тестнет ендпоинт.",
+    "presigned-transaction-error": "Ову трансакцију је већ потписао неко други, али још недостају потписи. Мулти-сиг сервис прихвата само трансакције без потписа.",
     "timeout-error": "Захтев је истекао",
     "unexpected-action-error": "Неочекивана акција: {{action}}",
     "unexpected-state-error": "Неочекивано стање: {{state}}",

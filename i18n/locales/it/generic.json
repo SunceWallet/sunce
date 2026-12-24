@@ -35,6 +35,7 @@
     "stellar-uri-callback-format-error": "Stellar URI's callback is not valid: {{reason}}",
     "submission-failed-error": "Invio della transazione a {{endpoint}} fallita {{status}}: {{message}}",
     "testnet-endpoint-not-available-error": "{{service}} non fornisce un endpoint testnet.",
+    "presigned-transaction-error": "Questa transazione è già stata firmata da qualcun altro, ma mancano ancora delle firme. Il servizio multifirma accetta solo transazioni senza firme.",
     "timeout-error": "Richiesta scaduta",
     "unexpected-action-error": "Azione imprevista: {{action}}",
     "unexpected-state-error": "Stato imprevisto riscontrato: {{state}}",

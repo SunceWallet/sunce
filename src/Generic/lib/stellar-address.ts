@@ -1,5 +1,5 @@
 import LRUCache from "lru-cache"
-import { Federation } from "@stellar/stellar-sdk"
+import { Federation, MuxedAccount } from "@stellar/stellar-sdk"
 import { workers } from "~Workers/worker-controller"
 import { CustomError } from "./errors"
 import { isNotFoundError } from "./stellar"
@@ -8,6 +8,14 @@ export const isPublicKey = (str: string) => Boolean(str.match(/^G[A-Z0-9]{55}$/)
 export const isMuxedAddress = (str: string) => Boolean(str.match(/^M[A-Z0-9]{68}$/))
 export const isStellarAddress = (str: string) =>
   Boolean(str.match(/^[^\*> \t\n\r]+\*[^\*\.> \t\n\r]+\.[^\*> \t\n\r]+$/))
+
+export function getBaseAccountId(key: string) {
+  return isMuxedAddress(key)
+    ? MuxedAccount.fromAddress(key, "0")
+        .baseAccount()
+        .accountId()
+    : key
+}
 
 export async function lookupFederationRecord(
   stellarAddress: string,

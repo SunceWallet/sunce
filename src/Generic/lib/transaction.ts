@@ -9,7 +9,7 @@ import {
   Transaction,
   xdr,
   Networks,
-  MuxedAccount
+  StrKey
 } from "@stellar/stellar-sdk"
 import BigNumber from "big.js"
 import { Account } from "~App/contexts/accounts"
@@ -19,7 +19,7 @@ import { isConfirmed } from "./confirmed-accounts"
 import { UnconfirmedAccountError, WrongPasswordError, CustomError } from "./errors"
 import { applyTimeout } from "./promise"
 import { getAllSources } from "./stellar"
-import { isMuxedAddress } from "./stellar-address"
+import { getBaseAccountId } from "./stellar-address"
 import { MultisigTransactionResponse } from "./multisig-service"
 import { getPaymentSummary } from "./paymentSummary"
 import { getAccountTransactionThreshold } from "./threshold"
@@ -66,14 +66,6 @@ export function hasSigned(
       return hint.equals(keypair.rawPublicKey().slice(-hint.byteLength))
     })
   )
-}
-
-function getBaseAccountId(key: string) {
-  return isMuxedAddress(key)
-    ? MuxedAccount.fromAddress(key, "0")
-        .baseAccount()
-        .accountId()
-    : key
 }
 
 /** Rejects if no server answers, which must not be mistaken for a missing account */
@@ -204,33 +196,53 @@ export async function signTransaction(transaction: Transaction, walletAccount: A
   return signedTransaction
 }
 
+/** Its state after it was created by this transaction, or `undefined` if it is not */
+function getCreatedAccount(transaction: Transaction, accountID: string) {
+  const isCreated = transaction.operations.some(
+    operation => operation.type === "createAccount" && operation.destination === accountID
+  )
+  return isCreated
+    ? {
+        account_id: accountID,
+        signers: [{ key: accountID, weight: 1 }],
+        thresholds: { low_threshold: 0, med_threshold: 0, high_threshold: 0 }
+      }
+    : undefined
+}
+
+/** Whether the signatures of the transaction are not enough for all accounts it acts for */
 export async function requiresRemoteSignatures(testnet: boolean, transaction: Transaction, walletPublicKey: string) {
   const { netWorker } = await workers
-  const sources = getAllSources(transaction)
-
-  if (sources.length > 1) {
-    return true
-  }
+  const hash = transaction.hash()
 
   const accounts = await Promise.all(
-    sources.map(async sourcePublicKey => {
-      const account = await netWorker.fetchAccountData(testnet, sourcePublicKey, undefined, true)
-      if (!account) {
-        throw Error(`Could not fetch account metadata from horizon server: ${sourcePublicKey}`)
+    getAllSources(transaction).map(async source => {
+      const accountID = getBaseAccountId(source)
+      const account = await netWorker.fetchAccountData(testnet, accountID, undefined, true)
+      const accountOrCreated = account?.id ? account : getCreatedAccount(transaction, accountID)
+      if (!accountOrCreated) {
+        throw Error(`Could not fetch account metadata from horizon server: ${accountID}`)
       }
-      return account
+      return accountOrCreated
     })
   )
 
-  return accounts.some(account => {
-    const thisWalletSigner = account.signers.find(signer => signer.key === walletPublicKey)
-    if (!thisWalletSigner || thisWalletSigner.weight === 0) {
-      return false
-    }
+  // The service only accepts signers, so the network has to answer
+  if (!accounts.some(({ signers }) => signers.some(({ key, weight }) => key === walletPublicKey && weight > 0))) {
+    return false
+  }
 
-    const accountThreshold = getAccountTransactionThreshold(account, transaction)
-    // requires another signature?
-    return thisWalletSigner.weight < accountThreshold
+  // shortcut: other signers, such as hash(x), count as missing. Add them once the app can sign with them
+  const isSignedBy = (key: string) =>
+    StrKey.isValidEd25519PublicKey(key) &&
+    transaction.signatures.some(signature => Keypair.fromPublicKey(key).verify(hash, signature.signature()))
+
+  return accounts.some(account => {
+    const weight = account.signers
+      .filter(signer => isSignedBy(signer.key))
+      .reduce((sum, signer) => sum + signer.weight, 0)
+    // The network wants a signature even if the threshold is 0
+    return weight < Math.max(1, getAccountTransactionThreshold(account, transaction))
   })
 }
 

@@ -44,6 +44,7 @@
     "stellar-uri-callback-format-error": "Callback za Stellar URI nije validan: {{reason}}",
     "submission-failed-error": "Slanje transakcije ka {{endpoint}} nije uspelo (status {{status}}): {{message}}",
     "testnet-endpoint-not-available-error": "{{service}} ne pruža testnet endpoint.",
+    "presigned-transaction-error": "Ovu transakciju je već potpisao neko drugi, ali još nedostaju potpisi. Multi-sig servis prihvata samo transakcije bez potpisa.",
     "timeout-error": "Zahtev je istekao",
     "unexpected-action-error": "Neočekivana akcija: {{action}}",
     "unexpected-state-error": "Neočekivano stanje: {{state}}",

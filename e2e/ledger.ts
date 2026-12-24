@@ -55,6 +55,17 @@ export interface SubmissionResult {
   applied: boolean
 }
 
+// shortcut: takes the medium threshold for everything. Tell them apart once a test has accounts with different ones
+function isAuthorized(account: AccountState, transaction: Transaction) {
+  const hash = transaction.hash()
+  const weight = account.signers
+    .filter(({ key }) =>
+      transaction.signatures.some(signature => Keypair.fromPublicKey(key).verify(hash, signature.signature()))
+    )
+    .reduce((sum, signer) => sum + signer.weight, 0)
+  return weight >= Math.max(account.thresholds.med, 1)
+}
+
 /** An operation that fails the way Stellar would, as opposed to a gap in this fake */
 class OperationFailure extends Error {
   constructor(readonly code: string) {
@@ -273,14 +284,9 @@ export class Ledger {
     if (!source) return this.reject(envelopeXdr, "tx_no_source_account")
     if (BigInt(transaction.sequence) !== source.sequence + BigInt(1)) return this.reject(envelopeXdr, "tx_bad_seq")
 
-    const signedWeight = source.signers
-      .filter(({ key }) =>
-        transaction.signatures.some(signature => Keypair.fromPublicKey(key).verify(hash, signature.signature()))
-      )
-      .reduce((sum, signer) => sum + signer.weight, 0)
-    if (signedWeight < Math.max(source.thresholds.med, 1)) return this.reject(envelopeXdr, "tx_bad_auth")
+    if (!isAuthorized(source, transaction)) return this.reject(envelopeXdr, "tx_bad_auth")
 
-    return this.apply(transaction)
+    return this.apply(transaction, true)
   }
 
   hashOf(envelopeXdr: string) {
@@ -314,7 +320,8 @@ export class Ledger {
     }
   }
 
-  private apply(transaction: Transaction): SubmissionResult {
+  /** Payments that tests add to the history have no signatures */
+  private apply(transaction: Transaction, checkSignatures = false): SubmissionResult {
     const sourceID = baseAccount(transaction.source)
     // Closing decides the ledger number, which the changed accounts and orders then carry
     this.close(this.latest.accounts)
@@ -345,6 +352,10 @@ export class Ledger {
       const operationID = token + BigInt(index + 1)
       let effectIndex = 0
       try {
+        const operationSource = accounts.get(baseAccount(operation.source || transaction.source))
+        if (checkSignatures && operationSource && !isAuthorized(operationSource, transaction)) {
+          throw new OperationFailure("op_bad_auth")
+        }
         this.applyOperation(operation, {
           accounts,
           edit: change(accounts),

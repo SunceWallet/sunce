@@ -1,5 +1,6 @@
 import { Operation, OperationType, Transaction } from '@stellar/stellar-sdk';
 import { AccountDataResponse } from './account';
+import { getBaseAccountId } from './stellar-address';
 
 export type ThresholdLevel = 'low' | 'med' | 'high';
 
@@ -45,7 +46,9 @@ const reverseThresholdValues: Record<number, ThresholdLevel> = {
   3: 'high',
 };
 
-function getAccountThreshold(account: AccountDataResponse, threshold: ThresholdLevel): number {
+type AccountThresholds = Pick<AccountDataResponse, 'account_id' | 'thresholds'>
+
+function getAccountThreshold(account: AccountThresholds, threshold: ThresholdLevel): number {
   switch (threshold) {
     case 'low':
       return account.thresholds.low_threshold
@@ -76,9 +79,12 @@ export function getRequiredThreshold(operations: Operation[]): ThresholdLevel {
   return reverseThresholdValues[maxThresholdValue] || 'high';
 }
 
-export function getAccountTransactionThreshold(sourceAccount: AccountDataResponse, transaction: Transaction): number {
-  const sourceAccountOps = transaction.operations.filter(op => !op.source || op.source === sourceAccount.account_id)
-  const opsThreshold = getRequiredThreshold(sourceAccountOps)
+export function getAccountTransactionThreshold(sourceAccount: AccountThresholds, transaction: Transaction): number {
+  const sourceAccountOps = transaction.operations.filter(
+    op => getBaseAccountId(op.source || transaction.source) === sourceAccount.account_id
+  )
+  // The source of the transaction needs the low one even if no operation is its own
+  const opsThreshold = sourceAccountOps.length > 0 ? getRequiredThreshold(sourceAccountOps) : 'low'
   const accountThreshold = getAccountThreshold(sourceAccount, opsThreshold)
   return accountThreshold
 }
