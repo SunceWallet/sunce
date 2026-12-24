@@ -6,33 +6,33 @@ Tasks for the [spec](../offline-first-data-layer.md), split so that several agen
 
 A task can start when everything in "Needs" is on `master`. Tasks in the same wave do not wait for each other.
 
-| Wave | Task | Spec step | Needs |
-|---|---|---|---|
-| 1 | [T00 Test harness with fake Horizon servers](T00-test-harness.md) | all | - |
-| 1 | [T02 Stop idle polls from multiplying](T02-stop-poll-retries.md) | 1 | - |
-| 1 | [T05 Horizon client core](T05-horizon-client-core.md) | 2 | - |
-| 1 | [T06 Submission outcome rules and storage](T06-submission-rules.md) | 3 | - |
-| 1 | [T07 Cache database module](T07-cache-database.md) | 4 | - |
-| 2 | [T01 Stop the endless history loop](T01-stop-history-loop.md) | 1 | T00 |
-| 2 | [T03 Read the latest account effect correctly](T03-read-latest-effect.md) | 1 | T00 |
-| 2 | [T04 Recover from failed loads without a reload](T04-recover-from-failed-loads.md) | 2 | T00 |
-| 2 | [T08 Check IndexedDB in browsers and Electron](T08-check-indexeddb-platforms.md) | 4 | T00 |
-| 2 | [T10 Delete cached data with the account](T10-remove-account-data.md) | 4 | T00, T07 |
-| 2 | [T11 History sync engine](T11-history-sync-engine.md) | 5 | T05, T07 |
-| 3 | [H01 Check IndexedDB on phones](H01-check-indexeddb-on-phones.md) (person) | 4 | T08 |
-| 3 | [T09 Send all worker requests through the client](T09-use-client-for-requests.md) | 2 | T01, T03, T04, T05 |
-| 4 | [T12 Let streams change servers](T12-streams-through-client.md) | 2 | T02, T09 |
-| 4 | [T13 Remove direct Horizon access from the UI](T13-remove-horizon-server-from-ui.md) | 2 | T09 |
-| 4 | [T14 Submit and check transactions in the worker](T14-submission-worker.md) | 3 | T06, T09 |
-| 5 | [T15 Cheaper live updates](T15-live-updates.md) | 2 | T12 |
-| 5 | [T16 Show the real outcome of a submission](T16-submission-ui.md) | 3 | T13, T14 |
-| 6 | [T17 Save balances and orders](T17-save-snapshots.md) | 4 | H01, T07, T08, T15 |
-| 6 | [T18 Build transactions only from confirmed data](T18-confirmed-data.md) | 4 | T13, T15 |
-| 7 | [T19 Status line and offline states](T19-status-line.md) | 4 | T18 |
-| 8 | [T20 Show saved balances and orders at startup](T20-show-saved-data-first.md) | 4 | T10, T17, T18, T19 |
-| 9 | [T21 Show and sync saved history](T21-saved-history.md) | 5 | T11, T20 |
-| 10 | [T22 Full acceptance check](T22-acceptance.md) | all | T08, T16, T21 |
-| 11 | [H02 Acceptance check on phones](H02-acceptance-on-phones.md) (person) | all | H01, T22 |
+| Wave | Task | Spec step | Needs | Status |
+|---|---|---|---|---|
+| 1 | [T00 Test harness with fake Horizon servers](T00-test-harness.md) | all | - | done |
+| 1 | [T02 Stop idle polls from multiplying](T02-stop-poll-retries.md) | 1 | - | todo |
+| 1 | [T05 Horizon client core](T05-horizon-client-core.md) | 2 | - | todo |
+| 1 | [T06 Submission outcome rules and storage](T06-submission-rules.md) | 3 | - | todo |
+| 1 | [T07 Cache database module](T07-cache-database.md) | 4 | - | todo |
+| 2 | [T01 Stop the endless history loop](T01-stop-history-loop.md) | 1 | T00 | todo |
+| 2 | [T03 Read the latest account effect correctly](T03-read-latest-effect.md) | 1 | T00 | todo |
+| 2 | [T04 Recover from failed loads without a reload](T04-recover-from-failed-loads.md) | 2 | T00 | todo |
+| 2 | [T08 Check IndexedDB in browsers and Electron](T08-check-indexeddb-platforms.md) | 4 | T00 | todo |
+| 2 | [T10 Delete cached data with the account](T10-remove-account-data.md) | 4 | T00, T07 | todo |
+| 2 | [T11 History sync engine](T11-history-sync-engine.md) | 5 | T05, T07 | todo |
+| 3 | [H01 Check IndexedDB on phones](H01-check-indexeddb-on-phones.md) (person) | 4 | T08 | todo |
+| 3 | [T09 Send all worker requests through the client](T09-use-client-for-requests.md) | 2 | T01, T03, T04, T05 | todo |
+| 4 | [T12 Let streams change servers](T12-streams-through-client.md) | 2 | T02, T09 | todo |
+| 4 | [T13 Remove direct Horizon access from the UI](T13-remove-horizon-server-from-ui.md) | 2 | T09 | todo |
+| 4 | [T14 Submit and check transactions in the worker](T14-submission-worker.md) | 3 | T06, T09 | todo |
+| 5 | [T15 Cheaper live updates](T15-live-updates.md) | 2 | T12 | todo |
+| 5 | [T16 Show the real outcome of a submission](T16-submission-ui.md) | 3 | T13, T14 | todo |
+| 6 | [T17 Save balances and orders](T17-save-snapshots.md) | 4 | H01, T07, T08, T15 | todo |
+| 6 | [T18 Build transactions only from confirmed data](T18-confirmed-data.md) | 4 | T13, T15 | todo |
+| 7 | [T19 Status line and offline states](T19-status-line.md) | 4 | T18 | todo |
+| 8 | [T20 Show saved balances and orders at startup](T20-show-saved-data-first.md) | 4 | T10, T17, T18, T19 | todo |
+| 9 | [T21 Show and sync saved history](T21-saved-history.md) | 5 | T11, T20 | todo |
+| 10 | [T22 Full acceptance check](T22-acceptance.md) | all | T08, T16, T21 | todo |
+| 11 | [H02 Acceptance check on phones](H02-acceptance-on-phones.md) (person) | all | H01, T22 | todo |
 
 The longest chain of agent work is T00 → T01 → T09 → T12 → T15 → T18 → T19 → T20 → T21 → T22. Start with T00 and the other wave 1 tasks, and do not let T09 wait.
 
@@ -48,7 +48,7 @@ The longest chain of agent work is T00 → T01 → T09 → T12 → T15 → T18 �
 4. **Stay within the listed files.** Changing others is fine when the compiler requires it, but say so in the PR. If the task turns out to need a different design, stop and say so.
 5. **Contracts are fixed.** Others build on them before your code exists. To change one, update its task file in a separate PR first.
 6. **Finish** when every "Done when" item is met and `npm run test:unit`, `npm run test:e2e` and `npm run check` pass. List each item in the PR with the name of its test or the output of its command. If an item turns out to be untestable, say so in the PR. Do not mark it as done.
-7. **Set `status: done`** in the task file, in the same PR. One task per PR, target `master`.
+7. **Set `status: done`** in the task file and in the table above, in the same PR. One task per PR, target `master`.
 
 Line numbers in the spec are from `440723e9` and will drift. Search by function name.
 

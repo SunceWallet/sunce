@@ -1,7 +1,7 @@
 ---
 id: T00
 title: Test harness with fake Horizon servers
-status: todo
+status: done
 needs: []
 spec: ["8 (testing)"]
 meets: []
@@ -47,12 +47,14 @@ export interface FakeHorizon {
   addAccount(account: { id: string; balance: string; signers?: string[]; offers?: number; testnet?: boolean }): void
   /** Adds transactions with envelopes, effects and paging tokens, and updates balances */
   addPayments(accountID: string, payments: { amount: string; from?: string; pathPayment?: boolean }[]): string[] // hashes
+  /** The ledger a transaction is in, for use with setElderLedger */
+  ledgerOf(hash: string): number
   requests: { at: number; server: ServerName; method: string; path: string; query: URLSearchParams; stream: boolean }[]
   submitted: { hash: string; envelopeXdr: string; server: ServerName; applied: boolean }[]
 }
 
 // e2e/app.ts — a Playwright fixture
-export const test // provides: horizon: FakeHorizon, and
+export const test // provides: horizon: FakeHorizon, services: FakeServices (what the multisig service and StellarGuard received), and
 // startApp(options?: { accounts?; settings?; keepStorage?: boolean }): Promise<Page>
 ```
 

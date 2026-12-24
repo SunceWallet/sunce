@@ -22,8 +22,25 @@ jobs:
 
       - run: npm ci --ignore-scripts
 
-      # Not `npm test`: its `tsc --noEmit` step already fails on master.
-      - run: npx vitest run --dir src
+      - run: npm run test:unit
 
       # Also runs the post-build checks on the production bundle.
       - run: npm run build:web
+
+      # Uses the Chrome that is installed on the runner.
+      - run: npm run test:e2e
+
+  # Not `npm test`: its `tsc --noEmit` step already fails on master.
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci --ignore-scripts
+
+      - run: npm run check
