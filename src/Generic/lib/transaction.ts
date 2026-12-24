@@ -21,7 +21,7 @@ import { applyTimeout } from "./promise"
 import { getAllSources } from "./stellar"
 import { getBaseAccountId } from "./stellar-address"
 import { MultisigTransactionResponse } from "./multisig-service"
-import { getPaymentSummary, isSentBy } from "./paymentSummary"
+import { getPaymentSummary, isSentBy, PaymentSummary } from "./paymentSummary"
 import { getAccountTransactionThreshold } from "./threshold"
 
 /** in stroops */
@@ -281,7 +281,12 @@ export function isForeignClaimableBalance(tx: Transaction, account: Pick<Account
 
 export const DUST_THRESHOLD = BigNumber(0.01)
 
-export function isDustTransaction(tx: Transaction, account: Account) {
+/** `exactAmounts` as in the history. The envelope only has a limit for some of them */
+export function isDustTransaction(
+  tx: Transaction,
+  account: Pick<Account, "accountID">,
+  exactAmounts: PaymentSummary = []
+) {
   const paymentSummary = getPaymentSummary(account.accountID, tx)
 
   // not a payment
@@ -291,5 +296,7 @@ export function isDustTransaction(tx: Transaction, account: Account) {
   if (paymentSummary.every(payment => payment.publicKeys.every(pubkey => pubkey === account.accountID))) return false
 
   // native payment with dust amount
-  return paymentSummary[0].asset.getCode() === "XLM" && paymentSummary[0].balanceChange.abs().lte(DUST_THRESHOLD)
+  return (exactAmounts.length > 0 ? exactAmounts : paymentSummary).every(
+    ({ asset, balanceChange }) => asset.getCode() === "XLM" && balanceChange.abs().lte(DUST_THRESHOLD)
+  )
 }

@@ -8,7 +8,7 @@ const accounts = [{ keypair: alice, name: "Alice" }]
 const historyPath = `/accounts/${alice.publicKey()}/transactions`
 const loadMore = (page: Page) => page.getByRole("button", { name: "Load more" })
 
-/** 1, 2, 3 … with a path payment as every tenth. Those show half of the amount without their effects */
+/** 1, 2, 3 … with a path payment as every tenth. Those would show half of the amount without their effects */
 const payments = (count: number, first = 1) =>
   Array.from({ length: count }, (_, index) => first + index).map(amount => ({
     amount: String(amount),
@@ -18,7 +18,7 @@ const payments = (count: number, first = 1) =>
 /** Hashes in the order of the database's keys, so oldest first */
 const savedHashes = (page: Page) =>
   page.evaluate(async () => {
-    const open = indexedDB.open("sunce-cache", 1)
+    const open = indexedDB.open("sunce-cache")
     await new Promise(resolve => (open.onsuccess = resolve))
     const reading = open.result
       .transaction("transactions")
@@ -26,7 +26,7 @@ const savedHashes = (page: Page) =>
       .getAll()
     await new Promise(resolve => (reading.onsuccess = resolve))
     open.result.close()
-    return reading.result.map(({ hash }: { hash: string }) => hash)
+    return reading.result.map(({ transaction }: { transaction: { hash: string } }) => transaction.hash)
   })
 
 async function openAlice(page: Page) {
@@ -63,8 +63,9 @@ test("saved transactions and effects are not downloaded again", async ({ horizon
   for (const { query } of historyRequests(horizon, start)) {
     expect([query.get("order"), query.get("cursor")]).toEqual(["asc", newest])
   }
-  const effectsOf = horizon.requests.map(({ path }) => path).filter(path => /^\/transactions\/\w+\/effects$/.test(path))
-  expect(new Set(effectsOf).size).toBe(effectsOf.length)
+  // Effects are also asked for to look for news, but never for older ones
+  const effectsRequests = horizon.requests.slice(start).filter(({ path, stream }) => !stream && /\/effects$/.test(path))
+  expect(effectsRequests.filter(({ query }) => query.get("order") === "desc" && query.get("limit") !== "1")).toEqual([])
 })
 
 test("offline after a restart, everything that was loaded can be scrolled", async ({ horizon, startApp }) => {
@@ -135,20 +136,6 @@ test("a server with short history neither ends the list nor leaves a hole", asyn
   await expect(loadMore(page)).toHaveCount(0)
   await expectAmounts(page, 110, 110)
   expect(await savedHashes(page)).toEqual(hashes)
-})
-
-test("a path payment without effects shows an estimate, and the exact amount next time", async ({ horizon, startApp }) => {
-  horizon.addAccount({ id: alice.publicKey(), balance: "100" })
-  horizon.addPayments(alice.publicKey(), [{ amount: "8", pathPayment: true }])
-  let isBlocked = true
-  const page = await startApp({ accounts })
-  await page.route(/\/transactions\/\w+\/effects/, route => (isBlocked ? route.abort() : route.continue()))
-  await page.getByRole("button", { name: "Alice" }).click()
-  await expect(historyRows(page)).toHaveAccessibleName(/ 4\.00 XLM$/)
-
-  isBlocked = false
-  await page.reload()
-  await expect(historyRows(page)).toHaveAccessibleName(/ 8\.00 XLM$/)
 })
 
 test("testnet history scrolls, and is not saved", async ({ horizon, startApp }) => {

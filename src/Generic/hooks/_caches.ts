@@ -4,7 +4,7 @@ import { Asset, Horizon, Transaction } from "@stellar/stellar-sdk"
 import { trackError } from "~App/contexts/notifications"
 import { AccountData } from "../lib/account"
 import { FixedOrderbookRecord } from "../lib/orderbook"
-import { PaymentSummary } from "../lib/paymentSummary"
+import { OrderFill, PaymentSummary } from "../lib/paymentSummary"
 import { stringifyAsset } from "../lib/stellar"
 import { AccountRecord } from "../lib/stellar-expert"
 import { AssetRecord } from "../lib/stellar-ticker"
@@ -113,17 +113,32 @@ function createAssetPairCacheKey([testnet, selling, buying]: readonly [boolean, 
   return `${testnet}:${stringifyAsset(selling)}:${stringifyAsset(buying)}`
 }
 
-export interface DecodedTransactionResponse {
+interface HistoryRowBase {
   created_at: string
-  decodedTx: Transaction
-  exactPaymentSummary?: PaymentSummary
-  hash: string
+  /** One transaction can have several rows, with the same paging token */
+  key: string
   paging_token: string
 }
 
+export interface DecodedTransactionResponse extends HistoryRowBase {
+  decodedTx: Transaction
+  /** Missing if it adds up to nothing, such as for a payment to self */
+  exactPaymentSummary?: PaymentSummary
+  hash: string
+  /** Those of `exactPaymentSummary` without the trades of own orders */
+  payments: PaymentSummary
+}
+
+/** An order of the account that was filled by the transaction of somebody else */
+export interface OrderFillResponse extends HistoryRowBase {
+  fill: OrderFill
+}
+
+export type HistoryRow = DecodedTransactionResponse | OrderFillResponse
+
 export interface TransactionHistory {
   olderTransactionsAvailable: boolean
-  transactions: DecodedTransactionResponse[]
+  transactions: HistoryRow[]
 }
 
 export interface OfferHistory {

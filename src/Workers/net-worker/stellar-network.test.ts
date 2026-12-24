@@ -76,7 +76,11 @@ describe("live updates", () => {
       const resource = last === "GABC" ? "account" : last
       if (resource) requests.push(resource)
       return new Response(JSON.stringify(answers[resource]()), {
-        headers: { "Content-Type": "application/json", "Latest-Ledger": String(ledger) }
+        // Horizon does not send it along with history
+        headers: {
+          "Content-Type": "application/json",
+          ...(["account", "offers"].includes(resource) ? { "Latest-Ledger": String(ledger) } : {})
+        }
       })
     })
   })
@@ -104,8 +108,8 @@ describe("live updates", () => {
     ledger = 2
     sequence = 2
     await vi.advanceTimersByTimeAsync(MINUTE)
-    // The second one asks for those since the last check
-    expect(count()).toEqual({ account: 1, assets: 1, effects: 2, offers: 1, transactions: 1 })
+    // The second one asks for those since the last check, and the third one for the history
+    expect(count()).toEqual({ account: 1, assets: 1, effects: 3, offers: 1, transactions: 1 })
     Object.values(seen).forEach(values => expect(values).toHaveLength(2))
   })
 

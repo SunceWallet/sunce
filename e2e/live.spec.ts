@@ -25,7 +25,9 @@ const savedHashes = (page: Page) =>
       .getAll()
     await new Promise(resolve => (reading.onsuccess = resolve))
     open.result.close()
-    return reading.result.map(({ hash }: { hash: string }) => hash).reverse()
+    // Those without a transaction only filled an order
+    const entries = reading.result as { transaction?: { hash: string } }[]
+    return entries.flatMap(({ transaction }) => (transaction ? [transaction.hash] : [])).reverse()
   })
 
 test("the app has the same 200 transactions as Horizon @live", async ({ startApp }) => {

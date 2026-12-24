@@ -20,8 +20,8 @@ import { Account } from "~App/contexts/accounts"
 import { SettingsContext } from "~App/contexts/settings"
 import * as routes from "~App/routes"
 import { useIsMobile, useRouter } from "~Generic/hooks/userinterface"
-import { DecodedTransactionResponse } from "~Generic/hooks/_caches"
-import { getPaymentSummary, PaymentSummary } from "~Generic/lib/paymentSummary"
+import { DecodedTransactionResponse, HistoryRow } from "~Generic/hooks/_caches"
+import { getPaymentSummary, OrderFill, PaymentSummary } from "~Generic/lib/paymentSummary"
 import { breakpoints } from "~App/theme"
 import { ActionButton } from "~Generic/components/DialogActions"
 import { InlineErrorBoundary } from "~Generic/components/ErrorBoundaries"
@@ -413,6 +413,14 @@ function TransactionListBalanceChangeGrid(props: { balanceChanges: PaymentSummar
   )
 }
 
+const getTitleStyle = (isSmallScreen: boolean): React.CSSProperties => ({
+  fontSize: isSmallScreen ? "0.8rem" : undefined,
+  fontWeight: "bold",
+  overflow: "hidden",
+  paddingRight: 0,
+  textOverflow: "ellipsis"
+})
+
 interface TransactionListItemProps {
   accountID: string
   alwaysShowSource?: boolean
@@ -445,13 +453,7 @@ export const TransactionListItem = React.memo(function TransactionListItem(props
         createdAt={props.createdAt}
         paymentSummary={paymentSummary}
         showMemo={!hideMemos}
-        style={{
-          fontSize: isSmallScreen ? "0.8rem" : undefined,
-          fontWeight: "bold",
-          overflow: "hidden",
-          paddingRight: 0,
-          textOverflow: "ellipsis"
-        }}
+        style={getTitleStyle(isSmallScreen)}
         transaction={transaction}
       />
       <ListItemText primaryTypographyProps={{ align: "right" }} style={{ flexShrink: 0, paddingRight: 0 }}>
@@ -461,8 +463,40 @@ export const TransactionListItem = React.memo(function TransactionListItem(props
   )
 })
 
+/** Cannot be opened, as the transaction belongs to somebody else */
+function OrderFillListItem(props: { className?: string; createdAt: string; fill: OrderFill }) {
+  const { bought, sold } = props.fill
+  const isSmallScreen = useIsMobile()
+  const { t } = useTranslation()
+  const balanceChanges = [
+    { asset: sold.asset, balanceChange: sold.amount.mul(-1), publicKeys: [] },
+    { asset: bought.asset, balanceChange: bought.amount, publicKeys: [] }
+  ]
+
+  return (
+    <ListItem className={props.className}>
+      <ListItemIcon style={{ marginRight: isSmallScreen ? 0 : undefined }}>
+        <SwapHorizIcon />
+      </ListItemIcon>
+      <ListItemText
+        primary={t(
+          "account.transactions.transaction-list.item.order-trade",
+          `Your order: sold ${sold.asset.getCode()} for ${bought.asset.getCode()}`,
+          { boughtCode: bought.asset.getCode(), soldCode: sold.asset.getCode() }
+        )}
+        primaryTypographyProps={{ style: getTitleStyle(isSmallScreen) }}
+        secondary={<Time time={props.createdAt} />}
+        style={getTitleStyle(isSmallScreen)}
+      />
+      <ListItemText primaryTypographyProps={{ align: "right" }} style={{ flexShrink: 0, paddingRight: 0 }}>
+        <TransactionListBalanceChangeGrid balanceChanges={balanceChanges} />
+      </ListItemText>
+    </ListItem>
+  )
+}
+
 interface LoadMoreTransactionsListItemProps {
-  oldestTransactionHash?: string
+  oldestRowKey?: string
   onLoadMore: () => void
   pending?: boolean
 }
@@ -470,7 +504,7 @@ interface LoadMoreTransactionsListItemProps {
 const LoadMoreTransactionsListItem = React.memo(function LoadMoreTransactionsListItem(
   props: LoadMoreTransactionsListItemProps
 ) {
-  const { oldestTransactionHash, onLoadMore } = props
+  const { oldestRowKey, onLoadMore } = props
   const { t } = useTranslation()
   const ref = React.useRef<HTMLLIElement>(null)
 
@@ -484,7 +518,7 @@ const LoadMoreTransactionsListItem = React.memo(function LoadMoreTransactionsLis
     return () => observer.disconnect()
     // A new observer also reports a row that stayed in view. So only older transactions are a reason to create one, or a
     // failed request would be repeated right away. The button is there to try again
-  }, [oldestTransactionHash, onLoadMore])
+  }, [oldestRowKey, onLoadMore])
 
   return (
     <ListItem ref={ref} style={{ borderBottom: "none", height: 75 }}>
@@ -520,7 +554,7 @@ interface TransactionListProps {
   olderTransactionsAvailable?: boolean
   onFetchMoreTransactions: () => void
   title: React.ReactNode
-  transactions: DecodedTransactionResponse[]
+  transactions: HistoryRow[]
 }
 
 function TransactionList(props: TransactionListProps) {
@@ -537,7 +571,9 @@ function TransactionList(props: TransactionListProps) {
       return null
     }
 
-    const txResponse = props.transactions.find((recentTx) => recentTx.hash === openedTxHash)
+    const txResponse = props.transactions.find(
+      (row): row is DecodedTransactionResponse => "hash" in row && row.hash === openedTxHash
+    )
 
     // TODO: use decoded transaction from cache once we have it
 
@@ -565,22 +601,25 @@ function TransactionList(props: TransactionListProps) {
   const transactionListItems = React.useMemo(
     () => (
       <>
-        {props.transactions.map((transaction) => (
+        {props.transactions.map((row) => (
           <EntryAnimation
-            key={transaction.hash}
+            key={row.key}
             // Animate only if it's a new tx, not if we just haven't rendered it before
-            animate={Date.now() - new Date(transaction.created_at).getTime() < 10_000}
+            animate={Date.now() - new Date(row.created_at).getTime() < 10_000}
           >
             <InlineErrorBoundary height={72}>
-              <TransactionListItem
-                key={transaction.hash}
-                accountID={props.account.accountID}
-                className={classes.listItem}
-                createdAt={transaction.created_at}
-                exactPaymentSummary={transaction.exactPaymentSummary}
-                onOpenTransaction={openTransaction}
-                transaction={transaction.decodedTx}
-              />
+              {"fill" in row ? (
+                <OrderFillListItem className={classes.listItem} createdAt={row.created_at} fill={row.fill} />
+              ) : (
+                <TransactionListItem
+                  accountID={props.account.accountID}
+                  className={classes.listItem}
+                  createdAt={row.created_at}
+                  exactPaymentSummary={row.exactPaymentSummary}
+                  onOpenTransaction={openTransaction}
+                  transaction={row.decodedTx}
+                />
+              )}
             </InlineErrorBoundary>
           </EntryAnimation>
         ))}
@@ -601,7 +640,7 @@ function TransactionList(props: TransactionListProps) {
       {transactionListItems}
       {props.olderTransactionsAvailable ? (
         <LoadMoreTransactionsListItem
-          oldestTransactionHash={props.transactions[props.transactions.length - 1]?.hash}
+          oldestRowKey={props.transactions[props.transactions.length - 1]?.key}
           onLoadMore={props.onFetchMoreTransactions}
           pending={props.loadingMoreTransactions}
         />
@@ -610,7 +649,7 @@ function TransactionList(props: TransactionListProps) {
         open={openedTransaction !== null}
         account={props.account}
         disabled={true}
-        paymentSummary={openedTransaction?.exactPaymentSummary}
+        paymentSummary={openedTransaction?.payments}
         showSource
         showSubmissionProgress={false}
         submittedAt={openedTransaction?.created_at}

@@ -353,7 +353,9 @@ export class FakeHorizonServers implements FakeHorizon {
       res.stream.close(http2.constants.NGHTTP2_INTERNAL_ERROR)
       return
     }
-    if (status < 400) headers["Latest-Ledger"] = String(this.view(server, network).ledger.sequence)
+    // The real ones do not send it along with history
+    const hasLedger = /^\/accounts\/\w+(\/offers)?$/.test(path)
+    if (status < 400 && hasLedger) headers["Latest-Ledger"] = String(this.view(server, network).ledger.sequence)
     sendJSON(res, status, body, headers)
   }
 

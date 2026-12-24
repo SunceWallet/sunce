@@ -443,6 +443,7 @@
         "from": "From",
         "to": "To",
         "memo": "Memo",
+        "order-trade": "Your order: sold {{soldCode}} for {{boughtCode}}",
         "remote-public-keys": {
           "more": "more"
         },

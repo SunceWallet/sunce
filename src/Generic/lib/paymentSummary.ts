@@ -1,6 +1,6 @@
 import BigNumber from "big.js"
-import { Asset, extractBaseAddress, Horizon, Operation, Transaction } from "@stellar/stellar-sdk"
-import type { BalanceEffect as SavedBalanceEffect } from "./cache-db"
+import { Asset, extractBaseAddress, Operation, Transaction } from "@stellar/stellar-sdk"
+import type { BalanceEffect } from "./cache-db"
 import { parseAssetID } from "./stellar"
 
 export type PaymentSummary = {
@@ -9,14 +9,6 @@ export type PaymentSummary = {
   publicKeys: string[]
   selfPaymentAmount?: BigNumber
 }[]
-
-type BalanceEffect = Horizon.ServerApi.EffectRecord & {
-  account?: string
-  amount?: string
-  asset_code?: string
-  asset_issuer?: string
-  asset_type?: string
-}
 
 function addBalanceChange(
   balanceChanges: PaymentSummary,
@@ -32,32 +24,6 @@ function addBalanceChange(
   } else {
     balanceChanges.push({ asset, balanceChange: amount, publicKeys })
   }
-}
-
-function assetFromBalanceEffect(effect: BalanceEffect) {
-  return effect.asset_type === "native" || !effect.asset_code
-    ? Asset.native()
-    : new Asset(effect.asset_code, effect.asset_issuer || "")
-}
-
-export function getPaymentSummaryFromEffects(
-  accountPublicKey: string,
-  effects: Horizon.ServerApi.EffectRecord[],
-  operationSummary: PaymentSummary = []
-) {
-  const balanceChanges: PaymentSummary = []
-
-  for (const effect of effects as BalanceEffect[]) {
-    if (effect.account !== accountPublicKey || !effect.amount) continue
-    if (effect.type !== "account_credited" && effect.type !== "account_debited") continue
-
-    const asset = assetFromBalanceEffect(effect)
-    const amount = BigNumber(effect.amount).mul(effect.type === "account_debited" ? -1 : 1)
-    const operationSummaryItem = operationSummary.find(item => item.asset.equals(asset))
-    addBalanceChange(balanceChanges, asset, amount, operationSummaryItem?.publicKeys || [])
-  }
-
-  return balanceChanges
 }
 
 function baseAccount(address: string) {
@@ -85,7 +51,7 @@ export interface ExactAmounts {
 /** `transaction` is missing if the account only had an order filled by it */
 export function getExactAmounts(
   accountID: string,
-  effects: SavedBalanceEffect[],
+  effects: BalanceEffect[],
   transaction?: Transaction
 ): ExactAmounts {
   const total: PaymentSummary = []

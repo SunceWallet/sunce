@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest"
-import { createHorizonClient } from "./horizon-client"
+import { createHorizonClient, HorizonClient } from "./horizon-client"
 
 const sdf = "https://horizon.stellar.org"
 const stellarx = "https://horizon.stellarx.com"
@@ -213,6 +213,49 @@ describe("choosing a server", () => {
 
     expect(askedForData()).toEqual([sdf])
     expect(await client.pickServer(false)).toBe(sdf)
+  })
+})
+
+describe("onOneServer", () => {
+  const task: Parameters<HorizonClient["onOneServer"]>[2] = async (request, server) => {
+    await request("accounts/G/transactions")
+    await request("accounts/G/effects")
+    return server
+  }
+
+  test("starts again with the next server if any request fails", async () => {
+    const client = createClient()
+    const result = client.onOneServer(false, undefined, async (request, server) => {
+      await request("accounts/G/transactions")
+      if (server === sdf) behaviour = { [sdf]: 500 }
+      await request("accounts/G/effects")
+      return server
+    })
+    expect(await result).toBe(stellarx)
+    expect(askedForData()).toEqual([sdf, sdf, stellarx, stellarx])
+  })
+
+  test("starts again with the next server if the answers do not fit together", async () => {
+    const client = createClient()
+    const result = client.onOneServer(false, undefined, async (request, server) => {
+      await request("accounts/G/effects")
+      if (server === sdf) throw Error("Too far behind")
+      return server
+    })
+    expect(await result).toBe(stellarx)
+    // It did answer, so it is still the preferred one
+    expect(await client.pickServer(false)).toBe(sdf)
+    await expect(client.onOneServer(false, undefined, () => Promise.reject(Error("Never")))).rejects.toThrow("Never")
+  })
+
+  test("needs a server whose history reaches back to the cursor", async () => {
+    elderLedgers = { [sdf]: 50, [stellarx]: 5, [lobstr]: 50 }
+    const client = createClient()
+    expect(await client.onOneServer(false, cursorIn(10), task)).toBe(stellarx)
+    behaviour = { [stellarx]: 410 }
+    await expect(client.onOneServer(false, cursorIn(10), task)).rejects.toMatchObject({
+      name: "HistoryUnavailableError"
+    })
   })
 })
 

@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest"
-import type { StoredTransaction } from "~Generic/lib/cache-db"
+import type { StoredHistoryEntry } from "~Generic/lib/cache-db"
 import { createMemoryHistoryStore } from "../lib/memory-history-store"
 import { createSavedHistoryStore } from "./history-store"
 import { HistoryStore } from "./history-sync"
 
-const transaction = (pagingToken: string) => ({ hash: `h${pagingToken}`, pagingToken } as StoredTransaction)
+const transaction = (pagingToken: string) => ({ pagingToken } as StoredHistoryEntry)
 const fail = () => Promise.reject(Error("The database is broken"))
 const saved = async (from: HistoryStore, accountID = "GA") =>
   (await from.readTransactions(accountID, { limit: 100 })).map(({ pagingToken }) => pagingToken)
@@ -58,10 +58,4 @@ test("works without a database, and with one that never answers", async () => {
   await vi.advanceTimersByTimeAsync(10_000)
   await saving
   expect(await saved(store)).toEqual(["1"])
-})
-
-test("effects of a transaction that is gone do not count as a broken database", async () => {
-  await expect(store.saveTransactionEffects("GA", "1", [])).rejects.toThrow()
-  await store.saveTransactions("GA", [transaction("2")])
-  expect(await saved(database)).toEqual(["2"])
 })

@@ -6,11 +6,12 @@ import { Asset, Horizon } from "@stellar/stellar-sdk"
 import { Account } from "~App/contexts/accounts"
 import type { TransactionsPage } from "~Workers/net-worker/stellar-network"
 import { AccountData, prepareAccountData } from "../lib/account"
+import type { StoredHistoryEntry } from "../lib/cache-db"
 import { markLoaded } from "../lib/confirmed-accounts"
 import { decodeTransaction } from "../lib/history-transaction"
 import { FixedOrderbookRecord } from "../lib/orderbook"
 import { Page } from "../lib/fetch-until"
-import { getPaymentSummary, getPaymentSummaryFromEffects } from "../lib/paymentSummary"
+import { getExactAmounts } from "../lib/paymentSummary"
 import { stringifyAsset } from "../lib/stellar"
 import { mapSuspendables } from "../lib/suspense"
 import {
@@ -21,30 +22,35 @@ import {
   resetNetworkCaches,
   OfferHistory,
   TransactionHistory,
-  DecodedTransactionResponse
+  HistoryRow
 } from "./_caches"
 import { loadAccountData, loadOpenOrders } from "./saved-account-data"
 import { useHorizonURLs } from "./stellar"
 import { useDebouncedState, useForceRerender } from "./util"
 import { observeNetWorker, useNetWorker } from "./workers"
 
-/** With the exact amounts of path payments, if their effects are known */
+/** The rows of one transaction: its own one, and one for each pair of assets that it traded with orders of the account */
+function createRows(accountID: string, testnet: boolean, entry: StoredHistoryEntry): HistoryRow[] {
+  const { createdAt, effects, pagingToken, transaction } = entry
+  const decodedTx = transaction && decodeTransaction(transaction.envelopeXdr, testnet)
+  const { fills, payments, total } = getExactAmounts(accountID, effects, decodedTx)
+  const base = { created_at: createdAt, paging_token: pagingToken }
+
+  const fillRows = fills.map(fill => ({
+    ...base,
+    fill,
+    key: [pagingToken, stringifyAsset(fill.sold.asset), stringifyAsset(fill.bought.asset)].join()
+  }))
+  if (!transaction || !decodedTx) return fillRows
+
+  const exactPaymentSummary = total.length > 0 ? total : undefined
+  return [{ ...base, decodedTx, exactPaymentSummary, hash: transaction.hash, key: pagingToken, payments }, ...fillRows]
+}
+
 function prepareTransactions(accountID: string, testnet: boolean, page: TransactionsPage): TransactionHistory {
   return {
     olderTransactionsAvailable: page.olderTransactionsAvailable,
-    transactions: page.transactions.map(({ createdAt, effects, envelopeXdr, hash, pagingToken }) => {
-      const decodedTx = decodeTransaction(envelopeXdr, testnet)
-      const exactPaymentSummary =
-        effects && getPaymentSummaryFromEffects(accountID, effects, getPaymentSummary(accountID, decodedTx))
-
-      return {
-        created_at: createdAt,
-        decodedTx,
-        exactPaymentSummary: exactPaymentSummary?.length ? exactPaymentSummary : undefined,
-        hash,
-        paging_token: pagingToken
-      }
-    })
+    transactions: page.transactions.flatMap(entry => createRows(accountID, testnet, entry))
   }
 }
 
@@ -225,7 +231,7 @@ function applyAccountTransactionsUpdate(prev: TransactionHistory, update: Transa
   if (!continuesList) return history
 
   // Every component that shows the list applies the same update
-  const added = history.transactions.filter(({ hash }) => !prev.transactions.some(tx => tx.hash === hash))
+  const added = history.transactions.filter(({ key }) => !prev.transactions.some(row => row.key === key))
   return added.length > 0 ? { ...prev, transactions: [...added, ...prev.transactions] } : prev
 }
 
@@ -268,7 +274,7 @@ export function useOlderTransactions(accountID: string, testnet: boolean) {
   const netWorker = useNetWorker()
 
   const fetchMoreTransactions = React.useCallback(
-    async function fetchMoreTransactions(): Promise<Page<DecodedTransactionResponse>> {
+    async function fetchMoreTransactions(): Promise<Page<HistoryRow>> {
       const selector = [testnet, accountID] as const
       const getShown = () => accountTransactionsCache.get(selector)?.transactions || []
       const getOldest = () => getShown()[getShown().length - 1]?.paging_token

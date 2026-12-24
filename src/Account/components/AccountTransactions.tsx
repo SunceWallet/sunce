@@ -12,7 +12,7 @@ import { useHorizonURLs } from "~Generic/hooks/stellar"
 import { useLiveAccountData } from "~Generic/hooks/stellar-subscriptions"
 import { useIsMobile, useRouter } from "~Generic/hooks/userinterface"
 import { useLoadingState } from "~Generic/hooks/util"
-import { DecodedTransactionResponse } from "~Generic/hooks/_caches"
+import { DecodedTransactionResponse, HistoryRow } from "~Generic/hooks/_caches"
 import useFilteredTransactions from "~Generic/hooks/useFilteredTransactions"
 import * as routes from "~App/routes"
 import MainSelectionButton from "~Generic/components/MainSelectionButton"
@@ -27,7 +27,7 @@ const excludeClaimableFilter = (account: Account, tx: DecodedTransactionResponse
   !isForeignClaimableBalance(tx.decodedTx, account)
 
 const excludeDustFilter = (account: Account, tx: DecodedTransactionResponse) =>
-  !isDustTransaction(tx.decodedTx, account)
+  !isDustTransaction(tx.decodedTx, account, tx.exactPaymentSummary)
 
 const excludeHiddenSendersFilter = (account: Account, tx: DecodedTransactionResponse, hiddenSenders: string[]) =>
   !hiddenSenders.includes(tx.decodedTx.source)
@@ -90,12 +90,14 @@ function AccountTransactions(props: { account: Account }) {
   const hiddenSendersList = React.useMemo(() => Object.keys(hiddenSenders), [hiddenSenders])
 
   const txsFilter = React.useCallback(
-    (txs: DecodedTransactionResponse[]) =>
-      txs.filter(tx => {
+    (rows: HistoryRow[]) =>
+      rows.filter(row => {
+        // The filters are against spam. The user placed the order that was filled
+        if ("fill" in row) return true
         return (
-          (showClaimableBalanceTxs || excludeClaimableFilter(account, tx)) &&
-          (showDust || excludeDustFilter(account, tx)) &&
-          excludeHiddenSendersFilter(account, tx, hiddenSendersList)
+          (showClaimableBalanceTxs || excludeClaimableFilter(account, row)) &&
+          (showDust || excludeDustFilter(account, row)) &&
+          excludeHiddenSendersFilter(account, row, hiddenSendersList)
         )
       }),
     [account, showClaimableBalanceTxs, showDust, hiddenSendersList]

@@ -1,7 +1,7 @@
 import React from "react"
 import { trackError } from "~App/contexts/notifications"
 import { fetchUntil } from "../lib/fetch-until"
-import { DecodedTransactionResponse } from "./_caches"
+import { HistoryRow } from "./_caches"
 import { useLiveRecentTransactions, useOlderTransactions } from "./stellar-subscriptions"
 
 const limit = 15
@@ -9,7 +9,7 @@ const limit = 15
 function useFilteredTransactions(
   accountId: string,
   testnet: boolean,
-  filter: (txs: DecodedTransactionResponse[]) => DecodedTransactionResponse[]
+  filter: (txs: HistoryRow[]) => HistoryRow[]
 ) {
   const { transactions, olderTransactionsAvailable } = useLiveRecentTransactions(accountId, testnet)
   const fetchPage = useOlderTransactions(accountId, testnet)

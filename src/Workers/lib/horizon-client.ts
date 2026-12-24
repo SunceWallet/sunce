@@ -26,6 +26,17 @@ export interface ServerInfo {
   latestLedgerClosedAt: number // unix seconds
 }
 
+interface RequestOptions {
+  init?: RequestInit
+  priority?: number
+  timeout?: number
+}
+
+type OneServerTask<T> = (
+  request: (path: string, options?: RequestOptions) => Promise<HorizonReply>,
+  server: string
+) => Promise<T>
+
 export interface HorizonClient {
   /** Requests wait until this was called once */
   configure(servers: HorizonServers): void
@@ -36,8 +47,13 @@ export interface HorizonClient {
   request(
     testnet: boolean,
     path: string,
-    options?: { cursor?: string; init?: RequestInit; priority?: number; timeout?: number }
+    options?: RequestOptions & { cursor?: string }
   ): Promise<HorizonReply>
+  /**
+   * For answers that have to fit together. All requests of the task go to one server, chosen as for `request`. If the
+   * task fails, it starts again with the next one.
+   */
+  onOneServer<T>(testnet: boolean, cursor: string | undefined, task: OneServerTask<T>): Promise<T>
   /** For libraries that need a server URL. Tries the next server if the task fails like a dead server */
   withServer<T>(testnet: boolean, task: (server: string) => Promise<T>): Promise<T>
   /** For streams */
@@ -131,7 +147,7 @@ export function createHorizonClient(deps: { fetch?: typeof fetch; now?: () => nu
   async function send(
     server: string,
     path: string,
-    { init = {}, priority = 0, timeout = DEFAULT_TIMEOUT }: { init?: RequestInit; priority?: number; timeout?: number }
+    { init = {}, priority = 0, timeout = DEFAULT_TIMEOUT }: RequestOptions
   ): Promise<HorizonReply> {
     await ready
     const url = resolveHorizonEndpointURL(server, path).href
@@ -236,6 +252,29 @@ export function createHorizonClient(deps: { fetch?: typeof fetch; now?: () => nu
       : Error("No Horizon server is configured")
   }
 
+  function onOneServer<T>(testnet: boolean, cursor: string | undefined, task: OneServerTask<T>) {
+    return tryServers(testnet, cursor, async server => {
+      let isTooShort = false
+      const request = async (path: string, options: RequestOptions = {}) => {
+        const reply = await send(server, path, options)
+        if (reply.response.status === 410 && getCursorLedger(cursor) !== undefined) {
+          // It has removed old history since we asked for its oldest ledger
+          infos.delete(server)
+          isTooShort = true
+          throw Error(`${server} does not have the history from this time anymore`)
+        }
+        return reply
+      }
+
+      try {
+        return await task(request, server)
+      } catch (error) {
+        if (isTooShort) return undefined
+        throw error
+      }
+    })
+  }
+
   return {
     configure(newServers) {
       servers = newServers
@@ -243,16 +282,10 @@ export function createHorizonClient(deps: { fetch?: typeof fetch; now?: () => nu
     },
 
     request(testnet, path, { cursor, ...options } = {}) {
-      return tryServers(testnet, cursor, async server => {
-        const reply = await send(server, path, options)
-        if (reply.response.status === 410 && getCursorLedger(cursor) !== undefined) {
-          // It has removed old history since we asked for its oldest ledger
-          infos.delete(server)
-          return undefined
-        }
-        return reply
-      })
+      return onOneServer(testnet, cursor, requestFrom => requestFrom(path, options))
     },
+
+    onOneServer,
 
     async withServer<T>(testnet: boolean, task: (server: string) => Promise<T>) {
       const run = await tryServers(testnet, undefined, async server => {
