@@ -433,7 +433,7 @@
     "transaction-list": {
       "offer-description": {
         "prefix": {
-          "default": "Order",
+          "default": "Place order",
           "cancel": "Cancel order",
           "update": "Update order"
         },
@@ -444,7 +444,7 @@
         "from": "From",
         "to": "To",
         "memo": "Memo",
-        "order-trade": "Order: sold {{soldCode}} for {{boughtCode}}",
+        "order-trade": "Order trade",
         "remote-public-keys": {
           "more": "more"
         },

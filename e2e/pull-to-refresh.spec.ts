@@ -102,7 +102,7 @@ test("pulling shows an order from another device, which has no effects", async (
     .build()
   order.sign(alice)
   expect(horizon.mainnet.submit(order.toEnvelope().toXDR("base64")).applied).toBe(true)
-  const orderRow = page.getByRole("button", { name: /^Order: Sell 10.00 XLM/ })
+  const orderRow = page.getByRole("button", { name: /^Place order: Sell 10.00 XLM/ })
   await page.waitForTimeout(2000)
   await expect(orderRow).toHaveCount(0)
 
