@@ -14,7 +14,7 @@ for (const file of ["payment-qr-code.jpg", "transparent-qr-code.png"]) {
   test(`${file} opens its payment`, async ({ startApp }) => {
     const page = await startApp({ accounts: [{ keypair: alice, name: "Alice" }] })
     await page.getByRole("button", { name: "Alice" }).click()
-    await page.locator("button:has(svg)").nth(1).click()
+    await page.getByRole("button", { name: "Account menu" }).click()
     await page.getByText("Read QR Code").click()
 
     const chooser = page.waitForEvent("filechooser")

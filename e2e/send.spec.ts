@@ -165,6 +165,18 @@ test("a data entry", async ({ horizon, startApp }) => {
   expect(String((operation as Operation.ManageData).value)).toBe("blue")
 })
 
+/** A payment of 7 XLM to Bob, for a link */
+function paymentXdr(source: string) {
+  const transaction = new TransactionBuilder(new Account(source, "0"), {
+    fee: "100",
+    networkPassphrase: Networks.PUBLIC
+  })
+    .addOperation(Operation.payment({ amount: "7", asset: Asset.native(), destination: bob }))
+    .setTimeout(0)
+    .build()
+  return encodeURIComponent(transaction.toEnvelope().toXDR("base64"))
+}
+
 for (const [title, source, replace] of [
   ["the sequence number of the account", alice.publicKey(), "seqNum:seqNum;seqNum:sequence number"],
   ["another ID for the sequence number", alice.publicKey(), "seqNum:Y;Y:sequence number"],
@@ -176,15 +188,7 @@ for (const [title, source, replace] of [
 ]) {
   test(`a SEP-7 link, with ${title}`, async ({ horizon, startApp }) => {
     horizon.addAccount({ id: bob, balance: "10" })
-    const transaction = new TransactionBuilder(new Account(source, "0"), {
-      fee: "100",
-      networkPassphrase: Networks.PUBLIC
-    })
-      .addOperation(Operation.payment({ amount: "7", asset: Asset.native(), destination: bob }))
-      .setTimeout(0)
-      .build()
-    const xdr = encodeURIComponent(transaction.toEnvelope().toXDR("base64"))
-    const link = `web+stellar:tx?xdr=${xdr}&replace=${encodeURIComponent(replace)}`
+    const link = `web+stellar:tx?xdr=${paymentXdr(source)}&replace=${encodeURIComponent(replace)}`
 
     const page = await startApp({ accounts })
     await expect(page.getByRole("button", { name: "Alice" })).toContainText("100.00 XLM")
@@ -192,5 +196,30 @@ for (const [title, source, replace] of [
     await page.getByRole("button", { name: "Select" }).click()
 
     expect(await confirm(page, horizon)).toMatchObject([{ type: "payment", amount: "7.0000000", destination: bob }])
+  })
+}
+
+for (const [type, params, action] of [
+  ["tx", `xdr=${paymentXdr(alice.publicKey())}`, "Select"],
+  ["pay", `destination=${bob}&amount=7`, "Send now"]
+]) {
+  test(`a SEP-7 ${type} link that opens before the accounts are loaded`, async ({ horizon, startApp }) => {
+    horizon.addAccount({ id: bob, balance: "10" })
+    const link = `web+stellar:${type}?${params}`
+
+    const page = await startApp({ accounts })
+    // Its cache would answer instead of the route
+    await page.evaluate(async () => (await navigator.serviceWorker.ready).unregister())
+    let delayed = 0
+    // The code that reads the link and the key store. Once the rest of the app is there, the link is faster
+    await page.route(/\/web-[^/]+\.js$/, async route => {
+      delayed++
+      await new Promise(resolve => setTimeout(resolve, 2000))
+      await route.continue()
+    })
+    await page.goto(`${new URL(page.url()).origin}/?uri=${encodeURIComponent(link)}`)
+
+    await expect(page.getByRole("button", { name: action })).toBeEnabled()
+    expect(delayed).toBeGreaterThan(0)
   })
 }

@@ -1,4 +1,5 @@
 import React from "react"
+import { useTranslation } from "react-i18next"
 import Card from "@material-ui/core/Card"
 import CardContent from "@material-ui/core/CardContent"
 import IconButton from "@material-ui/core/IconButton"
@@ -68,6 +69,7 @@ function AccountHeaderCard(props: Props) {
   const isSmallScreen = useIsMobile()
   const router = useRouter()
   const settings = React.useContext(SettingsContext)
+  const { t } = useTranslation()
 
   const meta =
     "publicKey" in props.account
@@ -101,7 +103,12 @@ function AccountHeaderCard(props: Props) {
             showingSettings={showingSettings}
           >
             {({ onOpen }) => (
-              <IconButton className={`${classes.button} ${classes.menuButton}`} color="inherit" onClick={onOpen}>
+              <IconButton
+                aria-label={t("account.context-menu.label")}
+                className={`${classes.button} ${classes.menuButton}`}
+                color="inherit"
+                onClick={onOpen}
+              >
                 <MenuIcon style={{ fontSize: "inherit" }} />
               </IconButton>
             )}
@@ -127,7 +134,8 @@ function AccountHeaderCard(props: Props) {
       props.onReceiveFunds,
       props.onReadQRCode,
       settings,
-      showingSettings
+      showingSettings,
+      t
     ]
   )
 
