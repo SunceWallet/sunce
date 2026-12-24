@@ -41,7 +41,8 @@ function prettifyCamelcase(identifier: string) {
 function prettifyOperationObject(operation: Operation) {
   const operationPropNames = Object.keys(operation)
     .filter((key) => key !== "type")
-    .filter((propName) => Boolean((operation as any)[propName]))
+    // Keeps 0, "" and false: a master weight of 0 disables the key
+    .filter((propName) => (operation as any)[propName] != null)
 
   const operationDetailLines = operationPropNames.map(
     (propName) => `${prettifyCamelcase(propName)}: ${JSON.stringify((operation as any)[propName], null, 2)}`
@@ -506,111 +507,147 @@ function SetOptionsOperation(props: SetOptionsOperationProps) {
   const { t } = useTranslation()
   const testnet = props.transaction.networkPassphrase === Networks.TESTNET
 
+  // One operation can change several options at once. What is left in `otherOptions` is shown as it is
+  const { highThreshold, inflationDest, lowThreshold, masterWeight, medThreshold, ...otherOptions } = props.operation
+  const sections: { heading: string; fields: React.ReactNode }[] = []
+
   if (
     props.operation.signer &&
     "ed25519PublicKey" in props.operation.signer &&
     typeof props.operation.signer.weight === "number"
   ) {
-    const signerPublicKey = String(props.operation.signer.ed25519PublicKey)
-    if (props.operation.signer.weight > 0) {
-      return (
-        <SummaryItem heading={props.hideHeading ? undefined : t("operations.set-options.add-signer.title")}>
-          <SummaryDetailsField
-            label={t("operations.set-options.add-signer.summary.new-signer")}
-            value={<CopyableAddress address={signerPublicKey} testnet={testnet} variant="short" />}
-          />
-          <SummaryDetailsField
-            label={t("operations.set-options.add-signer.summary.key-weight")}
-            value={props.operation.signer.weight}
-          />
-          <SummaryDetailsField
-            label={t("operations.set-options.add-signer.summary.account")}
-            value={
-              <CopyableAddress
-                address={props.operation.source || props.transaction.source}
-                testnet={testnet}
-                variant="short"
-              />
-            }
-          />
-        </SummaryItem>
-      )
-    } else if (props.operation.signer.weight === 0) {
-      return (
-        <SummaryItem heading={props.hideHeading ? undefined : t("operations.set-options.remove-signer.title")}>
-          <SummaryDetailsField
-            label={t("operations.set-options.remove-signer.summary.signer")}
-            value={<CopyableAddress address={signerPublicKey} testnet={testnet} variant="short" />}
-          />
-          <SummaryDetailsField
-            label={t("operations.set-options.remove-signer.summary.account")}
-            value={
-              <CopyableAddress
-                address={props.operation.source || props.transaction.source}
-                testnet={testnet}
-                variant="short"
-              />
-            }
-          />
-        </SummaryItem>
-      )
-    }
-  } else if (someThresholdSet(props.operation)) {
-    const { highThreshold, lowThreshold, medThreshold } = props.operation
-
-    return lowThreshold === medThreshold && medThreshold === highThreshold ? (
-      <SummaryItem heading={props.hideHeading ? undefined : t("operations.set-options.change-signature-setup.title")}>
-        <SummaryDetailsField
-          fullWidth
-          label={t("operations.set-options.change-signature-setup.summary.required-signatures")}
-          value={props.operation.lowThreshold}
-        />
-      </SummaryItem>
-    ) : (
-      <SummaryItem heading={props.hideHeading ? undefined : t("operations.set-options.change-signature-setup.title")}>
-        <SummaryDetailsField
-          fullWidth
-          label={t("operations.set-options.change-signature-setup.summary..key-thresholds.label")}
-          value={
-            <Pre>
-              {[
-                t("operations.set-options.change-signature-setup.summary.key-thresholds.value.low", {
-                  threshold: props.operation.lowThreshold
-                }),
-                t("operations.set-options.change-signature-setup.summary.key-thresholds.value.medium", {
-                  threshold: props.operation.medThreshold
-                }),
-                t("operations.set-options.change-signature-setup.summary.key-thresholds.value.high", {
-                  threshold: props.operation.highThreshold
-                })
-              ].join("\n")}
-            </Pre>
-          }
-        />
-      </SummaryItem>
+    const { ed25519PublicKey, weight } = props.operation.signer
+    const signer = <CopyableAddress address={String(ed25519PublicKey)} testnet={testnet} variant="short" />
+    const account = (
+      <CopyableAddress
+        address={props.operation.source || props.transaction.source}
+        testnet={testnet}
+        variant="short"
+      />
     )
-  } else if (props.operation.inflationDest) {
-    return (
-      <SummaryItem
-        heading={props.hideHeading ? undefined : t("operations.set-options.set-inflation-destination.title")}
-      >
-        <SummaryDetailsField
-          fullWidth
-          label={t("operations.set-options.set-inflation-destination.summary.new-destination")}
-          value={<CopyableAddress address={props.operation.inflationDest} testnet={testnet} variant="short" />}
-        />
-      </SummaryItem>
+    delete (otherOptions as Partial<Operation.SetOptions>).signer
+    delete otherOptions.source
+
+    sections.push(
+      weight > 0
+        ? {
+            heading: t("operations.set-options.add-signer.title"),
+            fields: (
+              <>
+                <SummaryDetailsField
+                  label={t("operations.set-options.add-signer.summary.new-signer")}
+                  value={signer}
+                />
+                <SummaryDetailsField
+                  label={t("operations.set-options.add-signer.summary.key-weight")}
+                  value={weight}
+                />
+                <SummaryDetailsField label={t("operations.set-options.add-signer.summary.account")} value={account} />
+              </>
+            )
+          }
+        : {
+            heading: t("operations.set-options.remove-signer.title"),
+            fields: (
+              <>
+                <SummaryDetailsField label={t("operations.set-options.remove-signer.summary.signer")} value={signer} />
+                <SummaryDetailsField
+                  label={t("operations.set-options.remove-signer.summary.account")}
+                  value={account}
+                />
+              </>
+            )
+          }
     )
   }
 
+  if (someThresholdSet(props.operation)) {
+    sections.push({
+      heading: t("operations.set-options.change-signature-setup.title"),
+      fields:
+        lowThreshold === medThreshold && medThreshold === highThreshold ? (
+          <SummaryDetailsField
+            fullWidth
+            label={t("operations.set-options.change-signature-setup.summary.required-signatures")}
+            value={lowThreshold}
+          />
+        ) : (
+          <SummaryDetailsField
+            fullWidth
+            label={t("operations.set-options.change-signature-setup.summary.key-thresholds.label")}
+            value={
+              <Pre>
+                {[
+                  lowThreshold !== undefined &&
+                    t("operations.set-options.change-signature-setup.summary.key-thresholds.value.low", {
+                      threshold: lowThreshold
+                    }),
+                  medThreshold !== undefined &&
+                    t("operations.set-options.change-signature-setup.summary.key-thresholds.value.medium", {
+                      threshold: medThreshold
+                    }),
+                  highThreshold !== undefined &&
+                    t("operations.set-options.change-signature-setup.summary.key-thresholds.value.high", {
+                      threshold: highThreshold
+                    })
+                ]
+                  .filter(Boolean)
+                  .join("\n")}
+              </Pre>
+            }
+          />
+        )
+    })
+  }
+
+  if (masterWeight !== undefined) {
+    sections.push({
+      heading: t("operations.set-options.set-master-key-weight.title"),
+      fields: (
+        <SummaryDetailsField
+          fullWidth
+          label={t("operations.set-options.add-signer.summary.key-weight")}
+          value={masterWeight}
+        />
+      )
+    })
+  }
+
+  if (inflationDest) {
+    sections.push({
+      heading: t("operations.set-options.set-inflation-destination.title"),
+      fields: (
+        <SummaryDetailsField
+          fullWidth
+          label={t("operations.set-options.set-inflation-destination.summary.new-destination")}
+          value={<CopyableAddress address={inflationDest} testnet={testnet} variant="short" />}
+        />
+      )
+    })
+  }
+
+  const otherOptionLines = prettifyOperationObject(otherOptions as Operation)
+  const showOtherOptions = Boolean(otherOptionLines) || sections.length === 0
+  // The title of the dialog only names one of the changes
+  const hideHeading = props.hideHeading && sections.length === 1 && !showOtherOptions
+
   return (
-    <SummaryItem>
-      <SummaryDetailsField
-        fullWidth
-        label={t("operations.set-options.set-account-options.title")}
-        value={<Pre>{prettifyOperationObject(props.operation)}</Pre>}
-      />
-    </SummaryItem>
+    <>
+      {sections.map(({ heading, fields }) => (
+        <SummaryItem key={heading} heading={hideHeading ? undefined : heading}>
+          {fields}
+        </SummaryItem>
+      ))}
+      {showOtherOptions ? (
+        <SummaryItem>
+          <SummaryDetailsField
+            fullWidth
+            label={t("operations.set-options.set-account-options.title")}
+            value={<Pre>{otherOptionLines}</Pre>}
+          />
+        </SummaryItem>
+      ) : null}
+    </>
   )
 }
 
