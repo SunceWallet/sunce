@@ -1,7 +1,7 @@
 import { Page } from "@playwright/test"
 import { Keypair } from "@stellar/stellar-sdk"
 import { horizonProbeAccountID } from "../src/Generic/lib/horizon-servers"
-import { expect, test } from "./app"
+import { expect, scrollHistory, test } from "./app"
 import { ServerMode } from "./fake-horizon"
 
 const alice = Keypair.random()
@@ -51,10 +51,9 @@ test("a server with short history never ends the list", async ({ horizon, startA
 
   horizon.setMode("sdf", { status: 500 })
   horizon.setMode("stellarx", { status: 500 })
-  // The first 50 are on the device, and lobstr has 27 more. A click goes on until it has added 15
+  // The first 50 are on the device, and lobstr has 27 more. Each load goes on until it has added 15
   for (const count of [30, 45, 65, 77]) {
-    await loadMore.click()
-    await expect(rows).toHaveCount(count)
+    await scrollHistory(page, count)
   }
   await expect(loadMore).toBeEnabled()
   // Now lobstr has only an empty page left
@@ -64,10 +63,7 @@ test("a server with short history never ends the list", async ({ horizon, startA
   await expect(rows).toHaveCount(77)
 
   horizon.setMode("all", "up")
-  await expect(async () => {
-    await loadMore.click({ timeout: 1000 })
-    await expect(rows).toHaveCount(90, { timeout: 2000 })
-  }).toPass({ timeout: 45_000 })
+  await scrollHistory(page, 90, { timeout: 45_000 })
   await expect(loadMore).toHaveCount(0)
 })
 

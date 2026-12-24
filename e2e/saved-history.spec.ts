@@ -131,11 +131,7 @@ test("a server with short history neither ends the list nor leaves a hole", asyn
   expect(await savedHashes(page)).toEqual(hashes.slice(40))
 
   horizon.setMode("all", "up")
-  await expect(async () => {
-    await loadMore(page).click({ timeout: 1000 })
-    expect(await historyRows(page).count()).toBeGreaterThan(70)
-  }).toPass({ timeout: 60_000 })
-  await scrollHistory(page, 110)
+  await scrollHistory(page, 110, { timeout: 60_000 })
   await expect(loadMore(page)).toHaveCount(0)
   await expectAmounts(page, 110, 110)
   expect(await savedHashes(page)).toEqual(hashes)

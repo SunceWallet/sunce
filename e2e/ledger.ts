@@ -161,6 +161,9 @@ function changeOffer(
   }
 }
 
+/** In seconds. The app animates transactions of the last 10 s, which a whole list of them would not be */
+export const HISTORY_AGE = 60
+
 /** One Stellar network: accounts, history, and the rules for submitting to it */
 export class Ledger {
   readonly closed: ClosedLedger[]
@@ -169,10 +172,11 @@ export class Ledger {
   readonly effects: HistoryRecord[] = []
 
   private readonly bank = Keypair.random().publicKey()
-  private timeOffset = 0
+  /** Behind until the app starts, see `startApp` */
+  private timeOffset = -HISTORY_AGE * 1000
 
   constructor(readonly passphrase: string) {
-    this.closed = [{ sequence: FIRST_LEDGER, closedAt: Date.now(), accounts: new Map() }]
+    this.closed = [{ sequence: FIRST_LEDGER, closedAt: this.now(), accounts: new Map() }]
     this.createAccount(this.bank, "10000000000")
   }
 

@@ -8,6 +8,7 @@ import { createStore } from "key-store"
 import { BrowserContext, expect, Page, test as base } from "@playwright/test"
 import { Keypair } from "@stellar/stellar-sdk"
 import { FakeHorizonServers, horizonHosts } from "./fake-horizon"
+import { HISTORY_AGE } from "./ledger"
 import { createCertificate } from "./fake-server"
 import { FakeServices, FakeServiceServer, serviceHosts } from "./fake-services"
 
@@ -168,6 +169,7 @@ export const test = base.extend<TestFixtures, { pem: Buffer; app: { url: string;
   startApp: async ({ app, horizon, playwright, services }, use) => {
     let context: BrowserContext | undefined
     let profile: string | undefined
+    let hasStarted = false
 
     const close = async (keepStorage = false) => {
       await context?.close()
@@ -182,6 +184,11 @@ export const test = base.extend<TestFixtures, { pem: Buffer; app: { url: string;
       const { accounts = [], settings = {}, keepStorage = false, build = distPath, realHorizon = false } = options
       await close(keepStorage)
       const isRestart = Boolean(profile)
+      if (!hasStarted) {
+        // What was added before the first start is history by now
+        horizon.advanceTime(HISTORY_AGE)
+        hasStarted = true
+      }
       profile = profile || (await mkdtemp(join(tmpdir(), "sunce-e2e-")))
 
       app.folder = build
@@ -259,13 +266,17 @@ export function snapshots(page: Page): Promise<{ type: string; accountID: string
 /** The payments in the history of the open account */
 export const historyRows = (page: Page) => page.getByRole("button", { name: /^From .* XLM$/ })
 
-/** Clicks "Load more" until the history has that many payments */
-export async function scrollHistory(page: Page, count: number) {
+/** Scrolls down until the history has that many payments */
+export async function scrollHistory(page: Page, count: number, { timeout = 30_000 } = {}) {
   await expect(async () => {
+    const before = await historyRows(page).count()
     // A page can arrive in parts, and the button goes away with the last one
-    if ((await historyRows(page).count()) < count) {
-      await page.getByRole("button", { name: "Load more" }).click({ timeout: 500 })
+    if (before < count) {
+      // Only coming into view loads more, so it has to be out of view first
+      await historyRows(page).first().scrollIntoViewIfNeeded({ timeout: 500 })
+      await page.getByRole("button", { name: "Load more" }).scrollIntoViewIfNeeded({ timeout: 500 })
+      await expect(historyRows(page)).not.toHaveCount(before, { timeout: 2000 })
     }
     expect(await historyRows(page).count()).toBe(count)
-  }).toPass({ intervals: [100], timeout: 30_000 })
+  }).toPass({ intervals: [100], timeout })
 }

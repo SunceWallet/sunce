@@ -462,19 +462,35 @@ export const TransactionListItem = React.memo(function TransactionListItem(props
 })
 
 interface LoadMoreTransactionsListItemProps {
-  onClick: () => void
+  oldestTransactionHash?: string
+  onLoadMore: () => void
   pending?: boolean
 }
 
 const LoadMoreTransactionsListItem = React.memo(function LoadMoreTransactionsListItem(
   props: LoadMoreTransactionsListItemProps
 ) {
+  const { oldestTransactionHash, onLoadMore } = props
   const { t } = useTranslation()
+  const ref = React.useRef<HTMLLIElement>(null)
+
+  React.useEffect(() => {
+    const observer = new IntersectionObserver(entries => {
+      if (entries[entries.length - 1].isIntersecting) {
+        onLoadMore()
+      }
+    })
+    observer.observe(ref.current!)
+    return () => observer.disconnect()
+    // A new observer also reports a row that stayed in view. So only older transactions are a reason to create one, or a
+    // failed request would be repeated right away. The button is there to try again
+  }, [oldestTransactionHash, onLoadMore])
+
   return (
-    <ListItem style={{ borderBottom: "none", height: 75 }}>
+    <ListItem ref={ref} style={{ borderBottom: "none", height: 75 }}>
       <ListItemText disableTypography style={{ textAlign: "center" }}>
         <ActionButton
-          onClick={props.onClick}
+          onClick={onLoadMore}
           loading={props.pending}
           style={{ margin: "0 auto", paddingLeft: 16, paddingRight: 16 }}
           variant="text"
@@ -584,7 +600,11 @@ function TransactionList(props: TransactionListProps) {
       </ListSubheader>
       {transactionListItems}
       {props.olderTransactionsAvailable ? (
-        <LoadMoreTransactionsListItem pending={props.loadingMoreTransactions} onClick={props.onFetchMoreTransactions} />
+        <LoadMoreTransactionsListItem
+          oldestTransactionHash={props.transactions[props.transactions.length - 1]?.hash}
+          onLoadMore={props.onFetchMoreTransactions}
+          pending={props.loadingMoreTransactions}
+        />
       ) : null}
       <TransactionReviewDialog
         open={openedTransaction !== null}
