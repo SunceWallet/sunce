@@ -18,14 +18,6 @@ import { mapSuspendables } from "../lib/suspense"
 import { accountDataCache, accountHomeDomainCache, stellarTomlCache } from "./_caches"
 import { useNetWorker } from "./workers"
 
-/** @deprecated */
-export function useHorizon(testnet: boolean = false) {
-  const horizonURLs = useHorizonURLs(testnet)
-  const horizonURL = horizonURLs[0]
-
-  return React.useMemo(() => new Horizon.Server(horizonURL), [horizonURL])
-}
-
 export function useHorizonURLs(testnet: boolean = false) {
   const stellar = React.useContext(StellarContext)
   return testnet ? stellar.testnetHorizonURLs : stellar.pubnetHorizonURLs
@@ -64,9 +56,9 @@ export function useWebAuth() {
       return new Transaction(challenge, network)
     },
 
-    async fetchWebAuthData(horizonURL: string, issuerAccountID: string) {
+    async fetchWebAuthData(testnet: boolean, issuerAccountID: string) {
       const { netWorker } = await workers
-      const metadata = await netWorker.fetchWebAuthData(horizonURL, issuerAccountID)
+      const metadata = await netWorker.fetchWebAuthData(testnet, issuerAccountID)
       if (metadata && metadata.signingKey) {
         signingKeys.store(metadata.signingKey, metadata.domain)
       }

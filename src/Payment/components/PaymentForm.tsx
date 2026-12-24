@@ -11,7 +11,7 @@ import { nanoid } from "nanoid"
 import React from "react"
 import { Controller, useForm } from "react-hook-form"
 import { useTranslation } from "react-i18next"
-import { Asset, Memo, MemoType, Horizon, Transaction } from "@stellar/stellar-sdk"
+import { Asset, Memo, MemoType, Transaction } from "@stellar/stellar-sdk"
 import { Account } from "~App/contexts/accounts"
 import { DialogsContext } from "~App/contexts/dialogs"
 import { useSavedAddressesSyncOnMount } from "~App/contexts/savedAddresses"
@@ -477,7 +477,6 @@ interface Props {
   onCancel?: () => void
   onSubmit: (
     createTx: (
-      horizon: Horizon.Server,
       account: Account
     ) => Promise<{
       tx: Transaction
@@ -489,7 +488,7 @@ interface Props {
 function PaymentFormContainer(props: Props) {
   const { lookupFederationRecord } = useFederationLookup()
 
-  const createPaymentTx = async (horizon: Horizon.Server, account: Account, formValues: ExtendedPaymentFormValues) => {
+  const createPaymentTx = async (account: Account, formValues: ExtendedPaymentFormValues) => {
     const { asset } = formValues
     if (
       !asset ||
@@ -521,21 +520,20 @@ function PaymentFormContainer(props: Props) {
       asset,
       amount: replaceCommaWithDot(formValues.amount),
       destination,
-      horizon
+      testnet: account.testnet
     })
     const tx = await createTransaction([payment], {
       accountData: props.accountData,
       memo: federationMemo.type !== "none" ? federationMemo : userMemo,
       minTransactionFee: isMultisigTx ? multisigMinimumFee : 0,
-      horizon,
       walletAccount: account
     })
     return tx
   }
 
   const submitForm = (formValues: ExtendedPaymentFormValues) => {
-    props.onSubmit(async (horizon, account) => {
-      const tx = await createPaymentTx(horizon, account, formValues)
+    props.onSubmit(async account => {
+      const tx = await createPaymentTx(account, formValues)
       if (props.preselectedParams?.payStellarUri?.callback) {
         const signatureRequest: MultisigTransactionResponse = {
           created_at: Date.now().toString(),

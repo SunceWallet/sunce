@@ -1,6 +1,6 @@
 import React from "react"
 import { useTranslation } from "react-i18next"
-import { Transaction, Horizon } from "@stellar/stellar-sdk"
+import { Transaction } from "@stellar/stellar-sdk"
 import DialogContent from "@material-ui/core/DialogContent"
 import DialogContentText from "@material-ui/core/DialogContentText"
 import Switch from "@material-ui/core/Switch"
@@ -100,7 +100,6 @@ interface Warning {
 
 interface AccountDeletionDialogProps {
   account: Account
-  horizon: Horizon.Server
   onClose: () => void
   onDelete: () => void
   sendTransaction: (transaction: Transaction) => void
@@ -108,7 +107,6 @@ interface AccountDeletionDialogProps {
 
 function AccountDeletionDialog(props: AccountDeletionDialogProps) {
   const accountData = useLiveAccountData(props.account.accountID, props.account.testnet)
-  const horizon = props.horizon
 
   const { accounts } = React.useContext(AccountsContext)
   const [mergeAccountEnabled, setMergeAccountEnabled] = React.useState(false)
@@ -133,7 +131,7 @@ function AccountDeletionDialog(props: AccountDeletionDialogProps) {
     if (selectedMergeAccount) {
       const transaction = await createTransaction(
         [buildAccountMergeOperation(props.account, selectedMergeAccount)],
-        { accountData, horizon, walletAccount: props.account }
+        { accountData, walletAccount: props.account }
       )
 
       await props.sendTransaction(transaction)

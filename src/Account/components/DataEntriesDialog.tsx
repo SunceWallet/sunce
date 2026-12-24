@@ -1,7 +1,7 @@
 import React from "react"
 import { useTranslation } from "react-i18next"
 import { Buffer } from "buffer"
-import { Horizon, Operation } from "@stellar/stellar-sdk"
+import { Operation } from "@stellar/stellar-sdk"
 import { makeStyles } from "@material-ui/core/styles"
 import Button from "@material-ui/core/Button"
 import Dialog from "@material-ui/core/Dialog"
@@ -25,6 +25,7 @@ import { SearchField } from "~Generic/components/FormFields"
 import MainTitle from "~Generic/components/MainTitle"
 import { useLiveAccountData } from "~Generic/hooks/stellar-subscriptions"
 import { useRouter } from "~Generic/hooks/userinterface"
+import { useNetWorker } from "~Generic/hooks/workers"
 import { AccountData } from "~Generic/lib/account"
 import { createTransaction } from "~Generic/lib/transaction"
 import DialogBody from "~Layout/components/DialogBody"
@@ -202,7 +203,6 @@ export interface DataEntriesDialogProps {
 
 interface DataEntriesEditorProps {
   account: Account
-  horizon: Horizon.Server
   onClose: () => void
   sendTransaction: SendTransaction
 }
@@ -323,6 +323,7 @@ function DataEntriesEditor(props: DataEntriesEditorProps) {
   const { t } = useTranslation()
   const { showNotification } = React.useContext(NotificationsContext)
   const router = useRouter()
+  const netWorker = useNetWorker()
   const { onClose } = props
 
   const liveAccountData = useLiveAccountData(props.account.accountID, props.account.testnet)
@@ -791,7 +792,6 @@ function DataEntriesEditor(props: DataEntriesEditorProps) {
 
       const tx = await createTransaction(operations, {
         accountData,
-        horizon: props.horizon,
         walletAccount: props.account
       })
 
@@ -799,12 +799,16 @@ function DataEntriesEditor(props: DataEntriesEditorProps) {
       applyIncomingSnapshot(applyOperationsToDataAttr(accountData.data_attr, latestAnalysis.operations))
 
       try {
-        const refreshedAccount = await props.horizon
-          .accounts()
-          .accountId(props.account.accountID)
-          .call()
+        const refreshedAccount = await netWorker.fetchAccountData(
+          props.account.testnet,
+          props.account.accountID,
+          10,
+          true
+        )
 
-        applyIncomingSnapshot(refreshedAccount.data || {})
+        if (refreshedAccount) {
+          applyIncomingSnapshot(refreshedAccount.data || {})
+        }
       } catch (error) {
         trackError(error)
       }
@@ -815,7 +819,7 @@ function DataEntriesEditor(props: DataEntriesEditorProps) {
     } finally {
       setTxPending(false)
     }
-  }, [accountData, accountDataForAnalysis, applyIncomingSnapshot, props, rows, showNotification, t])
+  }, [accountData, accountDataForAnalysis, applyIncomingSnapshot, netWorker, props, rows, showNotification, t])
 
   const saveDisabled = txPending || analysisPending || analysis.hasErrors || !analysis.hasChanges || !!pendingRemoteUpdate
 
@@ -1280,10 +1284,9 @@ function DataEntriesEditor(props: DataEntriesEditorProps) {
 function DataEntriesDialog(props: DataEntriesDialogProps) {
   return (
     <TransactionSender account={props.account}>
-      {({ horizon, sendTransaction }) => (
+      {({ sendTransaction }) => (
         <DataEntriesEditor
           account={props.account}
-          horizon={horizon}
           onClose={props.onClose}
           sendTransaction={sendTransaction}
         />

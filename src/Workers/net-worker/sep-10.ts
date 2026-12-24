@@ -1,5 +1,6 @@
 import { Networks, Horizon, Transaction } from "@stellar/stellar-sdk"
 import * as WebAuth from "@suncewallet/stellar-sep-10"
+import { horizonClient } from "../lib/horizon-client"
 
 function decodeJwtPayload(token: string) {
   const payload = token.split(".")[1]
@@ -29,9 +30,12 @@ export async function fetchWebAuthChallenge(
     .toString("base64")
 }
 
-export async function fetchWebAuthData(horizonURL: string, issuerAccountID: string) {
-  const horizon = new Horizon.Server(horizonURL)
-  return WebAuth.fetchWebAuthData(horizon, issuerAccountID)
+export async function fetchWebAuthData(testnet: boolean, issuerAccountID: string) {
+  const account = await horizonClient.withServer(testnet, server =>
+    new Horizon.Server(server).loadAccount(issuerAccountID)
+  )
+  // This also contacts the issuer's own server, whose failure must not count as one of Horizon
+  return WebAuth.fetchWebAuthData({ loadAccount: async () => account } as any, issuerAccountID)
 }
 
 export async function postWebAuthResponse(endpointURL: string, transactionXdrBase64: string, network: Networks) {

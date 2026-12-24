@@ -1,7 +1,7 @@
 ---
 id: T13
 title: Remove direct Horizon access from the UI
-status: todo
+status: done
 needs: [T09]
 spec: ["6.1 (what moves to it)"]
 meets: [A3]
