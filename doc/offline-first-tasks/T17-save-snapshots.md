@@ -2,7 +2,7 @@
 id: T17
 title: Save balances and orders
 status: todo
-needs: [H01, T07, T08, T15]
+needs: [T07, T08, T15]
 spec: ["6.3", "6.4", "7"]
 meets: [A8, A1]
 ---
