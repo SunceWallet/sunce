@@ -1,7 +1,7 @@
 ---
 id: T14
 title: Submit and check transactions in the worker
-status: todo
+status: done
 needs: [T06, T09]
 spec: ["6.2"]
 meets: [A9, A3]
