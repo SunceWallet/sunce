@@ -1,10 +1,13 @@
-import { Asset, Keypair, MuxedAccount, Operation } from "@stellar/stellar-sdk"
+import { Account, Asset, Keypair, MuxedAccount, Networks, Operation, TransactionBuilder } from "@stellar/stellar-sdk"
 import { beforeEach, describe, expect, test, vi } from "vitest"
 import errorTexts from "../../../i18n/locales/en/generic.json"
 import { clearConfirmations, markChecked } from "./confirmed-accounts"
-import { createPaymentOperation, createTransaction } from "./transaction"
+import { createPaymentOperation, createTransaction, requiresRemoteSignatures } from "./transaction"
 
-const { fetchAccountData, fetchTimebounds } = vi.hoisted(() => ({ fetchAccountData: vi.fn(), fetchTimebounds: vi.fn() }))
+const { fetchAccountData, fetchTimebounds } = vi.hoisted(() => ({
+  fetchAccountData: vi.fn(),
+  fetchTimebounds: vi.fn()
+}))
 vi.mock("~Workers/worker-controller", () => ({
   workers: Promise.resolve({ netWorker: { fetchAccountData, fetchTimebounds } })
 }))
@@ -84,5 +87,145 @@ describe("createTransaction", () => {
     const transaction = await createTransaction([operation], { walletAccount })
     expect(transaction.timeBounds).toEqual({ minTime: "0", maxTime: String(now + seconds) })
     expect(transaction.sequence).toBe("42")
+  })
+})
+
+describe("requiresRemoteSignatures", () => {
+  const [wallet, other, cosigner] = [Keypair.random(), Keypair.random(), Keypair.random()]
+  const muxedOther = new MuxedAccount(new Account(other.publicKey(), "0"), "7").accountId()
+  const payment = (source?: string) => Operation.payment({ amount: "1", asset: Asset.native(), destination, source })
+  const createOther = Operation.createAccount({ destination: other.publicKey(), startingBalance: "5" })
+  const setUpOther = Operation.setOptions({ masterWeight: 0, source: other.publicKey() })
+
+  // Thresholds: low, medium, high
+  const account = (keypair: Keypair, signers: [Keypair, number][], thresholds = [0, 0, 0]) => ({
+    id: keypair.publicKey(),
+    account_id: keypair.publicKey(),
+    signers: signers.map(([signer, weight]) => ({ key: signer.publicKey(), weight })),
+    thresholds: { low_threshold: thresholds[0], med_threshold: thresholds[1], high_threshold: thresholds[2] }
+  })
+
+  function check(accounts: ReturnType<typeof account>[], operations: any[], signers = [wallet], source = wallet) {
+    fetchAccountData.mockImplementation(async (_: boolean, id: string) => accounts.find(({ id: key }) => key === id))
+    const builder = new TransactionBuilder(new Account(source.publicKey(), "0"), {
+      fee: "100",
+      networkPassphrase: Networks.TESTNET
+    })
+    operations.forEach(operation => builder.addOperation(operation))
+    const transaction = builder.setTimeout(0).build()
+    transaction.sign(...signers)
+    return requiresRemoteSignatures(true, transaction, wallet.publicKey())
+  }
+
+  const single = account(wallet, [[wallet, 1]])
+  const shared = account(
+    other,
+    [
+      [wallet, 1],
+      [cosigner, 1]
+    ],
+    [1, 2, 2]
+  )
+
+  test.each([
+    ["one account and its only signer", [single], [payment()], [wallet], false],
+    [
+      "one account that needs a second signer",
+      [
+        account(
+          wallet,
+          [
+            [wallet, 1],
+            [cosigner, 1]
+          ],
+          [2, 2, 2]
+        )
+      ],
+      [payment()],
+      [wallet],
+      true
+    ],
+    [
+      "an account created and set up at once, signed by both",
+      [single],
+      [createOther, setUpOther],
+      [other, wallet],
+      false
+    ],
+    [
+      "an account created and set up at once, without its own signature",
+      [single],
+      [createOther, setUpOther],
+      [wallet],
+      true
+    ],
+    [
+      "two accounts with the same signer",
+      [single, account(other, [[wallet, 1]])],
+      [payment(other.publicKey())],
+      [wallet],
+      false
+    ],
+    ["two accounts, one needs a second signer", [single, shared], [payment(other.publicKey())], [wallet], true],
+    [
+      "two accounts, the second signer has signed",
+      [single, shared],
+      [payment(other.publicKey())],
+      [wallet, cosigner],
+      false
+    ],
+    [
+      "a muxed address of an account that needs a second signer",
+      [single, shared],
+      [payment(muxedOther)],
+      [wallet],
+      true
+    ],
+    [
+      "an operation that needs the low threshold only",
+      [single, shared],
+      [Operation.bumpSequence({ bumpTo: "1", source: other.publicKey() })],
+      [wallet],
+      false
+    ]
+  ])("%s", async (_, accounts, operations, signers, expected) => {
+    expect(await check(accounts, operations, signers)).toBe(expected)
+  })
+
+  test("the source of the transaction needs the low threshold only if it has no operation", async () => {
+    const source = account(
+      wallet,
+      [
+        [wallet, 1],
+        [cosigner, 1]
+      ],
+      [1, 2, 2]
+    )
+    const signed = account(other, [[wallet, 1]])
+    expect(await check([source, signed], [payment(other.publicKey())])).toBe(false)
+    expect(await check([source, signed], [payment(other.publicKey()), payment()])).toBe(true)
+  })
+
+  test("signatures of others do not count, whatever their hint says", async () => {
+    expect(await check([single, shared], [payment(other.publicKey())], [wallet, Keypair.random()])).toBe(true)
+  })
+
+  test("the service gets nothing from a wallet that is no signer", async () => {
+    expect(await check([account(wallet, [[cosigner, 1]])], [payment()])).toBe(false)
+    expect(
+      await check(
+        [
+          account(wallet, [
+            [wallet, 0],
+            [cosigner, 1]
+          ])
+        ],
+        [payment()]
+      )
+    ).toBe(false)
+  })
+
+  test("a missing account that the transaction does not create is an error", async () => {
+    await expect(check([single], [payment(other.publicKey())])).rejects.toThrow(other.publicKey())
   })
 })

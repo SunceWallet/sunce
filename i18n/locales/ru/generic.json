@@ -44,6 +44,7 @@
     "stellar-uri-callback-format-error": "Проблема с параметром callback: {{reason}}",
     "submission-failed-error": "Не удалось отправить транзакцию на {{endpoint}} с ошибкой статуса {{status}}: {{message}}",
     "testnet-endpoint-not-available-error": "{{service}} не предоставляет конечную точку тестовой сети.",
+    "presigned-transaction-error": "Эта транзакция уже подписана кем-то ещё, но подписей пока недостаточно. Сервис мультиподписи принимает только транзакции без подписей.",
     "timeout-error": "Время запроса истекло",
     "unexpected-action-error": "Неожиданное действие: {{action}}",
     "unexpected-state-error": "Обнаружено неожиданное состояние: {{state}}",

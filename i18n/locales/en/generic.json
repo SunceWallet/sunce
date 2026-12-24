@@ -59,6 +59,7 @@
     "stellar-uri-callback-format-error": "Stellar URI's callback is not valid: {{reason}}",
     "submission-failed-error": "Submitting transaction to {{endpoint}} failed with status {{status}}: {{message}}",
     "testnet-endpoint-not-available-error": "{{service}} does not provide a testnet endpoint.",
+    "presigned-transaction-error": "This transaction was already signed by someone else, but still lacks signatures. The multi-signature service only accepts transactions without signatures.",
     "timeout-error": "Request timed out",
     "unconfirmed-account-error": "The account data is not up to date. This is possible again once it has been updated.",
     "unexpected-action-error": "Unexpected action: {{action}}",

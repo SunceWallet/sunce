@@ -8,7 +8,7 @@ import { PendingSubmissionsContext, PendingSubmissionsContextType } from "~App/c
 import { SettingsContext, SettingsContextType } from "~App/contexts/settings"
 import { ActionButton, CloseButton, ConfirmDialog } from "~Generic/components/DialogActions"
 import { useIsMobile } from "~Generic/hooks/userinterface"
-import { isWrongPasswordError, getErrorTranslation } from "~Generic/lib/errors"
+import { CustomError, isWrongPasswordError, getErrorTranslation } from "~Generic/lib/errors"
 import { explainSubmissionErrorResponse, TxSubmissionResponse } from "~Generic/lib/horizonErrors"
 import { resolveMultiSignatureCoordinator } from "~Generic/lib/multisig-discovery"
 import { MultisigTransactionResponse } from "~Generic/lib/multisig-service"
@@ -392,6 +392,11 @@ class TransactionSender extends React.Component<Props, State> {
   submitTransactionToMultisigService = async (signedTransaction: Transaction, unsignedTransaction: Transaction) => {
     const { netWorker } = await workers
 
+    // The service collects all signatures itself and rejects transactions that already have some
+    if (!this.state.signatureRequest && signedTransaction.signatures.length !== 1) {
+      throw CustomError("PresignedTransactionError", "The transaction has signatures, but not all it needs.")
+    }
+
     try {
       let promise: ReturnType<typeof netWorker.submitSignature>
 
@@ -402,11 +407,6 @@ class TransactionSender extends React.Component<Props, State> {
           this.props.settings.multiSignatureCoordinator
         )
 
-        if (signedTransaction.signatures.length !== 1) {
-          throw Error(
-            `Internal error: Expected exactly one signature on new multi-sig transaction. Got ${signedTransaction.signatures.length}.`
-          )
-        }
         const signatureXDR = signedTransaction.signatures[0].signature().toString("base64")
         promise = netWorker.shareTransaction(
           multiSignatureServiceURL,

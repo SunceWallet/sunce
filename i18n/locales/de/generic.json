@@ -44,6 +44,7 @@
     "stellar-uri-callback-format-error": "Callback der Stellar-URI ist ungültig: {{reason}}",
     "submission-failed-error": "Übermittlung der Transaktion an {{endpoint}} mit Status {{status}} fehlgeschlagen: {{message}}",
     "testnet-endpoint-not-available-error": "{{service}} stellt keinen Testnet-Endpunkt bereit.",
+    "presigned-transaction-error": "Diese Transaktion wurde bereits von jemand anderem signiert, es fehlen aber noch Signaturen. Der Multi-Signatur-Dienst akzeptiert nur Transaktionen ohne Signaturen.",
     "timeout-error": "Zeitüberschreitung der Anfrage",
     "unexpected-action-error": "Unerwartete Aktion: {{action}}",
     "unexpected-state-error": "Unerwarteter Zustand aufgetreten: {{state}}",
