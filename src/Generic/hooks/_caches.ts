@@ -30,6 +30,10 @@ export function createCache<SelectorT, DataT, UpdateT>(
   const cache = {
     clear() {
       values.clear()
+      // A finished fetch would never be started again, and `suspend` would throw its promise forever
+      fetchs.clear()
+      errors.clear()
+      observables.clear()
     },
     get(selector: SelectorT) {
       return values.get(createCacheKey(selector))
@@ -108,12 +112,12 @@ export function createCache<SelectorT, DataT, UpdateT>(
   return cache
 }
 
-function createAccountCacheKey([horizonURLs, accountID]: readonly [string[], string]) {
-  return `${horizonURLs.map(url => `${url}:`)}${accountID}`
+function createAccountCacheKey([testnet, accountID]: readonly [boolean, string]) {
+  return `${testnet}:${accountID}`
 }
 
-function createAssetPairCacheKey([horizonURLs, selling, buying]: readonly [string[], Asset, Asset]) {
-  return `${horizonURLs.map(url => `${url}:`)}${stringifyAsset(selling)}:${stringifyAsset(buying)}`
+function createAssetPairCacheKey([testnet, selling, buying]: readonly [boolean, Asset, Asset]) {
+  return `${testnet}:${stringifyAsset(selling)}:${stringifyAsset(buying)}`
 }
 
 export interface DecodedTransactionResponse extends Horizon.HorizonApi.TransactionResponse {
@@ -152,30 +156,30 @@ function areTransactionsNewer(prev: TransactionHistory, next: TransactionHistory
   return !prev || nextMaxTimestamp > prevMaxTimestamp
 }
 
-export const accountDataCache = createCache<readonly [string[], string], AccountData, AccountData>(
+export const accountDataCache = createCache<readonly [boolean, string], AccountData, AccountData>(
   createAccountCacheKey
 )
 
 export const accountHomeDomainCache = createCache<
-  readonly [string[], string],
+  readonly [boolean, string],
   [string] | [],
   AccountData["home_domain"]
 >(createAccountCacheKey)
 
 export const accountOpenOrdersCache = createCache<
-  readonly [string[], string],
+  readonly [boolean, string],
   OfferHistory,
   Horizon.ServerApi.OfferRecord[]
 >(createAccountCacheKey)
 
 export const accountTransactionsCache = createCache<
-  readonly [string[], string],
+  readonly [boolean, string],
   TransactionHistory,
   Horizon.HorizonApi.TransactionResponse
 >(createAccountCacheKey, areTransactionsNewer)
 
 export const orderbookCache = createCache<
-  readonly [string[], Asset, Asset],
+  readonly [boolean, Asset, Asset],
   FixedOrderbookRecord,
   FixedOrderbookRecord
 >(createAssetPairCacheKey)

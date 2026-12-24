@@ -4,7 +4,6 @@ import React from "react"
 import { useTranslation } from "react-i18next"
 import { Asset, Horizon } from "@stellar/stellar-sdk"
 import { Trade } from "stellar-sdk/lib/types/trade"
-import { useHorizonURLs } from "~Generic/hooks/stellar"
 import { useLiveAccountEffects } from "~Generic/hooks/stellar-subscriptions"
 import { useRouter } from "~Generic/hooks/userinterface"
 import { useSingleton } from "~Generic/hooks/util"
@@ -31,8 +30,6 @@ const isPaymentEffect = (effect: Horizon.ServerApi.EffectRecord) =>
 function createEffectHandlers(
   router: ReturnType<typeof useRouter>,
   netWorker: NetWorker,
-  mainnetHorizonURLs: string[],
-  testnetHorizonURLs: string[],
   t: TFunction
 ) {
   return {
@@ -46,8 +43,7 @@ function createEffectHandlers(
           ? new Asset(effect.sold_asset_code, effect.sold_asset_issuer)
           : Asset.native()
 
-      const horizonURL = account.testnet ? testnetHorizonURLs : mainnetHorizonURLs
-      const openOffers = await netWorker.fetchAccountOpenOrders(horizonURL, account.accountID)
+      const openOffers = await netWorker.fetchAccountOpenOrders(account.testnet, account.accountID)
 
       const orderOnlyPartiallyExecuted = openOffers._embedded.records.find(
         offer => String(offer.id) === String(effect.offer_id)
@@ -97,15 +93,11 @@ function DesktopNotifications() {
   const { accounts } = React.useContext(AccountsContext)
   const { subscribeToNewSignatureRequests } = React.useContext(SignatureDelegationContext)
 
-  const mainnetHorizonURLs = useHorizonURLs(false)
-  const testnetHorizonURLs = useHorizonURLs(true)
   const netWorker = useNetWorker()
   const router = useRouter()
   const { t } = useTranslation()
 
-  const effectHandlers = useSingleton(() =>
-    createEffectHandlers(router, netWorker, mainnetHorizonURLs, testnetHorizonURLs, t)
-  )
+  const effectHandlers = useSingleton(() => createEffectHandlers(router, netWorker, t))
 
   const handleNewSignatureRequest = React.useCallback(
     (signatureRequest: MultisigTransactionResponse) => {

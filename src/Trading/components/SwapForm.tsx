@@ -17,7 +17,6 @@ import AssetSelector from "~Generic/components/AssetSelector"
 import { ActionButton, DialogActionsBox } from "~Generic/components/DialogActions"
 import { PriceInput } from "~Generic/components/FormFields"
 import Portal from "~Generic/components/Portal"
-import { useHorizonURLs } from "~Generic/hooks/stellar"
 import { RefStateObject, useIsMobile } from "~Generic/hooks/userinterface"
 import { useNetWorker } from "~Generic/hooks/workers"
 import { AccountData } from "~Generic/lib/account"
@@ -87,7 +86,6 @@ function keepAmountAssetTogether(text: string, pairs: [string, string][]) {
 function SwapForm(props: Props) {
   const { t } = useTranslation()
   const isMobile = useIsMobile()
-  const horizonURLs = useHorizonURLs(props.account.testnet)
   const netWorker = useNetWorker()
   const [sourceAsset, setSourceAsset] = React.useState<Asset | undefined>(props.initialSourceAsset)
   const [destinationAsset, setDestinationAsset] = React.useState<Asset | undefined>()
@@ -124,10 +122,10 @@ function SwapForm(props: Props) {
     amount: normalizeAmount(primaryAmount),
     amountIsValid: primaryAmountIsValid,
     destinationAsset,
-    horizonURLs,
     netWorker,
     primarySide,
-    sourceAsset
+    sourceAsset,
+    testnet: props.account.testnet
   })
 
   React.useEffect(() => {
@@ -224,10 +222,10 @@ function SwapForm(props: Props) {
         ? await fetchSwapQuote({
             amount: normalizeAmount(primaryAmount),
             destinationAsset,
-            horizonURLs,
             netWorker,
             primarySide,
-            sourceAsset
+            sourceAsset,
+            testnet: props.account.testnet
           })
         : quote
 
@@ -251,7 +249,6 @@ function SwapForm(props: Props) {
       })
       const tx = await createTransaction([operation], {
         accountData: props.accountData,
-        horizonURL: horizonURLs[0],
         walletAccount: props.account
       })
       const paymentSummary: PaymentSummary = [
@@ -272,7 +269,7 @@ function SwapForm(props: Props) {
     } finally {
       setPending(false)
     }
-  }, [allowedPriceChange, destinationAsset, formError, horizonURLs, netWorker, primaryAmount, primarySide, props, quote, sourceAsset])
+  }, [allowedPriceChange, destinationAsset, formError, netWorker, primaryAmount, primarySide, props, quote, sourceAsset])
 
   function getQuoteHelper() {
     if (swapConstraintError) return swapConstraintError

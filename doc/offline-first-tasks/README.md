@@ -20,7 +20,7 @@ A task can start when everything in "Needs" is on `master`. Tasks in the same wa
 | 2 | [T10 Delete cached data with the account](T10-remove-account-data.md) | 4 | T00, T07 | todo |
 | 2 | [T11 History sync engine](T11-history-sync-engine.md) | 5 | T05, T07 | todo |
 | 3 | [H01 Check IndexedDB on phones](H01-check-indexeddb-on-phones.md) (person) | 4 | T08 | todo |
-| 3 | [T09 Send all worker requests through the client](T09-use-client-for-requests.md) | 2 | T01, T03, T04, T05 | todo |
+| 3 | [T09 Send all worker requests through the client](T09-use-client-for-requests.md) | 2 | T01, T03, T04, T05 | done |
 | 4 | [T12 Let streams change servers](T12-streams-through-client.md) | 2 | T02, T09 | todo |
 | 4 | [T13 Remove direct Horizon access from the UI](T13-remove-horizon-server-from-ui.md) | 2 | T09 | todo |
 | 4 | [T14 Submit and check transactions in the worker](T14-submission-worker.md) | 3 | T06, T09 | todo |

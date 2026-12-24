@@ -38,7 +38,7 @@ function createOffer(
 }
 
 function handleManageOffer(
-  horizonURL: string,
+  testnet: boolean,
   operation: Operation.ManageBuyOffer | Operation.ManageSellOffer,
   transaction: Transaction
 ): OptimisticOfferUpdate[] {
@@ -58,7 +58,7 @@ function handleManageOffer(
           return [...offers, createOffer(operation, transaction)]
         },
         effectsAccountID: operation.source || transaction.source,
-        horizonURL,
+        testnet,
         title,
         transactionHash: transaction.hash().toString("hex")
       }
@@ -73,7 +73,7 @@ function handleManageOffer(
           return offers.filter(offer => String(offer.id) !== String(operation.offerId))
         },
         effectsAccountID: operation.source || transaction.source,
-        horizonURL,
+        testnet,
         title,
         transactionHash: transaction.hash().toString("hex")
       }
@@ -90,7 +90,7 @@ function handleManageOffer(
           })
         },
         effectsAccountID: operation.source || transaction.source,
-        horizonURL,
+        testnet,
         title,
         transactionHash: transaction.hash().toString("hex")
       }

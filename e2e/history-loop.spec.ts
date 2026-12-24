@@ -3,7 +3,9 @@ import { expect, test } from "./app"
 
 const alice = Keypair.random()
 const accounts = [{ keypair: alice, name: "Alice" }]
-const isHistoryRequest = ({ path }: { path: string }) => path.endsWith("/transactions")
+/** Every attempt asks each server once, so counting those of one server counts the attempts */
+const isHistoryRequest = ({ path, server }: { path: string; server: string }) =>
+  server === "sdf" && path.endsWith("/transactions")
 const amounts = (count: number) => Array.from({ length: count }, (_, index) => ({ amount: String(index + 1) }))
 
 test("failing servers are not asked for history again and again", async ({ horizon, startApp }) => {
@@ -37,7 +39,7 @@ test("a failed request for older history is not repeated", async ({ horizon, sta
   horizon.setMode("all", { status: 500 })
   const requestsBefore = horizon.requests.length
 
-  const olderRequests = () => horizon.requests.slice(requestsBefore).filter(({ query }) => query.get("limit") === "15")
+  const olderRequests = () => horizon.requests.slice(requestsBefore).filter(isHistoryRequest)
   await expect.poll(() => olderRequests().length).toBe(1)
   await page.waitForTimeout(10_000)
   expect(olderRequests().length).toBe(1)

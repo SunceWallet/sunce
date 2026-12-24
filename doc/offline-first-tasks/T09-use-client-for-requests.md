@@ -1,7 +1,7 @@
 ---
 id: T09
 title: Send all worker requests through the client
-status: todo
+status: done
 needs: [T01, T03, T04, T05]
 spec: ["6.1", "6.4 (cache keys)", "3.1 (B2, B3, B5)"]
 meets: [A2, A3, A12]

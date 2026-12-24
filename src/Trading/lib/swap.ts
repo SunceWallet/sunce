@@ -63,17 +63,17 @@ function getSwapMode(primarySide: SwapSide): SwapMode {
 export async function fetchSwapQuote(options: {
   amount: string
   destinationAsset: Asset
-  horizonURLs: string[]
+  testnet: boolean
   netWorker: NetWorker
   primarySide: SwapSide
   sourceAsset: Asset
 }) {
-  const { amount, destinationAsset, horizonURLs, netWorker, primarySide, sourceAsset } = options
+  const { amount, destinationAsset, testnet, netWorker, primarySide, sourceAsset } = options
   const mode = getSwapMode(primarySide)
 
   if (mode === "strict-send") {
     const records = await netWorker.fetchStrictSendPaths(
-      horizonURLs,
+      testnet,
       stringifyAsset(sourceAsset),
       amount,
       stringifyAsset(destinationAsset)
@@ -92,7 +92,7 @@ export async function fetchSwapQuote(options: {
     }
   } else {
     const records = await netWorker.fetchStrictReceivePaths(
-      horizonURLs,
+      testnet,
       stringifyAsset(sourceAsset),
       stringifyAsset(destinationAsset),
       amount
@@ -123,12 +123,12 @@ export function useSwapQuote(options: {
   amount: string
   amountIsValid: boolean
   destinationAsset?: Asset
-  horizonURLs: string[]
+  testnet: boolean
   netWorker: NetWorker
   primarySide: SwapSide
   sourceAsset?: Asset
 }) {
-  const { amount, amountIsValid, destinationAsset, horizonURLs, netWorker, primarySide, sourceAsset } = options
+  const { amount, amountIsValid, destinationAsset, testnet, netWorker, primarySide, sourceAsset } = options
   const [quote, setQuote] = React.useState<SwapQuote | undefined>()
   const [status, setStatus] = React.useState<"idle" | "loading" | "success" | "unavailable" | "failed">("idle")
   const requestIdRef = React.useRef(0)
@@ -180,14 +180,14 @@ export function useSwapQuote(options: {
     requestQuote(requestId, {
       amount,
       destinationAsset,
-      horizonURLs,
+      testnet,
       netWorker,
       primarySide,
       sourceAsset
     })
 
     return () => requestQuote.cancel()
-  }, [amount, amountIsValid, destinationAsset, horizonURLs, netWorker, primarySide, sourceAsset, requestQuote])
+  }, [amount, amountIsValid, destinationAsset, testnet, netWorker, primarySide, sourceAsset, requestQuote])
 
   React.useEffect(() => {
     if (!currentQuote || !sourceAsset || !destinationAsset || sourceAsset.equals(destinationAsset) || !amountIsValid) return
@@ -198,7 +198,7 @@ export function useSwapQuote(options: {
       requestQuote(requestIdRef.current, {
         amount,
         destinationAsset,
-        horizonURLs,
+        testnet,
         netWorker,
         primarySide,
         sourceAsset
@@ -206,7 +206,7 @@ export function useSwapQuote(options: {
     }, Math.max(currentQuote.createdAt + quoteFreshnessMs - Date.now(), 0))
 
     return () => window.clearTimeout(refreshTimeout)
-  }, [amount, amountIsValid, currentQuote, destinationAsset, horizonURLs, netWorker, primarySide, requestQuote, sourceAsset])
+  }, [amount, amountIsValid, currentQuote, destinationAsset, testnet, netWorker, primarySide, requestQuote, sourceAsset])
 
   return { quote: currentQuote, status }
 }

@@ -2,7 +2,7 @@ import { Horizon, Operation, Signer, Transaction } from "@stellar/stellar-sdk"
 import { type OptimisticUpdate } from "../../lib/optimistic-updates"
 
 function addSigner(
-  horizonURL: string,
+  testnet: boolean,
   operation: Operation.SetOptions,
   signer: Signer.Ed25519PublicKey,
   transaction: Transaction
@@ -25,14 +25,14 @@ function addSigner(
       }
     },
     effectsAccountID: operation.source || transaction.source,
-    horizonURL,
+    testnet,
     title: `Add signer ${signer.ed25519PublicKey} (weight ${signer.weight})`,
     transactionHash: transaction.hash().toString("hex")
   }
 }
 
 function removeSigner(
-  horizonURL: string,
+  testnet: boolean,
   operation: Operation.SetOptions,
   signer: Signer.Ed25519PublicKey,
   transaction: Transaction
@@ -47,14 +47,14 @@ function removeSigner(
       }
     },
     effectsAccountID: operation.source || transaction.source,
-    horizonURL,
+    testnet,
     title: `Remove signer ${signer.ed25519PublicKey}`,
     transactionHash: transaction.hash().toString("hex")
   }
 }
 
 function setMasterWeight(
-  horizonURL: string,
+  testnet: boolean,
   operation: Operation.SetOptions,
   masterWeight: number,
   transaction: Transaction
@@ -75,14 +75,14 @@ function setMasterWeight(
       }
     },
     effectsAccountID: accountID,
-    horizonURL,
+    testnet,
     title: `Set master key weight: ${operation.masterWeight}`,
     transactionHash: transaction.hash().toString("hex")
   }
 }
 
 function setThresholds(
-  horizonURL: string,
+  testnet: boolean,
   operation: Operation.SetOptions,
   transaction: Transaction
 ): OptimisticUpdate<Horizon.AccountResponse> {
@@ -105,14 +105,14 @@ function setThresholds(
       }
     },
     effectsAccountID: operation.source || transaction.source,
-    horizonURL,
+    testnet,
     title: `Set thresholds: ${operation.lowThreshold}/${operation.medThreshold}/${operation.highThreshold}`,
     transactionHash: transaction.hash().toString("hex")
   }
 }
 
 function setAccountOptions(
-  horizonURL: string,
+  testnet: boolean,
   operation: Operation.SetOptions,
   transaction: Transaction
 ): OptimisticUpdate<Horizon.AccountResponse>[] {
@@ -120,19 +120,19 @@ function setAccountOptions(
   const { signer } = operation
 
   if (signer && "ed25519PublicKey" in signer && typeof signer.weight === "number" && signer.weight > 0) {
-    updates.push(addSigner(horizonURL, operation, signer, transaction))
+    updates.push(addSigner(testnet, operation, signer, transaction))
   } else if (signer && "ed25519PublicKey" in signer && typeof signer.weight === "number" && signer.weight === 0) {
-    updates.push(removeSigner(horizonURL, operation, signer, transaction))
+    updates.push(removeSigner(testnet, operation, signer, transaction))
   } else if (
     operation.lowThreshold !== undefined ||
     operation.medThreshold !== undefined ||
     operation.highThreshold !== undefined
   ) {
-    updates.push(setThresholds(horizonURL, operation, transaction))
+    updates.push(setThresholds(testnet, operation, transaction))
   }
 
   if (operation.masterWeight !== undefined) {
-    updates.push(setMasterWeight(horizonURL, operation, operation.masterWeight, transaction))
+    updates.push(setMasterWeight(testnet, operation, operation.masterWeight, transaction))
   }
 
   return updates

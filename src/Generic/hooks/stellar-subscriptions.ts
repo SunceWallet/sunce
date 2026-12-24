@@ -44,7 +44,7 @@ async function withExactPaymentSummary(
   tx: Horizon.HorizonApi.TransactionResponse,
   options: {
     accountID: string
-    horizonURLs: string[]
+    testnet: boolean
     netWorker: ReturnType<typeof useNetWorker>
     network: Networks
   }
@@ -54,7 +54,7 @@ async function withExactPaymentSummary(
 
   try {
     const operationSummary = getPaymentSummary(options.accountID, decodedTx.decodedTx)
-    const effects = await options.netWorker.fetchTransactionEffects(options.horizonURLs, (tx as any).hash)
+    const effects = await options.netWorker.fetchTransactionEffects(options.testnet, (tx as any).hash)
     const exactPaymentSummary = getPaymentSummaryFromEffects(options.accountID, effects, operationSummary)
 
     return exactPaymentSummary.length > 0 ? { ...decodedTx, exactPaymentSummary } : decodedTx
@@ -69,6 +69,7 @@ function useDataSubscriptions<DataT, UpdateT>(
 ): DataT[] {
   const unfinishedFetches: Promise<DataT>[] = []
   const [, setRefreshCounter] = useDebouncedState(0, 100)
+  const mainnetServers = useHorizonURLs(false)
 
   const currentDataSets = mapSuspendables(items, item => item.get())
 
@@ -99,7 +100,8 @@ function useDataSubscriptions<DataT, UpdateT>(
       // Don't unsubscribe to prevent missing updates (related to #1088)
       // subscriptions.forEach(subscription => unsubscribe(subscription))
     }
-  }, [reducer, items, setRefreshCounter])
+    // Changing the servers ends all subscriptions
+  }, [reducer, items, mainnetServers, setRefreshCounter])
 
   return currentDataSets as DataT[]
 }
@@ -120,13 +122,12 @@ function applyAccountDataUpdate(prev: AccountData, next: AccountData): AccountDa
 }
 
 export function useLiveAccountDataSet(accountIDs: string[], testnet: boolean): AccountData[] {
-  const horizonURLs = useHorizonURLs(testnet)
   const netWorker = useNetWorker()
 
   const items = React.useMemo(
     () =>
       accountIDs.map(accountID => {
-        const selector = [horizonURLs, accountID] as const
+        const selector = [testnet, accountID] as const
         const prepare = (account: Horizon.AccountResponse | null) => {
           return account
             ? {
@@ -143,7 +144,7 @@ export function useLiveAccountDataSet(accountIDs: string[], testnet: boolean): A
           get() {
             return (
               accountDataCache.get(selector) ||
-              accountDataCache.suspend(selector, () => netWorker.fetchAccountData(horizonURLs, accountID).then(prepare))
+              accountDataCache.suspend(selector, () => netWorker.fetchAccountData(testnet, accountID).then(prepare))
             )
           },
           set(updated: AccountData) {
@@ -151,12 +152,12 @@ export function useLiveAccountDataSet(accountIDs: string[], testnet: boolean): A
           },
           observe() {
             return accountDataCache.observe(selector, () =>
-              netWorker.subscribeToAccount(horizonURLs, accountID).map(prepare)
+              netWorker.subscribeToAccount(testnet, accountID).map(prepare)
             )
           }
         }
       }),
-    [accountIDs, horizonURLs, netWorker]
+    [accountIDs, netWorker, testnet]
   )
 
   return useDataSubscriptions(applyAccountDataUpdate, items)
@@ -172,18 +173,17 @@ function applyAccountOffersUpdate(prev: OfferHistory, next: Horizon.ServerApi.Of
 }
 
 export function useLiveAccountOffers(accountID: string, testnet: boolean): OfferHistory {
-  const horizonURLs = useHorizonURLs(testnet)
   const netWorker = useNetWorker()
 
   const { get, set, observe } = React.useMemo(() => {
-    const selector = [horizonURLs, accountID] as const
+    const selector = [testnet, accountID] as const
     const limit = 10
     return {
       get() {
         return (
           accountOpenOrdersCache.get(selector) ||
           accountOpenOrdersCache.suspend(selector, async () => {
-            const page = await netWorker.fetchAccountOpenOrders(horizonURLs, accountID, { limit, order: "desc" })
+            const page = await netWorker.fetchAccountOpenOrders(testnet, accountID, { limit, order: "desc" })
             const offers = page._embedded.records
             return {
               olderOffersAvailable: offers.length === limit,
@@ -198,36 +198,35 @@ export function useLiveAccountOffers(accountID: string, testnet: boolean): Offer
         accountOpenOrdersCache.set(selector, { ...updated, olderOffersAvailable })
       },
       observe() {
-        return netWorker.subscribeToOpenOrders(horizonURLs, accountID)
+        return netWorker.subscribeToOpenOrders(testnet, accountID)
       }
     }
-  }, [accountID, horizonURLs, netWorker])
+  }, [accountID, netWorker, testnet])
 
   return useDataSubscription(applyAccountOffersUpdate, get, set, observe)
 }
 
 export function useOlderOffers(accountID: string, testnet: boolean) {
   const forceRerender = useForceRerender()
-  const horizonURLs = useHorizonURLs(testnet)
   const netWorker = useNetWorker()
 
   const fetchMoreOffers = React.useCallback(
     async function fetchMoreOffers() {
       let fetched: CollectionPage<Horizon.ServerApi.OfferRecord>
 
-      const selector = [horizonURLs, accountID] as const
+      const selector = [testnet, accountID] as const
       const history = accountOpenOrdersCache.get(selector)
 
       const limit = 10
       const prevOffers = history?.offers || []
 
       fetched = await (prevOffers.length > 0
-        ? netWorker.fetchAccountOpenOrders(horizonURLs, accountID, {
+        ? netWorker.fetchAccountOpenOrders(testnet, accountID, {
             cursor: prevOffers[prevOffers.length - 1].paging_token,
             limit,
             order: "desc"
           })
-        : netWorker.fetchAccountOpenOrders(horizonURLs, accountID, {
+        : netWorker.fetchAccountOpenOrders(testnet, accountID, {
             limit,
             order: "desc"
           }))
@@ -247,7 +246,7 @@ export function useOlderOffers(accountID: string, testnet: boolean) {
       // hacky…
       forceRerender()
     },
-    [accountID, forceRerender, horizonURLs, netWorker]
+    [accountID, forceRerender, netWorker, testnet]
   )
 
   return fetchMoreOffers
@@ -257,19 +256,18 @@ type EffectHandler = (account: Account, effect: Horizon.ServerApi.EffectRecord) 
 
 export function useLiveAccountEffects(accounts: Account[], handler: EffectHandler) {
   const netWorker = useNetWorker()
-  const mainnetHorizonURLs = useHorizonURLs(false)
-  const testnetHorizonURLs = useHorizonURLs(true)
+  const mainnetServers = useHorizonURLs(false)
 
   React.useEffect(() => {
     const subscriptions = accounts.map(account => {
-      const horizonURLs = account.testnet ? testnetHorizonURLs : mainnetHorizonURLs
-      const observable = netWorker.subscribeToAccountEffects(horizonURLs, account.accountID)
+      const observable = netWorker.subscribeToAccountEffects(account.testnet, account.accountID)
       const subscription = observable.subscribe(effect => effect && handler(account, effect))
       return subscription
     })
 
     return () => subscriptions.forEach(subscription => subscription.unsubscribe())
-  }, [accounts, handler, mainnetHorizonURLs, netWorker, testnetHorizonURLs])
+    // Changing the servers ends all subscriptions
+  }, [accounts, handler, mainnetServers, netWorker])
 }
 
 function applyOrderbookUpdate(prev: FixedOrderbookRecord, next: FixedOrderbookRecord) {
@@ -278,17 +276,16 @@ function applyOrderbookUpdate(prev: FixedOrderbookRecord, next: FixedOrderbookRe
 }
 
 export function useLiveOrderbook(selling: Asset, buying: Asset, testnet: boolean): FixedOrderbookRecord {
-  const horizonURLs = useHorizonURLs(testnet)
   const netWorker = useNetWorker()
 
   const { get, set, observe } = React.useMemo(() => {
-    const selector = [horizonURLs, selling, buying] as const
+    const selector = [testnet, selling, buying] as const
     return {
       get() {
         return (
           orderbookCache.get(selector) ||
           orderbookCache.suspend(selector, () =>
-            netWorker.fetchOrderbookRecord(horizonURLs, stringifyAsset(selling), stringifyAsset(buying))
+            netWorker.fetchOrderbookRecord(testnet, stringifyAsset(selling), stringifyAsset(buying))
           )
         )
       },
@@ -296,11 +293,11 @@ export function useLiveOrderbook(selling: Asset, buying: Asset, testnet: boolean
         orderbookCache.set(selector, updated)
       },
       observe() {
-        return netWorker.subscribeToOrderbook(horizonURLs, stringifyAsset(selling), stringifyAsset(buying))
+        return netWorker.subscribeToOrderbook(testnet, stringifyAsset(selling), stringifyAsset(buying))
       }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [stringifyAsset(buying), horizonURLs, netWorker, stringifyAsset(selling)])
+  }, [stringifyAsset(buying), netWorker, stringifyAsset(selling), testnet])
 
   return useDataSubscription(applyOrderbookUpdate, get, set, observe)
 }
@@ -319,19 +316,18 @@ function applyAccountTransactionsUpdate(prev: TransactionHistory, update: Decode
 }
 
 export function useLiveRecentTransactions(accountID: string, testnet: boolean): TransactionHistory {
-  const horizonURLs = useHorizonURLs(testnet)
   const netWorker = useNetWorker()
   const network = testnet ? Networks.TESTNET : Networks.PUBLIC
 
   const { get, set, observe } = React.useMemo(() => {
     const limit = 15
-    const selector = [horizonURLs, accountID] as const
+    const selector = [testnet, accountID] as const
     return {
       get() {
         return (
           accountTransactionsCache.get(selector) ||
           accountTransactionsCache.suspend(selector, async () => {
-            const page = await netWorker.fetchAccountTransactions(horizonURLs, accountID, {
+            const page = await netWorker.fetchAccountTransactions(testnet, accountID, {
               emptyOn404: true,
               limit,
               order: "desc"
@@ -339,10 +335,9 @@ export function useLiveRecentTransactions(accountID: string, testnet: boolean): 
 
             const transactions = page._embedded.records
             return {
-              // not an accurate science right now…
-              olderTransactionsAvailable: transactions.length === limit,
+              olderTransactionsAvailable: !page.endOfHistory,
               transactions: await Promise.all(
-                transactions.map(tx => withExactPaymentSummary(tx, { accountID, horizonURLs, netWorker, network }))
+                transactions.map(tx => withExactPaymentSummary(tx, { accountID, testnet, netWorker, network }))
               )
             }
           })
@@ -352,35 +347,33 @@ export function useLiveRecentTransactions(accountID: string, testnet: boolean): 
         accountTransactionsCache.set(selector, updated)
       },
       observe() {
-        return netWorker.subscribeToAccountTransactions(horizonURLs, accountID).pipe(
+        return netWorker.subscribeToAccountTransactions(testnet, accountID).pipe(
           flatMap(async function*(tx): AsyncIterableIterator<DecodedTransactionResponse> {
-            yield await withExactPaymentSummary(tx, { accountID, horizonURLs, netWorker, network })
+            yield await withExactPaymentSummary(tx, { accountID, testnet, netWorker, network })
           })
         )
       }
     }
-  }, [accountID, horizonURLs, netWorker, network])
+  }, [accountID, netWorker, network, testnet])
 
   return useDataSubscription(applyAccountTransactionsUpdate, get, set, observe)
 }
 
 export function useOlderTransactions(accountID: string, testnet: boolean) {
   const forceRerender = useForceRerender()
-  const horizonURLs = useHorizonURLs(testnet)
   const netWorker = useNetWorker()
   const network = testnet ? Networks.TESTNET : Networks.PUBLIC
 
   const fetchMoreTransactions = React.useCallback(
     async function fetchMoreTransactions(): Promise<Page<DecodedTransactionResponse>> {
-      const selector = [horizonURLs, accountID] as const
+      const selector = [testnet, accountID] as const
       const history = accountTransactionsCache.get(selector)
 
       const limit = 15
       const prevTransactions = history?.transactions || []
 
-      const fetched = await netWorker.fetchAccountTransactions(horizonURLs, accountID, {
+      const fetched = await netWorker.fetchAccountTransactions(testnet, accountID, {
         emptyOn404: true,
-        emptyOn410: true,
         cursor: prevTransactions[prevTransactions.length - 1]?.paging_token,
         limit,
         order: "desc"
@@ -390,11 +383,10 @@ export function useOlderTransactions(accountID: string, testnet: boolean) {
       const transactions = await Promise.all(
         fetchedTransactions
           .filter(record => !prevTransactions.some(prevTx => txsMatch(prevTx, record)))
-          .map(tx => withExactPaymentSummary(tx, { accountID, horizonURLs, netWorker, network }))
+          .map(tx => withExactPaymentSummary(tx, { accountID, testnet, netWorker, network }))
       )
 
-      // not an accurate science right now…
-      const olderTransactionsAvailable = fetchedTransactions.length === limit
+      const olderTransactionsAvailable = !fetched.endOfHistory
       // New transactions may have arrived in the meantime
       const latestTransactions = accountTransactionsCache.get(selector)?.transactions || prevTransactions
 
@@ -408,7 +400,7 @@ export function useOlderTransactions(accountID: string, testnet: boolean) {
       forceRerender()
       return { items: transactions, moreAvailable: olderTransactionsAvailable }
     },
-    [accountID, forceRerender, horizonURLs, netWorker, network]
+    [accountID, forceRerender, netWorker, network, testnet]
   )
 
   return fetchMoreTransactions

@@ -15,34 +15,12 @@ interface Props {
 }
 
 interface ContextType {
-  isSelectionPending: boolean
-  pendingSelection: Promise<any>
   pubnetHorizonURLs: string[]
   testnetHorizonURLs: string[]
 }
 
-const initialHorizonSelection: Promise<[string[], string[]]> = (async () => {
-  const { netWorker } = await workers
-
-  const pubnetHorizonURLs: string[] = Array.from(
-    new Set(
-      await Promise.all([
-        defaultMainnetHorizonURLs[0],
-        netWorker.checkHorizonOrFailover(defaultMainnetHorizonURLs[1], defaultMainnetHorizonURLs[0]),
-        netWorker.checkHorizonOrFailover(defaultMainnetHorizonURLs[2], defaultMainnetHorizonURLs[0])
-      ])
-    )
-  )
-
-  return [pubnetHorizonURLs, defaultTestnetHorizonURLs]
-})()
-
-initialHorizonSelection.catch(trackError)
-
 const initialValues: ContextType = {
-  isSelectionPending: true,
-  pendingSelection: initialHorizonSelection,
-  pubnetHorizonURLs: [defaultMainnetHorizonURLs[0]],
+  pubnetHorizonURLs: defaultMainnetHorizonURLs,
   testnetHorizonURLs: defaultTestnetHorizonURLs
 }
 
@@ -53,20 +31,21 @@ function arraysEqual(a: string[], b: string[]) {
 }
 
 function createMainnetHorizonURLs(
-  baseURLs: string[],
   customURL: string | undefined,
   onlyCustomMainnetHorizon: boolean,
   useCustomMainnetHorizon: boolean
 ) {
   if (!useCustomMainnetHorizon || !customURL) {
-    return baseURLs
+    return defaultMainnetHorizonURLs
   }
 
   try {
     const normalizedCustomURL = normalizeHorizonServerURL(customURL)
-    return onlyCustomMainnetHorizon ? [normalizedCustomURL] : prependCustomHorizonServer(baseURLs, normalizedCustomURL)
+    return onlyCustomMainnetHorizon
+      ? [normalizedCustomURL]
+      : prependCustomHorizonServer(defaultMainnetHorizonURLs, normalizedCustomURL)
   } catch (error) {
-    return baseURLs
+    return defaultMainnetHorizonURLs
   }
 }
 
@@ -74,55 +53,43 @@ export function StellarProvider(props: Props) {
   const settings = React.useContext(SettingsContext)
   const [contextValue, setContextValue] = React.useState<ContextType>(initialValues)
   const resetNetworkCaches = useNetworkCacheReset()
-  const previousURLs = React.useRef({
-    pubnet: initialValues.pubnetHorizonURLs,
-    testnet: initialValues.testnetHorizonURLs
-  })
+  const configuredURLs = React.useRef<string[] | undefined>()
 
   React.useEffect(() => {
-    let cancelled = false
+    // Until then we don't know if the user allows only their own server. The worker's requests wait for `configureHorizon`
+    if (!settings.initialized) {
+      return
+    }
 
-    const init = async () => {
+    const previousURLs = configuredURLs.current
+    const pubnetHorizonURLs = createMainnetHorizonURLs(
+      settings.customMainnetHorizonURL,
+      settings.onlyCustomMainnetHorizon,
+      settings.useCustomMainnetHorizon
+    )
+
+    if (previousURLs && arraysEqual(previousURLs, pubnetHorizonURLs)) {
+      return
+    }
+    configuredURLs.current = pubnetHorizonURLs
+
+    const configure = async () => {
       const { netWorker } = await workers
+      await netWorker.configureHorizon({ mainnet: pubnetHorizonURLs, testnet: defaultTestnetHorizonURLs })
 
-      const [basePubnetHorizonURLs, testnetHorizonURLs] = await initialHorizonSelection
-      const pubnetHorizonURLs = createMainnetHorizonURLs(
-        basePubnetHorizonURLs,
-        settings.customMainnetHorizonURL,
-        settings.onlyCustomMainnetHorizon,
-        settings.useCustomMainnetHorizon
-      )
-
-      if (!cancelled) {
-        setContextValue({
-          isSelectionPending: false,
-          pendingSelection: initialHorizonSelection,
-          pubnetHorizonURLs,
-          testnetHorizonURLs
-        })
-
-        const didChange =
-          !arraysEqual(previousURLs.current.pubnet, pubnetHorizonURLs) ||
-          !arraysEqual(previousURLs.current.testnet, testnetHorizonURLs)
-
-        if (didChange) {
-          previousURLs.current = { pubnet: pubnetHorizonURLs, testnet: testnetHorizonURLs }
-          await netWorker.resetAllSubscriptions()
-          resetNetworkCaches()
-        }
+      if (previousURLs) {
+        await netWorker.resetAllSubscriptions()
+        resetNetworkCaches()
       }
+      // Only now, as this makes the hooks subscribe again
+      setContextValue({ pubnetHorizonURLs, testnetHorizonURLs: defaultTestnetHorizonURLs })
     }
 
-    if (navigator.onLine !== false) {
-      init().catch(trackError)
-    }
-
-    return () => {
-      cancelled = true
-    }
+    configure().catch(trackError)
   }, [
     resetNetworkCaches,
     settings.customMainnetHorizonURL,
+    settings.initialized,
     settings.onlyCustomMainnetHorizon,
     settings.useCustomMainnetHorizon
   ])

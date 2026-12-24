@@ -34,11 +34,10 @@ const services: ThirdPartySecurityService[] = [
   }
 ]
 
-export async function isThirdPartyProtected(horizon: Horizon.Server, accountPubKey: string) {
+export async function isThirdPartyProtected(testnet: boolean, accountPubKey: string) {
   const { netWorker } = await workers
-  const horizonURL = horizon.serverURL.toString()
 
-  const account = await netWorker.fetchAccountData(horizonURL, accountPubKey, undefined, true)
+  const account = await netWorker.fetchAccountData(testnet, accountPubKey, undefined, true)
   const signerKeys = (account?.signers || []).map(signer => signer.key)
 
   const enabledService = services.find(service => signerKeys.includes(service.publicKey))

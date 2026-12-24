@@ -5,7 +5,7 @@ import { Horizon } from "@stellar/stellar-sdk"
 export interface OptimisticUpdate<T> {
   apply(base: T): T
   effectsAccountID: string
-  horizonURL: string
+  testnet: boolean
   title: string
   transactionHash: string
 }
@@ -13,13 +13,13 @@ export interface OptimisticUpdate<T> {
 export type OptimisticAccountUpdate = OptimisticUpdate<Horizon.AccountResponse & { home_domain?: string }>
 export type OptimisticOfferUpdate = OptimisticUpdate<Horizon.ServerApi.OfferRecord[]>
 
-const createAccountCacheKeyByFilter = (horizonURL: string, accountID: string) => `${horizonURL}/accounts/${accountID}`
+const createAccountCacheKeyByFilter = (testnet: boolean, accountID: string) => `${testnet}/accounts/${accountID}`
 const createAccountCacheKey = (update: OptimisticAccountUpdate) =>
-  createAccountCacheKeyByFilter(update.horizonURL, update.effectsAccountID)
+  createAccountCacheKeyByFilter(update.testnet, update.effectsAccountID)
 
 const createOfferCacheKeyByFilter = createAccountCacheKeyByFilter
 const createOfferCacheKey = (update: OptimisticOfferUpdate) =>
-  createOfferCacheKeyByFilter(update.horizonURL, update.effectsAccountID)
+  createOfferCacheKeyByFilter(update.testnet, update.effectsAccountID)
 
 function OptimisticUpdateCache<Update extends OptimisticUpdate<any>, FilterArgs extends any[]>(
   createCacheKey: (update: Update) => string,
@@ -45,12 +45,12 @@ function OptimisticUpdateCache<Update extends OptimisticUpdate<any>, FilterArgs 
     observe() {
       return Observable.from(subject)
     },
-    removeStaleUpdates(horizonURL: string, latestTransactionHashs: string[]) {
+    removeStaleUpdates(testnet: boolean, latestTransactionHashs: string[]) {
       for (const selector of updates.keys()) {
         const prevOptimisticUpdates = updates.get(selector)!
         const nextOptimisticUpdates = prevOptimisticUpdates.filter(
           optUpdate =>
-            !(optUpdate.horizonURL === horizonURL && latestTransactionHashs.indexOf(optUpdate.transactionHash) > -1)
+            !(optUpdate.testnet === testnet && latestTransactionHashs.indexOf(optUpdate.transactionHash) > -1)
         )
 
         if (nextOptimisticUpdates.length !== prevOptimisticUpdates.length) {

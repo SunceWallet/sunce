@@ -214,7 +214,10 @@ test.describe("fake servers", () => {
     const page = await startApp()
     const url = `${servers.sdf}/accounts/${alice.publicKey()}`
     expect(await request(page, url)).toMatchObject({ status: 200 })
-    const countRequests = () => horizon.requests.filter(({ server }) => server === "sdf").length
+    // The app makes requests of its own
+    const isOwn = ({ path, server }: { path: string; server: string }) =>
+      server === "sdf" && path === `/accounts/${alice.publicKey()}`
+    const countRequests = () => horizon.requests.filter(isOwn).length
 
     const before = countRequests()
     horizon.setMode("sdf", "down")

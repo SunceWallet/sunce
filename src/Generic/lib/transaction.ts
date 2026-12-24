@@ -102,7 +102,6 @@ function selectTransactionTimeout(accountData: Pick<ServerApi.AccountRecord, "si
 interface TxBlueprint {
   accountData: Pick<ServerApi.AccountRecord, "id" | "signers">
   horizon?: Server
-  horizonURL?: string
   memo?: Memo | null
   minTransactionFee?: number
   walletAccount: Account
@@ -112,16 +111,13 @@ export async function createTransaction(operations: xdr.Operation<any>[], option
   const { walletAccount } = options
   const { netWorker } = await workers
 
-  const horizonURL = options.horizonURL || options.horizon?.serverURL.toString()
-  if (!horizonURL) fail("Missing horizon URL for transaction creation")
-
   const timeout = selectTransactionTimeout(options.accountData)
 
   const [accountMetadata, timebounds] = await Promise.all([
-    applyTimeout(netWorker.fetchAccountData(horizonURL, walletAccount.accountID, 10, true), 10000, () =>
+    applyTimeout(netWorker.fetchAccountData(walletAccount.testnet, walletAccount.accountID, 10, true), 10000, () =>
       fail(`Fetching source account data timed out`)
     ),
-    applyTimeout(netWorker.fetchTimebounds(horizonURL, timeout), 10000, () =>
+    applyTimeout(netWorker.fetchTimebounds(walletAccount.testnet, timeout), 10000, () =>
       fail(`Syncing time bounds with horizon timed out`)
     )
   ] as const)
@@ -218,9 +214,8 @@ export async function signTransaction(transaction: Transaction, walletAccount: A
   return signedTransaction
 }
 
-export async function requiresRemoteSignatures(horizon: Server, transaction: Transaction, walletPublicKey: string) {
+export async function requiresRemoteSignatures(testnet: boolean, transaction: Transaction, walletPublicKey: string) {
   const { netWorker } = await workers
-  const horizonURL = horizon.serverURL.toString()
   const sources = getAllSources(transaction)
 
   if (sources.length > 1) {
@@ -229,7 +224,7 @@ export async function requiresRemoteSignatures(horizon: Server, transaction: Tra
 
   const accounts = await Promise.all(
     sources.map(async sourcePublicKey => {
-      const account = await netWorker.fetchAccountData(horizonURL, sourcePublicKey, undefined, true)
+      const account = await netWorker.fetchAccountData(testnet, sourcePublicKey, undefined, true)
       if (!account) {
         throw Error(`Could not fetch account metadata from horizon server: ${sourcePublicKey}`)
       }

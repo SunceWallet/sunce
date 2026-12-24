@@ -4,7 +4,7 @@ import { balancelineToAsset, getLiquidityPoolIdFromAsset, stringifyAssetToReadab
 import { type OptimisticAccountUpdate } from "../../lib/optimistic-updates"
 
 function addTrustline(
-  horizonURL: string,
+  testnet: boolean,
   operation: Operation.ChangeTrust,
   transaction: Transaction
 ): OptimisticAccountUpdate {
@@ -59,14 +59,14 @@ function addTrustline(
       }
     },
     effectsAccountID: operation.source || transaction.source,
-    horizonURL,
+    testnet,
     title: `Remove trustline for ${stringifyAssetToReadableString(operation.line)}`,
     transactionHash: transaction.hash().toString("hex")
   }
 }
 
 function removeTrustline(
-  horizonURL: string,
+  testnet: boolean,
   operation: Operation.ChangeTrust,
   transaction: Transaction
 ): OptimisticAccountUpdate {
@@ -94,20 +94,20 @@ function removeTrustline(
       }
     },
     effectsAccountID: operation.source || transaction.source,
-    horizonURL,
+    testnet,
     title: `Remove trustline for ${stringifyAssetToReadableString(operation.line)}`,
     transactionHash: transaction.hash().toString("hex")
   }
 }
 
 function changeTrust(
-  horizonURL: string,
+  testnet: boolean,
   operation: Operation.ChangeTrust,
   transaction: Transaction
 ): OptimisticAccountUpdate[] {
   return BigNumber(operation.limit).eq(0)
-    ? [removeTrustline(horizonURL, operation, transaction)]
-    : [addTrustline(horizonURL, operation, transaction)]
+    ? [removeTrustline(testnet, operation, transaction)]
+    : [addTrustline(testnet, operation, transaction)]
 }
 
 export default changeTrust
