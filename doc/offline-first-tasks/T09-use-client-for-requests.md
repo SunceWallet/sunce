@@ -18,6 +18,7 @@ Every Horizon request made by the net worker fails over between servers, and an 
 - `src/Workers/net-worker/stellar-network.ts`, `src/Workers/net-worker/optimistic-updates/*`, `src/Workers/lib/optimistic-updates.ts`
 - `src/App/contexts/stellar.tsx`, `src/Generic/hooks/stellar.ts`, `src/Generic/hooks/stellar-subscriptions.ts`, `src/Generic/hooks/_caches.ts` (cache keys)
 - callers: `src/Generic/lib/transaction.ts`, `src/Generic/lib/third-party-security.ts`, `src/Transaction/components/TransactionSender.tsx`, `src/Trading/lib/swap.ts`, `src/Trading/components/SwapForm.tsx`, `src/TransferService/hooks/useWithdrawalState.ts`, `src/App/components/DesktopNotifications.tsx`, `src/Account/components/AccountTransactions.tsx`, `src/Account/components/FriendbotButton.tsx`
+- new: `e2e/failover.spec.ts`, `e2e/open-account.perf.spec.ts`
 
 ## Contract
 
@@ -38,7 +39,10 @@ Every Horizon request made by the net worker fails over between servers, and an 
 
 ## Done when
 
-- `npm test` passes, and no direct `fetch` to Horizon is left in `stellar-network.ts` except in `probeHorizonServer`.
-- In the running app: with `horizon.stellar.org` blocked, balances and history load. Started offline, balances appear after the network returns.
-- With an empty cache, opening an account is no slower than `master` before this task. Measure both on the same machine and put the numbers in the PR. Adjust the request limit if needed.
-- With "custom server only", no request goes to another Horizon server, including at startup.
+- [check] `npm run check` passes. `grep -n "fetch(" src/Workers/net-worker/stellar-network.ts` finds only `probeHorizonServer`, and `grep -rn checkHorizonOrFailover src` nothing.
+- [e2e] With `sdf` in each of the modes `down`, `hang` and `{ status: 429 }`: balance and history show, with no error text. The B2 test in `harness.spec.ts` passes without `test.fail()`.
+- [e2e] Started with all servers down, the balance appears within 10 s after they come up.
+- [e2e] With history reaching further back on `sdf` than on `lobstr`, and `sdf` and `stellarx` failing while scrolling: the list never claims to be complete. After they return, the rest loads.
+- [e2e] With "custom server only" and saved settings, no fake default server gets any request in 10 s, including at startup.
+- [e2e] A trustline added while `sdf` fails right after the submission shows up, and stays after the next refresh.
+- [perf] Time from opening an account until its history is shown, with 100 ms latency: the median is at most 10% above the one on `master` before this task, measured on the same machine. Both numbers are in the PR.

@@ -323,7 +323,7 @@ The steps are split into tasks in [offline-first-tasks](offline-first-tasks/READ
 - **B4:** drop the retries for the 60 s poll only. For streamed events they cover servers that are behind, and rotation continues until step 2.
 - **B6:** once the latest effect is read correctly, it is also sent to subscribers at startup. Desktop notifications must ignore it, or every start announces an old payment.
 
-**Check before step 4:** that IndexedDB works and survives a restart in Electron, which loads the app from `file://`, and in the iOS and Android web views, from both the UI and the worker.
+**Check before step 4:** that IndexedDB works and survives a restart in Electron, which loads the app from `file://`, and in the iOS and Android web views, from both the UI and the worker. The phones need a person.
 
 **Testing.** Tests run in Node, so the store needs `fake-indexeddb` as a dev dependency. Unit tests:
 
@@ -332,7 +332,7 @@ The steps are split into tasks in [offline-first-tasks](offline-first-tasks/READ
 - every row of the outcome table in 6.2, and a server that is behind
 - `createTransaction` refusing unconfirmed data
 
-After each step, repeat the four runtime scenarios used here: online, offline start, all requests failing, one server down.
+The four runtime scenarios used here (online, offline start, all requests failing, one server down) become automated tests: Playwright drives the production web build against local fake Horizon servers. A prototype showed that this works without changing the app, including the worker and streams, and it reproduced B1 and B2. `npm test` cannot serve as a gate, because its type check already fails on `master` and its lint step checks no files.
 
 **Separate work.** Independent of this design, and can ship at any time:
 
@@ -366,6 +366,7 @@ Proposed in revision 2, agreed by approving this document:
 6. **Accounts not on screen** update once a minute instead of streaming.
 7. **Testnet data** is not saved.
 8. **After about 13 months away,** an account's saved history restarts instead of showing a gap.
+9. **New dev dependency:** `@playwright/test`, for the automated runtime tests.
 
 ## Sources
 

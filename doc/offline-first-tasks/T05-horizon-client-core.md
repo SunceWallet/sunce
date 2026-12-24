@@ -81,4 +81,12 @@ Follow spec 6.1. Points that are easy to miss:
 
 ## Done when
 
-Unit tests with a fake `fetch` cover: failover for each failure type, 404 returned as is, server order, unhealthy servers being skipped and coming back, a single custom server, waiting for `configure`, and the history rule: all three LOBSTR rows in spec 3.2, and the server with the oldest history being down.
+- [unit] With a fake `fetch` and clock:
+  - failover for a network error, a timeout, 429 and 503, and no failover for 400 and 404
+  - servers are used in the configured order
+  - an unhealthy server is skipped for 30 s, then 60 s, up to 5 min, and is tried when all are unhealthy
+  - a single custom server never leads to a request elsewhere
+  - `request` waits for `configure`
+  - the request limit holds per server
+- [unit] The history rule: all three LOBSTR rows in spec 3.2, for transaction and effect cursors, `HistoryUnavailableError` only if every server answered, and `isEndOfHistory` with the longest-history server down.
+- [check] `git grep -n horizon-client -- src` finds only the new files.

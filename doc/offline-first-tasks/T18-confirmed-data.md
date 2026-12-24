@@ -17,6 +17,7 @@ The app cannot build a transaction from account data that was not checked in the
 - `src/Account/components/AccountActions.tsx`, `AccountContextMenu.tsx` and the submit buttons of dialogs that call `createTransaction`
 - `src/Generic/lib/errors.ts`, `i18n/locales/en/*.json`
 - new: `src/Generic/lib/confirmed-accounts.ts` and its test, `src/Generic/hooks/useAccountStatus.ts`
+- new: `e2e/confirmed-data.spec.ts`
 
 ## Contract
 
@@ -36,7 +37,7 @@ export function useAccountStatus(accountID: string, testnet: boolean): { confirm
 
 ## Do
 
-1. Feed `markChecked` from the worker's `subscribeToAccountChecks` (T15).
+1. Feed `markChecked` from the worker's `subscribeToAccountChecks` (T15). Use the time of arrival in the UI, so all ages come from one clock.
 2. `createTransaction` throws a translated error if `walletAccount.accountID` is not confirmed. This is the one place that enforces the rule.
 3. `createTransaction` takes the signers for the 90 s or 30-day expiry from the account it fetches anyway, not from `options.accountData`.
 4. Disable send, trade, swap, trustline, signer, data entry, order and account merge actions while unconfirmed, and give the reason. Receive and history stay available.
@@ -44,7 +45,8 @@ export function useAccountStatus(accountID: string, testnet: boolean): { confirm
 
 ## Done when
 
-- Unit tests cover the 2 minute limit, resume, and restored ages not confirming anything.
-- Unit test: `createTransaction` refuses an unconfirmed account and uses the fetched signers.
-- In the running app, blocking all requests disables the actions within 2 minutes with a reason. Unblocking enables them.
-- With a working network, no action is noticeably delayed.
+- [unit] Confirmed just before 2 minutes and not at 2 minutes, not after `clearConfirmations`, not from `restoreLastChecked` alone, and separate per network.
+- [unit] `createTransaction` rejects an unconfirmed account before any request, and takes the expiry from the fetched signers when they differ from the ones passed in.
+- [e2e] All servers down, page clock moved on by 2 minutes (`page.clock`): each action listed in "Do" is disabled and has its reason as accessible text. Receive and history work. After the servers return, the actions are enabled within 10 s.
+- [e2e] On a normal start, send is enabled within 1 s after the reply to the account request.
+- [unit] Every new text key exists in `en`.

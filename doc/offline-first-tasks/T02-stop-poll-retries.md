@@ -24,11 +24,9 @@ Keep the retries for streamed updates: they cover servers that are behind.
 
 ## Done when
 
-Unit tests with fake timers show:
-
-- a poll with no change calls `fetchUpdate` once
-- a streamed update with no change retries up to 5 times, and stops at the first change
-- a poll with a change still emits it
+- [unit] With fake timers, a poll with no change calls `fetchUpdate` exactly once.
+- [unit] A streamed update with no change retries exactly 5 times. If the third attempt has the change, it is emitted once and retrying stops.
+- [unit] A streamed `null` update still retries, and a poll with a change emits it.
 
 ## Not here
 

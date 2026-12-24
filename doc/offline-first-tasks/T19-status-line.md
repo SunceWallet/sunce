@@ -17,6 +17,7 @@ The user always sees whether data is current, and how old it is if not.
 - `src/Toasts/components/ConnectionErrorListener.tsx`
 - `i18n/locales/en/*.json`
 - new: `src/Generic/components/DataStatus.tsx`, its story, and a tested pure function that picks the text
+- new: `e2e/data-status.spec.ts`
 
 ## Do
 
@@ -27,5 +28,8 @@ The user always sees whether data is current, and how old it is if not.
 
 ## Done when
 
-- Unit tests cover the text for each state. The story shows all of them.
-- In the running app, blocking and unblocking requests moves through the states without flicker.
+- [unit] The text for each state and for ages of 30 s, 5 min, 3 h and 2 days, and the oldest age for several accounts.
+- [check] `npm run storybook:build` passes with a story for every state.
+- [e2e] A `MutationObserver` records the line while servers go down, the page clock moves on 5 minutes, and servers come back. The recorded texts are exactly the expected sequence, with no state shown twice in a row or for less than 300 ms.
+- [e2e] The line has `role="status"`, and no Horizon error toast appears during the test.
+- [e2e] With nothing cached and all servers down, there is an empty state with a retry button and no spinner after 15 s. The button works once the servers are up.

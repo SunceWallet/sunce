@@ -74,4 +74,8 @@ export function removePendingSubmission(hash: string): void
 
 ## Done when
 
-Unit tests cover every row of the table, both sides of the expiry and sequence limits, no expiry, two checks less than 10 s apart, a full `localStorage`, and all three policies. Tests run in Node, so pass or stub `localStorage`.
+- [unit] One test per row of the outcome table in spec 6.2.
+- [unit] One second and one sequence number on each side of both limits, no expiry, and sequence numbers above 2^53.
+- [unit] `applyCheck`: two "cannot-apply" checks 9 s apart give no outcome, 10 s apart do, and an "open" check in between starts over.
+- [unit] Storage: save, read, remove, broken content, and a full `localStorage` returning `false`.
+- [unit] `newTransactionPolicy`: all three results, another account, and the same account on the other network.

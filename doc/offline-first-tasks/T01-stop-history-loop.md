@@ -2,7 +2,7 @@
 id: T01
 title: Stop the endless history loop
 status: todo
-needs: []
+needs: [T00]
 spec: ["3.1 (B1)", "8 (traps)"]
 meets: [A7 in part]
 ---
@@ -17,6 +17,7 @@ Opening an account whose transactions are mostly filtered out, or whose requests
 - `src/Generic/hooks/stellar-subscriptions.ts`: only `useOlderTransactions`
 - `src/Generic/hooks/util.ts`: only `useForceRerender`
 - new: `src/Generic/lib/fetch-until.ts` and its test
+- new: `e2e/history-loop.spec.ts`
 
 ## Do
 
@@ -28,9 +29,10 @@ Opening an account whose transactions are mostly filtered out, or whose requests
 
 ## Done when
 
-- Unit tests cover: enough items, end of history with too few items, an empty page, and a failed request. Each makes a bounded number of requests.
-- In the running app, an account with under 15 visible transactions sends no repeated history requests over 20 s, both online and with requests blocked.
-- "Load more" still works, and works again after a failure.
+- [unit] The loop: enough items, end of history with too few items, an empty page, and a failed request. Each case asserts the exact number of page requests.
+- [e2e] An account with 5 transactions sends at most 2 history requests in 10 s after opening. The B1 test in `harness.spec.ts` passes without `test.fail()`.
+- [e2e] The same account with all servers in mode `{ status: 500 }`: at most 2 history requests in 10 s.
+- [e2e] With 40 transactions, "load more" adds rows. If that request fails, no row is lost, and a second tap after the server is back adds them.
 
 ## Not here
 

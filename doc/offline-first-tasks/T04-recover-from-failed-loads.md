@@ -2,7 +2,7 @@
 id: T04
 title: Recover from failed loads without a reload
 status: todo
-needs: []
+needs: [T00]
 spec: ["3.1 (B2)", "6.1 (errors are never remembered)", "6.8"]
 meets: [A2 in part, A4 in part]
 ---
@@ -17,6 +17,7 @@ A failed request no longer breaks a card or screen until the app is reloaded.
 - `src/Generic/components/ErrorBoundaries.tsx`
 - `i18n/locales/en/generic.json`
 - new: `src/Generic/lib/retry-delay.ts`, tests for it and for `createCache`
+- new: `e2e/recovery.spec.ts`
 
 ## Contract
 
@@ -38,6 +39,8 @@ export function isLoadError(error: unknown): boolean
 
 ## Done when
 
-- Unit tests cover error expiry and `retryDelay`.
-- In the running app, start with all Horizon requests blocked, then unblock them: the account card recovers by itself.
-- With requests blocked, each failing item makes at most one attempt per delay. No render loop.
+- [unit] `retryDelay` stays within its limits for attempts 0 to 10. A stored error is thrown before 1 s and fetched again after it. `isLoadError` is false for an ordinary `Error`.
+- [e2e] Started with all servers down: the card shows an error. After they come up, the balance appears within 10 s, without a reload.
+- [e2e] The same, but the retry is triggered at once by the `online` event, by an `app:resume` message, and by the "Retry" button. One test each.
+- [e2e] While all servers are down for 10 s, each failing item makes at most 5 attempts.
+- [unit] The boundary's rule for automatic retries is a pure function: yes for load errors, no for ordinary errors.

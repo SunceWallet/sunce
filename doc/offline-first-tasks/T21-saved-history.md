@@ -17,6 +17,7 @@ Transaction history comes from the store first. Only missing transactions are do
 - `src/Generic/hooks/useFilteredTransactions.ts`
 - `src/Workers/net-worker/stellar-network.ts`: `subscribeToAccountTransactions`, `fetchTransactionEffects`
 - `src/Workers/net-worker.ts`
+- new: `e2e/saved-history.spec.ts`
 
 ## Do
 
@@ -30,8 +31,10 @@ Transaction history comes from the store first. Only missing transactions are do
 
 ## Done when
 
-- In the running app, opening an account a second time, also after a restart, downloads no transaction again except where pages overlap.
-- Offline, all history loaded before can be scrolled, including path payment amounts.
-- With the app closed during more than 50 new transactions, the list has no hole afterwards. Compare the hashes with Horizon.
-- With only LOBSTR reachable, scrolling back never marks the history as complete. After SDF returns, it continues.
-- Testnet history works as before and leaves nothing in the database.
+- [e2e] After a restart and opening the same account again, `requests` holds no history page that contains only saved transactions, and no repeated effects request.
+- [e2e] Offline after a restart, all 120 transactions loaded before can be scrolled, and a path payment shows its exact amount.
+- [e2e] 130 transactions added while the app is closed: afterwards the hashes in `sunce-cache` equal the fake server's list, in order. The same if `sdf` fails after the first page.
+- [e2e] With only `lobstr` up, scrolling back does not mark the history as complete, and nothing before its cut-off is skipped. After `sdf` returns, scrolling reaches the first transaction.
+- [e2e] If effects of a path payment fail to load, the estimate shows, and the exact amount after the next opening.
+- [e2e] Testnet history scrolls as before, and `sunce-cache` has no record of it.
+- [e2e] With IndexedDB removed from the browser context, history still works.

@@ -17,6 +17,7 @@ On start, balances and orders appear from disk, before the worker or network res
 
 - `src/Generic/hooks/_caches.ts`, `src/Generic/hooks/stellar-subscriptions.ts`, `src/Generic/hooks/workers.ts`
 - `src/App/contexts/accounts.tsx`
+- new: `e2e/cached-start.spec.ts`
 
 ## Do
 
@@ -28,7 +29,9 @@ On start, balances and orders appear from disk, before the worker or network res
 
 ## Done when
 
-- In the running app with saved data, balances appear within 100 ms of the account names. Measure it and put the numbers in the PR.
-- Offline: balances and orders show with their age, send and trade are disabled, and nothing spins forever.
-- Going online refreshes them without a restart.
-- A first start with an empty database works as before. So do testnet accounts.
+- [e2e] Restarted with saved data while Horizon is in mode `hang` **and** the worker's script is held back by the test: balances still show. This proves that neither is needed.
+- [perf] In the same setup, the median time between account name and balance is at most 100 ms.
+- [e2e] Restarted with all servers down: balances and orders show with their age, send and trade are disabled, and no spinner is left after 15 s. After the servers return, the new balance shows without a reload.
+- [e2e] If the network answers before the snapshot is read, the network's value stays.
+- [e2e] First start with an empty database, a start with a broken one, and a testnet account all show balances from the network.
+- [e2e] A custom server in the settings does not remove saved balances at startup.

@@ -16,7 +16,7 @@ A tested IndexedDB module for the UI and the worker. Nothing uses it yet.
 - new: `src/Generic/lib/cache-db.ts` and its test
 - `package.json`, `package-lock.json`: add `idb`, and `fake-indexeddb` as a dev dependency
 
-This is the only task that adds dependencies.
+T00 adds the only other new dependency.
 
 ## Contract
 
@@ -73,4 +73,7 @@ export function deleteAccountData(accountID: string): Promise<void> // everythin
 
 ## Done when
 
-Unit tests with `fake-indexeddb` cover: order across tokens of different length, range, paging with `before`, an older ledger being ignored, an aborted write leaving nothing behind, deleting one of two accounts, and IndexedDB being unavailable.
+- [unit] With `fake-indexeddb`: order across tokens of different length, range, paging with `before`, an older ledger being ignored, `endReached`, effects added later, and deleting one of two accounts.
+- [unit] An aborted `saveTransactions` rejects and leaves range and records unchanged.
+- [unit] With IndexedDB missing, and with it failing on open: snapshot functions resolve, history writes reject.
+- [unit] A second connection with a higher version can open while the first is in use.

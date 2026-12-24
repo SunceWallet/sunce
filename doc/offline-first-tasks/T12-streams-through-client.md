@@ -16,6 +16,7 @@ Live updates continue when their server dies.
 - `src/Workers/lib/event-source.ts`, `src/Workers/lib/subscription.ts`
 - `src/Workers/net-worker/stellar-network.ts`: only the effects and order book subscriptions
 - new: `src/Workers/lib/event-source.test.ts`
+- new: `e2e/streams.spec.ts`
 
 ## Do
 
@@ -26,5 +27,7 @@ Live updates continue when their server dies.
 
 ## Done when
 
-- Unit tests with a fake `EventSource` cover: a normal close, two failed connections switching the server, the cursor being kept, and unsubscribing while connecting.
-- In the running app, blocking the stream's server moves it to another one, and a new payment still appears.
+- [unit] With a fake `EventSource`: a normal close reconnects to the same server, two failed connections switch it, the cursor is kept, and unsubscribing while connecting opens nothing.
+- [unit] Setup retries follow `retryDelay`, and happen at once on `online`.
+- [e2e] The server with the open stream goes `down`. A stream to another server opens within 15 s, with the last cursor, and a payment made meanwhile is shown.
+- [e2e] The order book still updates after the same switch.

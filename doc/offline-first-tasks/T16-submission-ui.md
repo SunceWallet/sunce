@@ -18,6 +18,7 @@ After a timeout the user sees "Checking whether it went through", gets the real 
 - `src/Workers/net-worker/stellar-network.ts`: remove the old `submitTransaction`
 - `i18n/locales/en/generic.json`
 - new: `src/App/contexts/pendingSubmissions.tsx`, `src/Transaction/components/PendingSubmissionNotice.tsx`
+- new: `e2e/submission.spec.ts`
 
 ## Do
 
@@ -30,10 +31,12 @@ After a timeout the user sees "Checking whether it went through", gets the real 
 
 ## Done when
 
-- `npm test` passes.
-- In the running app on testnet, with the response of the submit request blocked after it was sent: the app shows "Checking…", then success. The same after reloading during the check.
-- With all requests blocked from the start, a 90 s transaction ends as "not sent" after its expiry, once the network returns. A new payment is possible only then.
-- A normal payment, a multisig request and a third-party protected account work as before.
+- [check] `npm run check` passes. `grep -n submitTransaction src/Workers/net-worker/stellar-network.ts` finds nothing.
+- [e2e] With all servers in `lose-replies` during the submission: the app shows the checking state, then success, and `submitted` has one applied payment. The same with a reload while checking, and with the dialog closed.
+- [e2e] With all servers `down` from the moment of confirming: a second payment from this account is blocked, from another account it is not. After `advanceTime(120)` and the servers coming back, the app says it was not sent, a new payment works, and `submitted` has exactly one applied payment.
+- [e2e] A payment that the ledger applies but that fails (`successful: false`) is reported as failed after `lose-replies`.
+- [e2e] A 30-day transaction in the same situation leads to a warning, not a block.
+- [e2e] Unchanged flows: a normal payment, a clear rejection, a multisig request, and an account protected by StellarGuard, each with the fake service recording what it received.
 
 ## Not here
 

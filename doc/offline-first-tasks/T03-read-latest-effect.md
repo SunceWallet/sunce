@@ -2,7 +2,7 @@
 id: T03
 title: Read the latest account effect correctly
 status: todo
-needs: []
+needs: [T00]
 spec: ["3.1 (B6)", "8 (traps)"]
 meets: [A7 in part]
 ---
@@ -16,6 +16,7 @@ Effect streams reconnect from the last seen effect, and starting the app never a
 - `src/Workers/net-worker/stellar-network.ts`: only `fetchLatestAccountEffect`
 - `src/App/components/DesktopNotifications.tsx`
 - new: `src/App/lib/effect-notifications.ts` and its test
+- new: `e2e/effects.spec.ts`
 
 ## Do
 
@@ -24,6 +25,7 @@ Effect streams reconnect from the last seen effect, and starting the app never a
 
 ## Done when
 
-- Unit tests cover the notification rule: old effect at startup, new effect, the same effect twice, two accounts.
-- In the running app, the effects stream URL has a real cursor after the first load, not `now`.
-- Starting the app shows no notification for past payments or trades.
+- [unit] `fetchLatestAccountEffect` returns the first record of a page, and `null` for an empty page and for 404.
+- [unit] The notification rule: an old effect at startup, a new effect, the same effect twice, two accounts.
+- [e2e] For an account with earlier effects, the first stream request has that effect's paging token as `cursor`, not `now`.
+- [e2e] With `window.Notification` replaced by a recorder: none in the first 5 s after start, exactly one after a new payment, and still one after the stream has reconnected.

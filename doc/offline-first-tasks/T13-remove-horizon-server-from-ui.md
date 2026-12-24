@@ -17,6 +17,7 @@ Sending, trading and signing in work when the first server is down. No UI code t
 - `src/Workers/net-worker/sep-10.ts`
 - `src/Transaction/components/TransactionSender.tsx`, and every component with a `horizon` prop: find them with `grep -rln "horizon" src`. About 20 files in Account, AccountSettings, Assets, ManageSigners, Payment, Trading, TransactionRequest and TransferService
 - the two stories in `src/TransactionReview/stories/`, if they no longer compile
+- new: `e2e/send.spec.ts`
 
 ## Do
 
@@ -32,6 +33,8 @@ Apart from step 1, this is mechanical. Do not change behaviour.
 
 ## Done when
 
-- `grep -rn "Horizon.Server\b" src` finds only type imports, stories and `sep-10.ts`.
-- `npm test` passes.
-- In the running app on testnet, with the first server set to a dead address: a payment to an existing account, a payment to a new account and a SEP-7 link work.
+- [check] `grep -rn "new Horizon.Server" src` finds only `sep-10.ts` and stories. `grep -rnE "horizon=|useHorizon\(" src` finds nothing outside stories.
+- [check] `npm run check` passes.
+- [unit] `createPaymentOperation`: existing account gives a payment, missing account a `createAccount`, and a failed request throws.
+- [unit] Fetching web auth data tries the next server when the first fails.
+- [e2e] A payment to an existing account, a payment to a new account, a trade, a data entry and a SEP-7 link (`?uri=…`) each reach the review dialog while `sdf` is `down`. Submission itself uses the preferred server until T16, so the test brings `sdf` back before confirming. `submitted` then has the expected operations.

@@ -42,4 +42,10 @@ export function getLatestLedger(testnet: boolean): Promise<number>
 
 ## Done when
 
-Unit tests with a fake client cover: success, rejection, timeout then success on lookup, a network error followed by `tx_bad_seq`, 504, found but failed, a server that is behind, and the order of requests in a round.
+- [unit] With a fake client:
+  - `submitEnvelope`: success, rejection, 504, a timeout, and a network error followed by `tx_bad_seq` giving `open`
+  - `checkSubmission`: found and successful, found but failed, expired, sequence used, still open and sent again, `unknown`, and all servers unreachable
+  - a server that is behind never gives `cannot-apply`
+- [unit] Ledger time and account are requested before the hash, all from one server.
+- [unit] Every envelope sent for one entry is identical, byte for byte.
+- [check] `git diff --stat` shows no change to `stellar-network.ts` or to UI code.

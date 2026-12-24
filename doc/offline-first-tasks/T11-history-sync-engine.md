@@ -55,4 +55,6 @@ Follow spec 6.6. Points that are easy to miss:
 
 ## Done when
 
-Unit tests, run against both stores, cover: first sync, several newer pages, an interruption after page 1 of 3 and then a restart, `until` arriving late, a failed write, two calls at once, reaching the end, and a restart after `HistoryUnavailableError`. After each, the saved history has no hole.
+- [unit] Against both stores: first sync, several newer pages, an interruption after page 1 of 3 followed by a restart, `until` arriving on the third try, a failed write, two calls at once, reaching the end, `HistoryUnavailableError`, and any other error.
+- [unit] Each of these ends with the same check: the saved hashes are one unbroken part of the fake server's list.
+- [unit] A test with a few hundred random sequences of new transactions, syncs, failures and restarts passes the same check. It prints its seed on failure.
