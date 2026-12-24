@@ -46,6 +46,84 @@ for (const exists of [true, false]) {
   })
 }
 
+test.describe("other assets", () => {
+  const issuer = Keypair.random().publicKey()
+  const otherIssuer = Keypair.random().publicKey()
+  const held = [`AAA:${issuer}`, `USDC:${otherIssuer}`, `USDC:${issuer}`]
+
+  function trust(horizon: FakeHorizonServers, id: string, assets: string[]) {
+    const { balances } = horizon.mainnet.latest.accounts.get(id)!
+    for (const asset of assets) balances[asset] = { balance: BigInt(100_0000000), limit: BigInt(1000_0000000) }
+  }
+  const options = (page: Page) => page.getByRole("option").filter({ hasText: /AAA|USDC|XLM|receive/ })
+  const openList = (page: Page) => page.locator("form [aria-haspopup=listbox]").click()
+
+  test.beforeEach(({ horizon }) => trust(horizon, alice.publicKey(), held))
+
+  test("the list starts with what the recipient can receive", async ({ horizon, startApp }) => {
+    horizon.addAccount({ id: bob, balance: "10" })
+    trust(horizon, bob, [`USDC:${issuer}`])
+    const page = await startApp({ accounts })
+    await open(page, "/account/1/send")
+
+    // Nothing is known without a recipient
+    await openList(page)
+    await expect(options(page)).toHaveCount(4)
+    await expect(page.getByText("Recipient can't receive these")).toHaveCount(0)
+    await expect(page.locator("[role=option][aria-disabled=true]")).toHaveCount(0)
+    await page.keyboard.press("Escape")
+
+    await page.locator("input[name=destination]").fill(bob)
+    await expect(async () => {
+      await openList(page)
+      try {
+        await expect(page.getByText("Recipient can't receive these")).toBeVisible({ timeout: 500 })
+      } catch (error) {
+        await page.keyboard.press("Escape")
+        throw error
+      }
+    }).toPass()
+    await expect(options(page)).toHaveText([/^USDC/, /^XLM/, "Recipient can't receive these", /^AAA/, /^USDC/])
+    const disabled = page.locator("[role=option][aria-disabled=true]")
+    await expect(disabled).toHaveCount(2)
+    await expect(disabled.last()).toContainText(`${otherIssuer.slice(0, 4)}…${otherIssuer.slice(-4)}`)
+
+    await options(page).first().click()
+    await page.locator("input[name=amount]").fill("5")
+    await page.getByRole("button", { name: "Send now" }).click()
+    expect(await confirm(page, horizon)).toMatchObject([{ type: "payment", asset: { code: "USDC", issuer } }])
+  })
+
+  test("an asset chosen before the recipient", async ({ horizon, startApp }) => {
+    horizon.addAccount({ id: bob, balance: "10" })
+    const page = await startApp({ accounts })
+    await open(page, `/account/1/send/${issuer}:AAA`)
+    await page.locator("input[name=destination]").fill(bob)
+    await page.locator("input[name=amount]").fill("5")
+    const text = "The recipient cannot receive AAA from this issuer."
+    await expect(page.locator("form").getByText(text)).toBeVisible()
+
+    await page.getByRole("button", { name: "Send now" }).click()
+    await expect(page.getByText(text)).toHaveCount(2)
+    await expect(page.getByRole("button", { name: "Confirm" })).toHaveCount(0)
+
+    // The note is from before, but sending looks again
+    trust(horizon, bob, [`AAA:${issuer}`])
+    await page.getByRole("button", { name: "Send now" }).click()
+    expect(await confirm(page, horizon)).toMatchObject([{ type: "payment", asset: { code: "AAA", issuer } }])
+  })
+
+  test("only XLM for a new account", async ({ startApp }) => {
+    const page = await startApp({ accounts })
+    await open(page, `/account/1/send/${issuer}:AAA`)
+    await page.locator("input[name=destination]").fill(bob)
+    await expect(page.locator("form").getByText("the destination account does not exist yet")).toBeVisible()
+    await openList(page)
+    await expect(options(page)).toHaveText([/^XLM/, "Recipient can't receive these", /^AAA/, /^USDC/, /^USDC/])
+    await expect(page.locator("[role=option][aria-disabled=true]")).toHaveCount(3)
+  })
+})
+
 test("a trade", async ({ horizon, startApp }) => {
   // The same account again, now with an offer and the trustline for it
   horizon.addAccount({ id: alice.publicKey(), balance: "100", offers: 1 })

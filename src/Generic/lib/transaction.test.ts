@@ -2,6 +2,7 @@ import { Account, Asset, Keypair, MuxedAccount, Networks, Operation, Transaction
 import { beforeEach, describe, expect, test, vi } from "vitest"
 import errorTexts from "../../../i18n/locales/en/generic.json"
 import { clearConfirmations, markChecked } from "./confirmed-accounts"
+import { getErrorTranslation } from "./errors"
 import { createPaymentOperation, createTransaction, requiresRemoteSignatures } from "./transaction"
 
 const { fetchAccountData, fetchTimebounds } = vi.hoisted(() => ({
@@ -48,6 +49,38 @@ test("a missing account cannot get another asset", async () => {
   fetchAccountData.mockResolvedValue(null)
   const asset = new Asset("TEST", Keypair.random().publicKey())
   await expect(create({ ...native, asset })).rejects.toMatchObject({ name: "NonExistentDestinationError" })
+})
+
+describe("another asset", () => {
+  const issuer = Keypair.random().publicKey()
+  const asset = new Asset("TEST", issuer)
+  const line = { asset_code: "TEST", asset_issuer: issuer, is_authorized: true }
+  const pool = { asset_type: "liquidity_pool_shares", is_authorized: true }
+
+  test("can be sent to an authorized trustline", async () => {
+    fetchAccountData.mockResolvedValue({ id: destination, balances: [pool, line] })
+    expect(await create({ ...native, asset })).toMatchObject({ type: "payment", asset })
+  })
+
+  test("can be sent to its issuer", async () => {
+    fetchAccountData.mockResolvedValue({ id: issuer, balances: [] })
+    expect(await create({ ...native, asset, destination: issuer })).toMatchObject({ type: "payment", asset })
+  })
+
+  test.each([
+    ["no trustline", []],
+    ["a trustline to another issuer", [{ ...line, asset_issuer: destination }]],
+    ["a trustline for another code", [{ ...line, asset_code: "TEST2" }]],
+    ["an unauthorized trustline", [{ ...line, is_authorized: false }]]
+  ])("cannot be sent to an account with %s", async (_, balances) => {
+    fetchAccountData.mockResolvedValue({ id: destination, balances: [pool, ...balances] })
+    const error = await create({ ...native, asset }).catch(thrown => thrown)
+    expect(error).toMatchObject({ name: "AssetNotAcceptedError", assetCode: "TEST" })
+    expect(getErrorTranslation(error, ((keys: string[]) => keys[0]) as any)).toBe(
+      "generic.error.asset-not-accepted-error"
+    )
+    expect(errorTexts.error).toHaveProperty("asset-not-accepted-error")
+  })
 })
 
 test("a failed request is not taken for a missing account", async () => {

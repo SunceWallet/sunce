@@ -31,12 +31,13 @@ const createAccountData = (xlmBalance: string): AccountData => ({
   ]
 })
 
-function Demo(props: { xlmBalance: string }) {
+function Demo(props: { canReceive?: (asset: Asset) => boolean; xlmBalance: string }) {
   const [asset, setAsset] = React.useState<Asset | undefined>()
   const accountData = React.useMemo(() => createAccountData(props.xlmBalance), [props.xlmBalance])
   return (
     <AssetSelector
       accountData={accountData}
+      canReceive={props.canReceive}
       disabledAssets={[new Asset("EMPTY", issuerA)]}
       onChange={setAsset}
       showXLM
@@ -49,5 +50,9 @@ function Demo(props: { xlmBalance: string }) {
 export default { title: "AssetSelector" }
 
 export const SpendableBalances = () => <Demo xlmBalance="10" />
+
+const canReceive = (asset: Asset) => asset.isNative() || asset.getIssuer() === issuerB
+
+export const RecipientWithFewTrustlines = () => <Demo canReceive={canReceive} xlmBalance="10" />
 
 export const XLMBelowReserve = () => <Demo xlmBalance="2" />

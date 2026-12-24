@@ -18,7 +18,7 @@ import { AccountData } from "./account"
 import { isConfirmed } from "./confirmed-accounts"
 import { UnconfirmedAccountError, WrongPasswordError, CustomError } from "./errors"
 import { applyTimeout } from "./promise"
-import { getAllSources } from "./stellar"
+import { canReceiveAsset, getAllSources } from "./stellar"
 import { getBaseAccountId } from "./stellar-address"
 import { MultisigTransactionResponse } from "./multisig-service"
 import { getPaymentSummary } from "./paymentSummary"
@@ -66,15 +66,6 @@ export function hasSigned(
       return hint.equals(keypair.rawPublicKey().slice(-hint.byteLength))
     })
   )
-}
-
-/** Rejects if no server answers, which must not be mistaken for a missing account */
-async function accountExists(testnet: boolean, publicKey: string) {
-  const { netWorker } = await workers
-  const account = await netWorker.fetchAccountData(testnet, getBaseAccountId(publicKey), 10, true)
-
-  // Hack to fix SatoshiPay horizons responding with status 200 and an empty object on non-existent accounts
-  return Boolean(account?.id)
 }
 
 function selectTransactionTimeout(accountData: Pick<AccountData, "signers">): number {
@@ -150,7 +141,11 @@ interface PathPaymentOperationBlueprint {
 
 export async function createPaymentOperation(options: PaymentOperationBlueprint) {
   const { amount, asset, destination, testnet } = options
-  const destinationAccountExists = await accountExists(testnet, destination)
+  const { netWorker } = await workers
+  // Rejects if no server answers, which must not be mistaken for a missing account
+  const destinationAccount = await netWorker.fetchAccountData(testnet, getBaseAccountId(destination), 10, true)
+  // Hack to fix SatoshiPay horizons responding with status 200 and an empty object on non-existent accounts
+  const destinationAccountExists = Boolean(destinationAccount?.id)
 
   if (!destinationAccountExists && !Asset.native().equals(options.asset)) {
     throw CustomError(
@@ -158,6 +153,12 @@ export async function createPaymentOperation(options: PaymentOperationBlueprint)
       `Cannot pay in ${asset.code}$, since the destination account does not exist yet. Account creations always need to be done via XLM.`,
       { assetCode: asset.code }
     )
+  }
+  // The network would reject it too, but only after signing, and it would still charge the fee
+  if (!canReceiveAsset(destinationAccount, asset)) {
+    throw CustomError("AssetNotAcceptedError", `The recipient cannot receive ${asset.code} from this issuer.`, {
+      assetCode: asset.code
+    })
   }
 
   const operation = destinationAccountExists

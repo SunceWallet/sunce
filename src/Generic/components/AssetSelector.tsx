@@ -14,6 +14,7 @@ import { useAssetSettings } from "~Generic/hooks/useAssetSettings"
 import { ListSubheader } from "@material-ui/core"
 import { useTranslation } from "react-i18next"
 import { SearchField } from "./FormFields"
+import { PublicKey } from "./PublicKey"
 
 const useAssetItemStyles = makeStyles(theme => ({
   icon: {
@@ -37,6 +38,7 @@ interface AssetItemProps {
   balance: string
   disabled?: boolean
   isOwnAsset: boolean
+  showIssuer?: boolean
   testnet: boolean
   // key + value props are expected here from React/Material-ui validation mechanisms
   key: string
@@ -47,14 +49,21 @@ interface AssetItemProps {
 const AssetItem = React.memo(
   React.forwardRef(function AssetItem(props: AssetItemProps, ref: React.Ref<HTMLLIElement>) {
     const classes = useAssetItemStyles()
-    const { balance, isOwnAsset, testnet, ...reducedProps } = props
+    const { balance, isOwnAsset, showIssuer, testnet, ...reducedProps } = props
 
     return (
       <MenuItem {...reducedProps} key={props.key} ref={ref} value={props.value}>
         <ListItemIcon className={classes.icon}>
           <AssetLogo asset={props.asset} className={classes.logo} testnet={props.testnet} />
         </ListItemIcon>
-        <ListItemText primaryTypographyProps={{ display: "block", noWrap: true }}>{props.asset.getCode()}</ListItemText>
+        <ListItemText
+          primaryTypographyProps={{ display: "block", noWrap: true }}
+          secondary={
+            showIssuer ? <PublicKey publicKey={props.asset.getIssuer()} testnet={testnet} variant="shorter" /> : undefined
+          }
+        >
+          {props.asset.getCode()}
+        </ListItemText>
         <SingleBalance assetCode="" balance={balance} showInfinity={isOwnAsset} style={{ flexShrink: 0, marginLeft: 16 }} />
       </MenuItem>
     )
@@ -84,6 +93,8 @@ const useAssetSelectorStyles = makeStyles({
 interface AssetSelectorProps {
   accountData: AccountData
   autoFocus?: TextFieldProps["autoFocus"]
+  /** Assets that it is false for are disabled and come after the others. Leave it out as long as that is not known */
+  canReceive?: (asset: Asset) => boolean
   children?: React.ReactNode
   className?: string
   disabled?: boolean
@@ -96,6 +107,7 @@ interface AssetSelectorProps {
   minWidth?: number | string
   name?: string
   onChange?: (asset: Asset) => void
+  onOpen?: () => void
   showXLM?: boolean
   style?: React.CSSProperties
   testnet: boolean
@@ -103,7 +115,7 @@ interface AssetSelectorProps {
 }
 
 function AssetSelector(props: AssetSelectorProps) {
-  const { accountData, onChange } = props
+  const { accountData, onChange, onOpen } = props
   const classes = useAssetSelectorStyles()
   const { assetSettings } = useAssetSettings(accountData.account_id)
 
@@ -149,8 +161,16 @@ function AssetSelector(props: AssetSelectorProps) {
   const handleOpen = React.useCallback(() => {
     setOpen(true)
     setSearchFieldValue("")
-  }, [])
+    onOpen?.()
+  }, [onOpen])
   const handleClose = React.useCallback(() => setOpen(false), [])
+
+  // Assets must not move while someone is about to click one, so an open list keeps its order
+  const canReceiveRef = React.useRef(props.canReceive)
+  if (!open) {
+    canReceiveRef.current = props.canReceive
+  }
+  const canReceive = (asset: Asset) => !canReceiveRef.current || canReceiveRef.current(asset)
 
   const handleChange = React.useCallback(
     (event: React.ChangeEvent<{ name?: any; value: any }>, child: React.ComponentElement<AssetItemProps, any>) => {
@@ -180,6 +200,20 @@ function AssetSelector(props: AssetSelectorProps) {
   const visibleAndFilteredAssets = React.useMemo(() => {
     return visibleAssets.filter(asset => !asset.isNative() && matchesSearch(asset))
   }, [visibleAssets, searchFieldValue])
+
+  const renderAsset = (asset: Asset, style?: React.CSSProperties) => (
+    <AssetItem
+      {...getBalanceProps(asset)}
+      asset={asset}
+      disabled={!canReceive(asset) || props.disabledAssets?.some(someAsset => someAsset.equals(asset))}
+      key={stringifyAsset(asset)}
+      showIssuer={!canReceive(asset)}
+      style={style}
+      testnet={props.testnet}
+      value={asset.getCode()}
+    />
+  )
+  const notReceivableAssets = visibleAndFilteredAssets.filter(asset => !canReceive(asset))
 
   return (
     <TextField
@@ -242,27 +276,10 @@ function AssetSelector(props: AssetSelectorProps) {
           />
         </MenuItem>
       }
-      {visibleAndFilteredAssets
-        .map(asset => (
-          <AssetItem
-            {...getBalanceProps(asset)}
-            asset={asset}
-            disabled={props.disabledAssets && props.disabledAssets.some(someAsset => someAsset.equals(asset))}
-            key={stringifyAsset(asset)}
-            testnet={props.testnet}
-            value={asset.getCode()}
-          />
-        ))}
-      {props.showXLM && matchesSearch(Asset.native()) ? (
-        <AssetItem
-          {...getBalanceProps(Asset.native())}
-          asset={Asset.native()}
-          disabled={props.disabledAssets && props.disabledAssets.some(someAsset => someAsset.isNative())}
-          key={stringifyAsset(Asset.native())}
-          testnet={props.testnet}
-          value={Asset.native().getCode()}
-        />
-      ) : null}
+      {visibleAndFilteredAssets.filter(canReceive).map(asset => renderAsset(asset))}
+      {props.showXLM && matchesSearch(Asset.native()) ? renderAsset(Asset.native()) : null}
+      {notReceivableAssets.length > 0 && <ListSubheader>{t("generic.assets.not-accepted")}</ListSubheader>}
+      {notReceivableAssets.map(asset => renderAsset(asset))}
       {hiddenAssets && !showHidden && (
         <MenuItem value="showHidden">{t("generic.assets.show-hidden")}</MenuItem>
       )}
@@ -270,17 +287,7 @@ function AssetSelector(props: AssetSelectorProps) {
       {hiddenAssets && (
         hiddenAssets
           .filter(matchesSearch)
-          .map(asset => (
-            <AssetItem
-              {...getBalanceProps(asset)}
-              asset={asset}
-              disabled={props.disabledAssets && props.disabledAssets.some(someAsset => someAsset.equals(asset))}
-              key={stringifyAsset(asset)}
-              testnet={props.testnet}
-              value={asset.getCode()}
-              style={{ display: showHidden ? "" : "none" }}
-            />
-          ))
+          .map(asset => renderAsset(asset, { display: showHidden ? "" : "none" }))
       )}
     </TextField>
   )
