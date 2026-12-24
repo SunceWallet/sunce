@@ -1,7 +1,7 @@
 ---
 id: T02
 title: Stop idle polls from multiplying
-status: todo
+status: done
 needs: []
 spec: ["3.1 (B4)", "8 (traps)"]
 meets: [A7 in part]
