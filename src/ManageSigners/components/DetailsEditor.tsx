@@ -4,7 +4,8 @@ import React from "react"
 import { useTranslation } from "react-i18next"
 import { Horizon } from "@stellar/stellar-sdk"
 import { AccountsContext } from "~App/contexts/accounts"
-import { ActionButton, DialogActionsBox } from "~Generic/components/DialogActions"
+import { AccountActionButton } from "~Generic/components/AccountActionButton"
+import { DialogActionsBox } from "~Generic/components/DialogActions"
 import Portal from "~Generic/components/Portal"
 import { useLiveAccountData } from "~Generic/hooks/stellar-subscriptions"
 import { useIsMobile, RefStateObject } from "~Generic/hooks/userinterface"
@@ -103,11 +104,17 @@ function DetailsEditor(props: DetailsEditorProps) {
       </Box>
       <Portal target={props.actionsRef?.element}>
         <DialogActionsBox desktopStyle={{ margin: 0 }}>
-          <ActionButton disabled={disabled} icon={<CheckIcon />} onClick={props.onSubmit} type="submit">
+          <AccountActionButton
+            account={{ accountID, testnet }}
+            disabled={disabled}
+            icon={<CheckIcon />}
+            onClick={props.onSubmit}
+            type="submit"
+          >
             {isSmallScreen
               ? t("account-settings.manage-signers.action.apply.short")
               : t("account-settings.manage-signers.action.apply.long")}
-          </ActionButton>
+          </AccountActionButton>
         </DialogActionsBox>
       </Portal>
     </VerticalLayout>

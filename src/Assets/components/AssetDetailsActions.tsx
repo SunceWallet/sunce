@@ -14,7 +14,8 @@ import { useLiveAccountData } from "~Generic/hooks/stellar-subscriptions"
 import { useRouter } from "~Generic/hooks/userinterface"
 import { createTransaction } from "~Generic/lib/transaction"
 import { stringifyAsset } from "~Generic/lib/stellar"
-import { DialogActionsBox, ActionButton } from "~Generic/components/DialogActions"
+import { AccountActionButton } from "~Generic/components/AccountActionButton"
+import { DialogActionsBox } from "~Generic/components/DialogActions"
 import TransactionSender, { SendTransaction } from "~Transaction/components/TransactionSender"
 import RemoveTrustlineDialog from "./RemoveTrustline"
 
@@ -45,7 +46,6 @@ function AssetDetailsActions(props: Props) {
   const createAddAssetTransaction = async (options: { limit?: string } = {}) => {
     const operations = [Operation.changeTrust({ asset, limit: options.limit })]
     return createTransaction(operations, {
-      accountData,
       walletAccount: props.account
     })
   }
@@ -87,22 +87,22 @@ function AssetDetailsActions(props: Props) {
       <DialogActionsBox desktopStyle={dialogActionsBoxStyle} smallDialog>
         {balance ? (
           <>
-            <ActionButton icon={<ClearIcon />} onClick={removeThisAsset} type="secondary">
+            <AccountActionButton account={account} icon={<ClearIcon />} onClick={removeThisAsset} type="secondary">
               {t("account.add-asset.action.remove")}
-            </ActionButton>
+            </AccountActionButton>
             {noDexMode ? null : (
-              <ActionButton icon={<SwapHorizIcon />} onClick={tradeThisAsset} type="primary">
+              <AccountActionButton account={account} icon={<SwapHorizIcon />} onClick={tradeThisAsset} type="primary">
                 {t("account.add-asset.action.trade")}
-              </ActionButton>
+              </AccountActionButton>
             )}
-            <ActionButton icon={<SendIcon />} onClick={sendThisAsset} type="primary">
+            <AccountActionButton account={account} icon={<SendIcon />} onClick={sendThisAsset} type="primary">
               {t("account.action.send")}
-            </ActionButton>
+            </AccountActionButton>
           </>
         ) : (
-          <ActionButton loading={txCreationPending} onClick={addThisAsset} type="primary">
+          <AccountActionButton account={account} loading={txCreationPending} onClick={addThisAsset} type="primary">
             {t("account.add-asset.action.add-asset")}
-          </ActionButton>
+          </AccountActionButton>
         )}
       </DialogActionsBox>
       <Dialog open={removalDialogOpen} onClose={closeRemovalDialog} TransitionComponent={CompactDialogTransition}>

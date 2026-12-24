@@ -4,6 +4,7 @@ import { makeStyles } from "@material-ui/core/styles"
 import SendIcon from "@material-ui/icons/Send"
 import { Account } from "~App/contexts/accounts"
 import { useLiveAccountData } from "~Generic/hooks/stellar-subscriptions"
+import { AccountActionButton } from "~Generic/components/AccountActionButton"
 import { ActionButton, DialogActionsBox } from "~Generic/components/DialogActions"
 import QRCodeIcon from "~Icons/components/QRCode"
 
@@ -61,7 +62,8 @@ function AccountActions(props: AccountActionsProps) {
       >
         {t("account.action.receive")}
       </ActionButton>
-      <ActionButton
+      <AccountActionButton
+        account={props.account}
         className={classes.button}
         disabled={isDisabled}
         icon={<SendIcon style={{ fontSize: "110%" }} />}
@@ -69,7 +71,7 @@ function AccountActions(props: AccountActionsProps) {
         type="primary"
       >
         {t("account.action.send")}
-      </ActionButton>
+      </AccountActionButton>
     </DialogActionsBox>
   )
 }

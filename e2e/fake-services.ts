@@ -4,7 +4,8 @@ import { FakeHorizonServers } from "./fake-horizon"
 
 const multisigHost = "v1.multisig.sunce.app"
 const directoryHost = "api.stellar.expert"
-export const serviceHosts = [multisigHost, directoryHost, "stellarguard.me", "test.stellarguard.me"]
+const tickerHost = "ticker.kamni.io"
+export const serviceHosts = [multisigHost, directoryHost, tickerHost, "stellarguard.me", "test.stellarguard.me"]
 
 export interface FakeServices {
   /** Everything posted to the multisig service and StellarGuard */
@@ -45,6 +46,8 @@ export class FakeServiceServer implements FakeServices {
 
       if (host !== multisigHost) return sendJSON(res, 200, {})
       if (path === "/transactions") return sendJSON(res, 201, this.addSignatureRequest(body))
+    } else if (host === tickerHost) {
+      return sendJSON(res, 200, { assets: [] })
     } else if (host === directoryHost && path.endsWith("/directory")) {
       if (this.directoryDown) {
         res.stream.destroy()

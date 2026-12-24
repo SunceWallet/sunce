@@ -13,8 +13,9 @@ import SyncIcon from "@material-ui/icons/Sync"
 import { Account } from "~App/contexts/accounts"
 import { trackError } from "~App/contexts/notifications"
 import { warningColor } from "~App/theme"
+import { AccountActionButton } from "~Generic/components/AccountActionButton"
 import AssetSelector from "~Generic/components/AssetSelector"
-import { ActionButton, DialogActionsBox } from "~Generic/components/DialogActions"
+import { DialogActionsBox } from "~Generic/components/DialogActions"
 import { PriceInput } from "~Generic/components/FormFields"
 import Portal from "~Generic/components/Portal"
 import { RefStateObject, useIsMobile } from "~Generic/hooks/userinterface"
@@ -248,7 +249,6 @@ function SwapForm(props: Props) {
         sendMax: freshQuote.mode === "strict-receive" ? bound : undefined
       })
       const tx = await createTransaction([operation], {
-        accountData: props.accountData,
         walletAccount: props.account
       })
       const paymentSummary: PaymentSummary = [
@@ -457,9 +457,16 @@ function SwapForm(props: Props) {
         </Box>
         <Portal target={props.dialogActionsRef.element}>
           <DialogActionsBox desktopStyle={{ marginTop: 0 }}>
-            <ActionButton disabled={submitDisabled} loading={pending} icon={<SyncIcon />} onClick={submitForm} type="primary">
+            <AccountActionButton
+              account={props.account}
+              disabled={submitDisabled}
+              loading={pending}
+              icon={<SyncIcon />}
+              onClick={submitForm}
+              type="primary"
+            >
               {t("trading.swap.action.submit")}
-            </ActionButton>
+            </AccountActionButton>
           </DialogActionsBox>
         </Portal>
       </VerticalLayout>

@@ -95,7 +95,6 @@ export function useSignersEditor(options: SignersEditorOptions) {
       const operations = createTxOperations(accountData, settings, update)
 
       const tx = await createTransaction(operations, {
-        accountData,
         walletAccount: options.account
       })
 

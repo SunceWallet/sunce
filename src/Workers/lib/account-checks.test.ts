@@ -276,23 +276,52 @@ test("the first check is retried after 1, 2, 4 … s, and at once when the devic
   expect(events).toHaveLength(1)
 })
 
-test("a failed check changes nothing, and there are none while the device is offline", async () => {
+test("a failed check changes nothing, and is repeated after 1, 2, 4 … s, or 4 s at most if visible", async () => {
   network.GA = [effect(1)]
+  network.GB = [effect(1)]
+  checks.setVisible(false, "GA")
   const events = watch("GA")
+  watch("GB")
   const reported: AccountCheck[] = []
   checks.checks().subscribe(check => reported.push(check))
   await settle(MINUTE)
-  expect(reported).toHaveLength(2)
-  expect(reported[1]).toEqual({ testnet: false, accountID: "GA", checkedAt: expect.any(Number) })
+  expect(reported).toHaveLength(4)
+  expect(reported[0]).toEqual({ testnet: false, accountID: "GA", checkedAt: expect.any(Number) })
 
   error = Error("No server")
-  await settle(MINUTE)
-  expect(requests).toHaveLength(3)
+  requests.length = 0
+  await settle(2 * MINUTE)
+  const gapsOf = (id: string) => {
+    const times = requests.filter(({ accountID }) => accountID === id).map(({ at }) => at)
+    return times.slice(1).map((time, index) => time - times[index])
+  }
+  expect(gapsOf("GA").slice(0, 5)).toEqual([1000, 2000, 4000, 4000, 4000])
+  expect(gapsOf("GB").slice(0, 5)).toEqual([1000, 2000, 4000, 8000, 16_000])
+  expect(reported).toHaveLength(4)
+  expect(events).toHaveLength(1)
+})
+
+test("there are no checks while the device is offline", async () => {
+  network.GA = [effect(1)]
+  watch("GA")
+  await settle()
   vi.stubGlobal("navigator", { onLine: false })
   await settle(5 * MINUTE)
-  expect(requests).toHaveLength(3)
-  expect(reported).toHaveLength(2)
-  expect(events).toHaveLength(1)
+  expect(requests).toHaveLength(1)
+})
+
+test("a refresh on request, but not several at once or during the first check", async () => {
+  network.GA = [effect(1)]
+  const events = watch("GA")
+  checks.refresh(false, "GA")
+  await settle(5000)
+  expect(requests).toHaveLength(1)
+  checks.refresh(false, "GA")
+  checks.refresh(false, "GA")
+  checks.refresh(false, "unknown")
+  await settle()
+  expect(events.slice(1)).toEqual([{ type: "refresh" }])
+  expect(requests).toHaveLength(2)
 })
 
 test("nothing happens after a reset, also if a check was running", async () => {

@@ -20,6 +20,7 @@ import UpdateIcon from "@material-ui/icons/Update"
 import { nanoid } from "nanoid"
 import { Account } from "~App/contexts/accounts"
 import { trackError, NotificationsContext } from "~App/contexts/notifications"
+import { AccountActionButton } from "~Generic/components/AccountActionButton"
 import { ActionButton, ConfirmDialog, DialogActionsBox } from "~Generic/components/DialogActions"
 import { SearchField } from "~Generic/components/FormFields"
 import MainTitle from "~Generic/components/MainTitle"
@@ -791,7 +792,6 @@ function DataEntriesEditor(props: DataEntriesEditorProps) {
       }
 
       const tx = await createTransaction(operations, {
-        accountData,
         walletAccount: props.account
       })
 
@@ -906,7 +906,8 @@ function DataEntriesEditor(props: DataEntriesEditorProps) {
         <DialogActionsBox expandedHeight>
           <div className={classes.actionsContent}>
             <Typography className={classes.summaryInActions}>{summaryText}</Typography>
-            <ActionButton
+            <AccountActionButton
+              account={props.account}
               disabled={saveDisabled}
               icon={<SaveIcon />}
               loading={txPending}
@@ -914,7 +915,7 @@ function DataEntriesEditor(props: DataEntriesEditorProps) {
               type="primary"
             >
               {t("account.data-entries.action.save")}
-            </ActionButton>
+            </AccountActionButton>
           </div>
         </DialogActionsBox>
       }

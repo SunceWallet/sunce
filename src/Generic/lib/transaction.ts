@@ -14,7 +14,8 @@ import {
 import BigNumber from "big.js"
 import { Account } from "~App/contexts/accounts"
 import { workers } from "~Workers/worker-controller"
-import { WrongPasswordError, CustomError } from "./errors"
+import { isConfirmed } from "./confirmed-accounts"
+import { UnconfirmedAccountError, WrongPasswordError, CustomError } from "./errors"
 import { applyTimeout } from "./promise"
 import { getAllSources } from "./stellar"
 import { isMuxedAddress } from "./stellar-address"
@@ -89,7 +90,6 @@ function selectTransactionTimeout(accountData: Pick<ServerApi.AccountRecord, "si
 }
 
 interface TxBlueprint {
-  accountData: Pick<ServerApi.AccountRecord, "id" | "signers">
   memo?: Memo | null
   minTransactionFee?: number
   walletAccount: Account
@@ -97,15 +97,17 @@ interface TxBlueprint {
 
 export async function createTransaction(operations: xdr.Operation<any>[], options: TxBlueprint) {
   const { walletAccount } = options
+
+  if (!isConfirmed(walletAccount.testnet, walletAccount.accountID)) {
+    throw UnconfirmedAccountError()
+  }
   const { netWorker } = await workers
 
-  const timeout = selectTransactionTimeout(options.accountData)
-
-  const [accountMetadata, timebounds] = await Promise.all([
+  const [accountMetadata, { maxTime: now, minTime }] = await Promise.all([
     applyTimeout(netWorker.fetchAccountData(walletAccount.testnet, walletAccount.accountID, 10, true), 10000, () =>
       fail(`Fetching source account data timed out`)
     ),
-    applyTimeout(netWorker.fetchTimebounds(walletAccount.testnet, timeout), 10000, () =>
+    applyTimeout(netWorker.fetchTimebounds(walletAccount.testnet, 0), 10000, () =>
       fail(`Syncing time bounds with horizon timed out`)
     )
   ] as const)
@@ -121,7 +123,8 @@ export async function createTransaction(operations: xdr.Operation<any>[], option
   const builder = new TransactionBuilder(account, {
     fee: String(txFee),
     memo: options.memo || undefined,
-    timebounds,
+    // From the signers that the server knows, as those on screen may be outdated
+    timebounds: { minTime, maxTime: now + selectTransactionTimeout(accountMetadata) },
     networkPassphrase
   })
 

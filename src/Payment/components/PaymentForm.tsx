@@ -17,6 +17,7 @@ import { DialogsContext } from "~App/contexts/dialogs"
 import { useSavedAddressesSyncOnMount } from "~App/contexts/savedAddresses"
 import { warningColor } from "~App/theme"
 import AssetSelector from "~Generic/components/AssetSelector"
+import { AccountActionButton } from "~Generic/components/AccountActionButton"
 import { ActionButton, DialogActionsBox } from "~Generic/components/DialogActions"
 import { PriceInput, QRReader } from "~Generic/components/FormFields"
 import Portal from "~Generic/components/Portal"
@@ -428,7 +429,8 @@ const PaymentForm = React.memo(function PaymentForm(props: PaymentFormProps) {
             {t("payment.actions.dismiss")}
           </ActionButton>
         )}
-        <ActionButton
+        <AccountActionButton
+          account={{ accountID: props.accountData.account_id, testnet: props.testnet }}
           form={formID}
           icon={<SendIcon style={{ fontSize: 16 }} />}
           loading={props.txCreationPending}
@@ -436,10 +438,10 @@ const PaymentForm = React.memo(function PaymentForm(props: PaymentFormProps) {
           type="submit"
         >
           {t("payment.actions.submit")}
-        </ActionButton>
+        </AccountActionButton>
       </DialogActionsBox>
     ),
-    [formID, props.onCancel, props.txCreationPending, t]
+    [formID, props.accountData.account_id, props.onCancel, props.testnet, props.txCreationPending, t]
   )
 
   return (
@@ -523,7 +525,6 @@ function PaymentFormContainer(props: Props) {
       testnet: account.testnet
     })
     const tx = await createTransaction([payment], {
-      accountData: props.accountData,
       memo: federationMemo.type !== "none" ? federationMemo : userMemo,
       minTransactionFee: isMultisigTx ? multisigMinimumFee : 0,
       walletAccount: account

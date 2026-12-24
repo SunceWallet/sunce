@@ -9,6 +9,7 @@ import { Account } from "~App/contexts/accounts"
 import { trackError } from "~App/contexts/notifications"
 import { AccountData } from "~Generic/lib/account"
 import { createTransaction } from "~Generic/lib/transaction"
+import { AccountActionButton } from "~Generic/components/AccountActionButton"
 import { ActionButton, DialogActionsBox } from "~Generic/components/DialogActions"
 import TransactionSender, { SendTransaction } from "~Transaction/components/TransactionSender"
 
@@ -31,7 +32,6 @@ const RemoveTrustlineDialog = React.memo(function RemoveTrustlineDialog(props: P
       setTxCreationPending(true)
       const operations = [Operation.changeTrust({ asset: props.asset, limit: "0", withMuxing: true })]
       const transaction = await createTransaction(operations, {
-        accountData: props.accountData,
         walletAccount: props.account
       })
       setTxCreationPending(false)
@@ -68,7 +68,8 @@ const RemoveTrustlineDialog = React.memo(function RemoveTrustlineDialog(props: P
             {t("account.remove-trustline.action.cancel")}
           </ActionButton>
           {stillOwnsTokens ? null : (
-            <ActionButton
+            <AccountActionButton
+              account={props.account}
               autoFocus
               disabled={stillOwnsTokens}
               loading={txCreationPending}
@@ -78,7 +79,7 @@ const RemoveTrustlineDialog = React.memo(function RemoveTrustlineDialog(props: P
               type="primary"
             >
               {t("account.remove-trustline.action.remove")}
-            </ActionButton>
+            </AccountActionButton>
           )}
         </DialogActionsBox>
       </DialogContent>

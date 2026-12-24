@@ -17,8 +17,9 @@ import GavelIcon from "@material-ui/icons/Gavel"
 import { Account } from "~App/contexts/accounts"
 import { trackError } from "~App/contexts/notifications"
 import { warningColor } from "~App/theme"
+import { AccountActionButton } from "~Generic/components/AccountActionButton"
 import AssetSelector from "~Generic/components/AssetSelector"
-import { ActionButton, DialogActionsBox } from "~Generic/components/DialogActions"
+import { DialogActionsBox } from "~Generic/components/DialogActions"
 import { ReadOnlyTextfield } from "~Generic/components/FormFields"
 import Portal from "~Generic/components/Portal"
 import { useLiveOrderbook } from "~Generic/hooks/stellar-subscriptions"
@@ -226,7 +227,6 @@ function TradingForm(props: Props) {
               })
         ],
         {
-          accountData: props.accountData,
           walletAccount: props.account
         }
       )
@@ -464,7 +464,8 @@ function TradingForm(props: Props) {
         ) : null}
         <Portal target={props.dialogActionsRef?.element}>
           <DialogActionsBox desktopStyle={{ marginTop: 0 }}>
-            <ActionButton
+            <AccountActionButton
+              account={props.account}
               disabled={isUnchanged}
               loading={pending}
               icon={<GavelIcon />}
@@ -474,7 +475,7 @@ function TradingForm(props: Props) {
               {props.offerId
                 ? t("account.transactions.transaction-list.offer-description.prefix.update")
                 : t("trading.action.submit")}
-            </ActionButton>
+            </AccountActionButton>
           </DialogActionsBox>
         </Portal>
       </VerticalLayout>

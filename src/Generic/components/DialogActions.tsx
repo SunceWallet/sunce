@@ -129,6 +129,7 @@ interface ActionButtonProps {
   loading?: boolean
   onClick?: (event: React.SyntheticEvent) => void
   style?: React.CSSProperties
+  title?: string
   variant?: ButtonProps["variant"]
   type?: "primary" | "secondary" | "submit"
 }
@@ -147,7 +148,9 @@ export function ActionButton(props: ActionButtonProps) {
       disabled={props.disabled || props.loading}
       form={props.form}
       onClick={props.onClick}
-      style={props.style}
+      // The browser shows no tooltip otherwise, as Material UI turns off pointer events for disabled buttons
+      style={props.title ? { ...props.style, pointerEvents: "auto" } : props.style}
+      title={props.title}
       type={type === "submit" ? "submit" : undefined}
       variant={props.variant || autoVariant}
     >
