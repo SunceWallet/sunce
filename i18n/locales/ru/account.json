@@ -343,6 +343,20 @@
       }
     }
   },
+  "sign-transaction": {
+    "title": "Подписать транзакцию",
+    "field": {
+      "xdr": "XDR транзакции (base64)"
+    },
+    "action": {
+      "review": "Проверить"
+    },
+    "validation": {
+      "already-signed": "Этот аккаунт уже подписал эту транзакцию.",
+      "fee-bump": "Транзакции fee-bump не поддерживаются.",
+      "invalid-xdr": "Это не похоже на корректный XDR транзакции."
+    }
+  },
   "context-menu": {
     "label": "Меню аккаунта",
     "account-settings": {
@@ -377,6 +391,9 @@
     },
     "data-entries": {
       "label": "Пользовательские поля"
+    },
+    "sign-transaction": {
+      "label": "Подписать транзакцию"
     }
   },
   "cosigner": {

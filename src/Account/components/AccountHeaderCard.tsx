@@ -54,6 +54,7 @@ interface Props {
   onSavedAddresses?: () => void
   onHiddenSenders?: () => void
   onDataEntries?: () => void
+  onSignTransaction?: () => void
   onReceiveFunds?: () => void
   onPurchaseLumens?: () => void
   onRename: (newName: string) => void
@@ -94,6 +95,7 @@ function AccountHeaderCard(props: Props) {
             onSavedAddresses={props.onSavedAddresses}
             onHiddenSenders={props.onHiddenSenders}
             onDataEntries={props.onDataEntries}
+            onSignTransaction={props.onSignTransaction}
             onReceiveFunds={props.onReceiveFunds}
             onTrade={props.onTrade}
             onWithdraw={props.onWithdraw}
@@ -128,6 +130,7 @@ function AccountHeaderCard(props: Props) {
       props.onSavedAddresses,
       props.onHiddenSenders,
       props.onDataEntries,
+      props.onSignTransaction,
       props.onTrade,
       props.onWithdraw,
       props.onWalletConnect,

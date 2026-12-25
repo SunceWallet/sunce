@@ -343,6 +343,20 @@
       }
     }
   },
+  "sign-transaction": {
+    "title": "Потпиши трансакцију",
+    "field": {
+      "xdr": "XDR трансакције (base64)"
+    },
+    "action": {
+      "review": "Прегледај"
+    },
+    "validation": {
+      "already-signed": "Овај рачун је већ потписао ову трансакцију.",
+      "fee-bump": "Fee-bump трансакције нису подржане.",
+      "invalid-xdr": "Ово није исправан XDR трансакције."
+    }
+  },
   "context-menu": {
     "label": "Мени рачуна",
     "account-settings": {
@@ -380,6 +394,9 @@
     },
     "data-entries": {
       "label": "Корисничка поља"
+    },
+    "sign-transaction": {
+      "label": "Потпиши трансакцију"
     }
   },
   "cosigner": {

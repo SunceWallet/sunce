@@ -343,6 +343,20 @@
       }
     }
   },
+  "sign-transaction": {
+    "title": "Firmar transacción",
+    "field": {
+      "xdr": "XDR de la transacción (base64)"
+    },
+    "action": {
+      "review": "Revisar"
+    },
+    "validation": {
+      "already-signed": "Esta cuenta ya ha firmado esta transacción.",
+      "fee-bump": "Las transacciones fee-bump no son compatibles.",
+      "invalid-xdr": "Este no es un XDR de transacción válido."
+    }
+  },
   "context-menu": {
     "label": "Menú de la cuenta",
     "account-settings": {
@@ -377,6 +391,9 @@
     },
     "data-entries": {
       "label": "Campos personalizados"
+    },
+    "sign-transaction": {
+      "label": "Firmar transacción"
     }
   },
   "cosigner": {
