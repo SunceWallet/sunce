@@ -465,6 +465,7 @@
         "remote-public-keys": {
           "more": "Di Più"
         },
+        "trade-count_other": "{{total}} esecuzioni",
         "trust": {
           "add-trust": "Fidati della risorsa {{asset}}",
           "remove-trust": "Rimuovi la fiducia nella risorsa {{asset}}"

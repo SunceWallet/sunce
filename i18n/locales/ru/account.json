@@ -465,6 +465,10 @@
         "remote-public-keys": {
           "more": "ещё"
         },
+        "trade-count_one": "{{total}} сделка",
+        "trade-count_few": "{{total}} сделки",
+        "trade-count_many": "{{total}} сделок",
+        "trade-count_other": "{{total}} сделки",
         "trust": {
           "add-trust": "Доверять активу {{asset}}",
           "remove-trust": "Отменить доверие активу {{asset}}"

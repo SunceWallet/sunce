@@ -33,7 +33,7 @@ All criteria of the data layer spec still hold, above all A5 (no repeated downlo
 ### Non-goals
 
 - A details screen for fills. The transaction belongs to somebody else
-- Grouping fills into one row per day or per order. Now planned in [a spec of its own](group-trades-in-history.md)
+- Grouping fills into one row per day or per order. Now done, see [a spec of its own](group-trades-in-history.md)
 - Showing whether a fill completed the order. An effect does not say what remains
 - Deposits to and withdrawals from liquidity pools
 - Changes to desktop notifications or to the list of open orders
@@ -203,7 +203,7 @@ No change. A fill has an effect, which already starts a history sync.
 - **Path payments no longer show estimates** in the history, since entries are only saved with their effects.
 - **Requests.** One more per page, and none per path payment any more. Idle accounts cause none. A sync also asks for the server's latest ledger, and an older page that is short for its oldest one.
 - **Very active traders.** The sampled ones had 200 fills within minutes to hours. An account with 2,000 a day that was closed for a month has to catch up on 60,000. That is about 600 requests and 60 MB before compression. Half of them ask for transactions and return next to nothing, which is not worth extra code. Each page is saved, so it continues after an interruption, but new entries only show at the end. Accepted, see decision 6.
-- **Many fills hide payments.** 2 of 5 sampled accounts with open orders had 50 fills within about two days. Accepted, see decision 5.
+- **Many fills hide payments.** 2 of 5 sampled accounts with open orders had 50 fills within about two days. Accepted, see decision 5. The history [groups them](group-trades-in-history.md) by now.
 
 ## 6. Tasks
 
@@ -281,7 +281,7 @@ Agreed on 2026-12-24:
 2. Clear the saved history once instead of migrating it (4.4).
 3. No details screen for fills.
 4. Filters never hide fills.
-5. **One row per transaction and asset pair,** not grouped further. It is exact and simple, and grouping can be added on the screen later without changing saved data. [That is now planned](group-trades-in-history.md).
+5. **One row per transaction and asset pair,** not grouped further. It is exact and simple, and grouping can be added on the screen later without changing saved data. [That is now done](group-trades-in-history.md).
 6. **No limit for catching up,** for now. The alternative is to start over with the newest page once more than, say, 2,000 entries are missing. Older ones would then load on scroll, but saved history that no server has any more would be lost.
 
 Added by the review on 2026-12-24:

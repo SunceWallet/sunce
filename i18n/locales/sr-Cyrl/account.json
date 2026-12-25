@@ -468,6 +468,9 @@
         "remote-public-keys": {
           "more": "више"
         },
+        "trade-count_one": "{{total}} извршење",
+        "trade-count_few": "{{total}} извршења",
+        "trade-count_other": "{{total}} извршења",
         "trust": {
           "add-trust": "Повери активу {{asset}}",
           "remove-trust": "Уклони поверење у активу {{asset}}"

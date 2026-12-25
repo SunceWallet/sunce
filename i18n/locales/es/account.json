@@ -465,6 +465,7 @@
         "remote-public-keys": {
           "more": "más"
         },
+        "trade-count_other": "{{total}} ejecuciones",
         "trust": {
           "add-trust": "Confiar en el activo {{asset}}",
           "remove-trust": "Remover confianza en el activo {{asset}}"

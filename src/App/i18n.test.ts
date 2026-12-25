@@ -21,3 +21,12 @@ test.each(Object.entries(locales))("%s has every plural form of the multisig des
     expect(t(key, { count })).toContain(String(count))
   }
 })
+
+test.each(Object.entries(locales))("%s has every plural form of the number of trades", (lng, translation) => {
+  i18n.init({ lng, resources: { [lng]: { translation } }, initAsync: false })
+  const t = i18n.getFixedT(lng)
+  for (const count of [2, 5, 21]) {
+    const text = t("account.transactions.transaction-list.item.trade-count", { count, total: `${count}+` })
+    expect(text).toMatch(new RegExp(`^${count}\\+ \\S+$`))
+  }
+})
