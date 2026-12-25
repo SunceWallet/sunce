@@ -227,6 +227,46 @@
       }
     }
   },
+  "hidden-senders": {
+    "title": "Skriveni pošiljaoci",
+    "search-field": {
+      "placeholder": "Pretraga po adresi ili oznaci…"
+    },
+    "item": {
+      "no-result": {
+        "primary": "Nema rezultata",
+        "secondary": "Nijedna adresa ili oznaka ne odgovara pretrazi"
+      }
+    },
+    "button": {
+      "add": {
+        "label": "Dodaj adresu"
+      }
+    }
+  },
+  "hidden-senders-details": {
+    "address": {
+      "label": "Adresa",
+      "placeholder": "Adresa"
+    },
+    "label": {
+      "label": "Oznaka",
+      "placeholder": "Oznaka (opciono)"
+    },
+    "validation": {
+      "no-address": "Adresa nije uneta",
+      "label-too-long": "Oznaka je predugačka. Maksimalno {{max}} karaktera",
+      "invalid-address": "Adresa nije validna"
+    },
+    "button": {
+      "add": {
+        "label": "Sačuvaj"
+      },
+      "remove": {
+        "label": "Ukloni"
+      }
+    }
+  },
   "data-entries": {
     "title": "Korisnička polja",
     "section": {
@@ -304,6 +344,7 @@
     }
   },
   "context-menu": {
+    "label": "Meni računa",
     "account-settings": {
       "label": "Podešavanja računa"
     },
@@ -312,6 +353,9 @@
     },
     "deposit": {
       "label": "Dodaj sredstva"
+    },
+    "read-qr-code": {
+      "label": "Pročitaj QR kod"
     },
     "receive-funds": {
       "label": "Primi sredstva"
@@ -392,7 +436,7 @@
     "transaction-list": {
       "offer-description": {
         "prefix": {
-          "default": "Nalog",
+          "default": "Postavi nalog",
           "cancel": "Otkaži nalog",
           "update": "Ažuriraj nalog"
         },
@@ -403,6 +447,7 @@
         "from": "Od",
         "to": "Ka",
         "memo": "Memo",
+        "order-trade": "Izvršenje naloga",
         "remote-public-keys": {
           "more": "više"
         },
@@ -429,6 +474,7 @@
       "cancel-order": "Otkaži nalog",
       "dismiss": "Zatvori",
       "inspect": "Pregledaj",
+      "hide-sender": "Sakrij transakcije ovog pošiljaoca",
       "show-more": "Prikaži više detalja"
     },
     "account-creation-warning": {

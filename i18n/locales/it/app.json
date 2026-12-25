@@ -56,6 +56,15 @@
           "text": "Sunce ora mostrerà le notifiche"
         },
         "message": "Abilita le notifiche dell'app"
+      },
+      "protocol-handler": {
+        "error": "Impossibile registrare Sunce come app predefinita.",
+        "message": "Vuoi che Sunce gestisca i link Stellar interattivi su questo computer (consigliato)?",
+        "success": "Sunce è stato registrato come app predefinita.",
+        "tooltip": {
+          "dismiss": "Respingi",
+          "install": "Installa"
+        }
       }
     }
   },

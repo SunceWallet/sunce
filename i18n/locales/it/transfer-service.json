@@ -120,6 +120,9 @@
     },
     "body": {
       "amount": {
+        "error": {
+          "amount-greater-than-balance": "L'importo specificato è maggiore del saldo"
+        },
         "label": {
           "deposit": "Ammontare da depositare",
           "withdrawal": "Importo da prelevare"
@@ -218,7 +221,8 @@
       "min-max-amount": {
         "label": "Quantità",
         "max-amount": "Max. {{amount}} {{assetCode}}",
-        "min-amount": "Min. {{amount}} {{assetCode}}"
+        "min-amount": "Min. {{amount}} {{assetCode}}",
+        "not-enough-funds": "Non hai fondi sufficienti."
       },
       "fee": {
         "helper-text": "Come addebitato da {{domain}}",

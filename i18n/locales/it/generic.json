@@ -2,9 +2,27 @@
   "dialog-actions": {
     "close": {
       "label": "Vicino"
+    },
+    "retry": {
+      "label": "Riprova"
     }
   },
+  "data-status": {
+    "age": {
+      "days_one": "{{count}} giorno fa",
+      "days_other": "{{count}} giorni fa",
+      "hours": "{{count}} h fa",
+      "minutes": "{{count}} min fa",
+      "seconds": "meno di un minuto fa"
+    },
+    "never-updated": "Non ancora aggiornato",
+    "not-updated": "Ultimo aggiornamento: {{time}}",
+    "offline": "Disconnesso",
+    "offline-with-age": "Disconnesso · aggiornato {{age}}",
+    "updating": "Aggiornamento…"
+  },
   "error": {
+    "asset-not-accepted-error": "Il destinatario non può ricevere {{assetCode}} da questo emittente. Il suo account ha bisogno di una linea di fiducia autorizzata per questa risorsa.",
     "asset-not-depositable-error": "La risorsa {{asset}} sembra non essere depositabile tramite {{domain}}",
     "asset-not-withdrawable-error": "La risorsa {{asset}} sembra non essere ritirabile tramite {{domain}}",
     "boundary": {
@@ -14,15 +32,22 @@
     "bad-response-error": "Risposta errata ({{status}}) dal server {{server}}",
     "bad-transaction-error": "Cattiva transazione data. Era prevista una transazione o TransactionRecord, ma ottenuto: {{transaction}}",
     "bio-auth-test-canceled": "Autenticazione biometrica annullata",
+    "cosigner-lacking-key": "Impossibile aggiungere la coppia di chiavi come co-firmataria, perché non è stata indicata la chiave pubblica dell'account da co-firmare",
     "expected-json-response-error": "Previsto che {{url}} restituisse una risposta JSON. Il tipo di contenuto era invece {{contentType}}.",
     "existing-account-error": "Esiste già un account con quel nome.",
     "fetch-account-data-error": "Impossibile recuperare i dati dell'account di {{account}} da {{horizon}}",
     "fetch-signature-requests-error": "Recupero delle richieste di firma non riuscito: {{response}} \nService: {{service}}",
+    "fetch-web-auth-challenge-error": "Impossibile recuperare la richiesta di autenticazione web",
+    "http-request-error": "Richiesta HTTP non riuscita: {{response}} \nServizio: {{service}}",
     "invariant-violation-error": "Violazione invariante: {{message}}",
+    "load-connection-error": "Ancora niente da mostrare, perché i server non sono raggiungibili.",
     "low-reserve-order-error": "Impossibile effettuare l'ordine perché il saldo XLM spendibile è troppo basso.",
     "memo-already-specified-error": "Impossibile impostare un promemoria personalizzato. Il record della federazione di {{destination}} specifica già il memo.",
     "missing-info-error": "Impossibile effettuare la transazione, perché {{transferServer}} non sono state inviate tutte le informazioni richieste.",
+    "multi-sig-config-threshold-lock": "Soglia delle firme troppo alta. Bloccheresti il tuo account.",
+    "multi-sig-config-threshold-too-low": "Soglia delle firme troppo bassa.",
     "multi-sig-event-stream-double-errored-error": "Multi-signature update event stream double-errored: {{url}}",
+    "multi-sig-service-not-locatable": "Impossibile trovare il servizio multi-firma: {{domain}}",
     "no-callback-url-error": "Impossibile inviare di nuovo al servizio multi-firma. Per la richiesta di firma non è stato impostato alcun URL di richiamata.",
     "non-existent-destination-error": "Non posso pagare {{assetCode}}, poiché l'account di destinazione non esiste ancora. Le creazioni dell'account devono sempre essere eseguite tramite XLM.",
     "only-interactive-kyc-supported-error": "Sono supportati solo KYC interattivi.",
@@ -37,6 +62,7 @@
     "testnet-endpoint-not-available-error": "{{service}} non fornisce un endpoint testnet.",
     "presigned-transaction-error": "Questa transazione è già stata firmata da qualcun altro, ma mancano ancora delle firme. Il servizio multifirma accetta solo transazioni senza firme.",
     "timeout-error": "Richiesta scaduta",
+    "unconfirmed-account-error": "I dati dell'account non sono aggiornati. Questa azione sarà di nuovo possibile dopo l'aggiornamento.",
     "unexpected-action-error": "Azione imprevista: {{action}}",
     "unexpected-state-error": "Stato imprevisto riscontrato: {{state}}",
     "unexpected-response-type-error": "Tipo di risposta imprevista: {{type}} / ${dataType}",
@@ -61,6 +87,9 @@
         "op_self_not_allowed": "L'account non può fidarsi delle risorse emesse da solo.",
         "op_underfunded": "Fondi insufficienti per eseguire questa operazione."
       },
+      "prefix": {
+        "server-error": "Errore del server"
+      },
       "tx-result-code": {
         "insufficient_fee": "La rete richiede tariffe più elevate rispetto a quelle stabilite nella transazione.",
         "internal_error": "Si è verificato un errore sconosciuto sul server Stellar.",
@@ -81,7 +110,21 @@
       "scan": "Scansiona"
     }
   },
+  "submission-outcome": {
+    "cannot-apply": "Non è stata eseguita. Puoi inviarla di nuovo.",
+    "succeeded": "È andata a buon fine.",
+    "transaction": "Transazione del {{time}}:",
+    "unknown": "Non si sa se sia andata a buon fine. Controlla il saldo e la cronologia prima di inviarla di nuovo."
+  },
+  "submission-policy": {
+    "block": "Si sta ancora verificando se l'ultima transazione di questo account è andata a buon fine. Potrai inviarne una nuova appena si saprà, di solito in meno di due minuti.",
+    "continue": "Continua",
+    "title": "Ultima transazione ancora in sospeso",
+    "warn": "Una transazione precedente di questo account potrebbe ancora andare a buon fine. Se invii di nuovo lo stesso pagamento, potresti pagare due volte."
+  },
   "submission-progress": {
+    "checking": "Verifica se la transazione è andata a buon fine ...",
+    "checking-note": "Possono volerci alcuni minuti. Puoi chiudere questa finestra, il risultato verrà mostrato nell'account.",
     "pending": "Invio alla rete ...",
     "success": {
       "default": "Successo",
@@ -98,6 +141,7 @@
   "assets": {
     "show-hidden": "Mostra nascosti...",
     "hidden-assets": "Attività nascoste",
+    "not-accepted": "Il destinatario non può ricevere queste risorse",
     "select-an-asset": "Seleziona un'risorsa",
     "select-an-asset-short": "Risorsa"
   }

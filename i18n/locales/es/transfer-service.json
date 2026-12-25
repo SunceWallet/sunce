@@ -221,7 +221,8 @@
       "min-max-amount": {
         "label": "Monto",
         "max-amount": "Max. {{amount}} {{assetCode}}",
-        "min-amount": "Min. {{amount}} {{assetCode}}"
+        "min-amount": "Min. {{amount}} {{assetCode}}",
+        "not-enough-funds": "No tiene fondos suficientes."
       },
       "fee": {
         "helper-text": "Como debitado por {{domain}}",

@@ -44,6 +44,15 @@
         }
       }
     },
+    "protocol-handler": {
+      "text": {
+        "primary": "Gestisci le richieste del protocollo Stellar",
+        "secondary": {
+          "default": "Sunce gestisce tutti i link Stellar",
+          "non-default": "Fai gestire a Sunce tutti i link Stellar"
+        }
+      }
+    },
     "testnet": {
       "text": {
         "primary": "Mostra account Testnet",
@@ -92,8 +101,8 @@
       "text": {
         "primary": "Mostra transazioni di polvere",
         "secondary": {
-          "hidden": "Le transazioni inferiori a 0,001 XLM sono nascoste nella vista delle transazioni",
-          "shown": "Le transazioni inferiori a 0,001 XLM vengono visualizzate nella vista delle transazioni"
+          "hidden": "Le transazioni inferiori a 0,01 XLM sono nascoste nella vista delle transazioni",
+          "shown": "Le transazioni inferiori a 0,01 XLM vengono visualizzate nella vista delle transazioni"
         }
       }
     },

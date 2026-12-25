@@ -217,6 +217,7 @@
       "text": {
         "primary": "Multi-firma",
         "secondary": {
+          "cosigner-of": "Esta cuenta es co-firmante de",
           "short": "Administrar cofirmantes",
           "long": "Crea cuenta con multi-firma y administra co-firmantes"
         }

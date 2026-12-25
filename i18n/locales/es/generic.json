@@ -7,7 +7,22 @@
       "label": "Reintentar"
     }
   },
+  "data-status": {
+    "age": {
+      "days_one": "hace {{count}} día",
+      "days_other": "hace {{count}} días",
+      "hours": "hace {{count}} h",
+      "minutes": "hace {{count}} min",
+      "seconds": "hace menos de un minuto"
+    },
+    "never-updated": "Aún no se ha actualizado",
+    "not-updated": "Última actualización: {{time}}",
+    "offline": "Desconectado",
+    "offline-with-age": "Desconectado · actualizado {{age}}",
+    "updating": "Actualizando…"
+  },
   "error": {
+    "asset-not-accepted-error": "El destinatario no puede recibir {{assetCode}} de este emisor. Su cuenta necesita una línea de confianza autorizada para este activo.",
     "asset-not-depositable-error": "El activo {{asset}} parece no ser depositable en {{domain}}",
     "asset-not-withdrawable-error": "El activo {{asset}} parece no se puede cobrar en {{domain}}",
     "boundary": {
@@ -17,16 +32,22 @@
     "bad-response-error": "Respuesta inválida ({{status}}) del servidor {{server}}",
     "bad-transaction-error": "Transacción inválida. Se esperaba Transaction o TransactionRecord, pero se obtuvo: {{transaction}}",
     "bio-auth-test-canceled": "Autenticación biométrica anulada",
+    "cosigner-lacking-key": "No se puede agregar el par de claves como co-firmante, porque no se indicó la clave pública de la cuenta que se va a co-firmar",
     "expected-json-response-error": "Se esperaba que {{url}} responda en formato JSON. El tipo de contenido fue {{contentType}}.",
     "existing-account-error": "Ya existe otra cuenta con el mismo nombre.",
     "fetch-account-data-error": "Imposible recuperar los datos de la cuenta de {{account}} desde {{horizon}}",
     "fetch-web-auth-challenge-error": "Error al obtener el desafío de autenticación",
+    "http-request-error": "Falló la solicitud HTTP: {{response}} \nServicio: {{service}}",
     "fetch-signature-requests-error": "Fallaron las solicitudes de recuperar firmas: {{response}} \nServicio: {{service}}",
     "invariant-violation-error": "Violación invariante: {{message}}",
+    "load-connection-error": "Aún no hay nada que mostrar, porque no se puede contactar con los servidores.",
     "low-reserve-order-error": "No se pueden agregar órdenes porque el saldo de XLM utilizable es muy bajo.",
     "memo-already-specified-error": "No se puede establecer un MEMO personalizado. El registro de la Federación de {{destination}} ya especificó el MEMO.",
     "missing-info-error": "Imposible crear la transacción, porque {{transferServer}} no ha enviado la información solicitada.",
+    "multi-sig-config-threshold-lock": "El umbral de firmas es demasiado alto. Bloquearía su cuenta.",
+    "multi-sig-config-threshold-too-low": "El umbral de firmas es demasiado bajo.",
     "multi-sig-event-stream-double-errored-error": "Doble Error en la actualización Multi-firma: {{url}}",
+    "multi-sig-service-not-locatable": "No se puede localizar el servicio multifirma: {{domain}}",
     "no-callback-url-error": "No se pudo responder al servicio multi-firma. La solicitud de firma no especifica ninguna URL de respuesta.",
     "non-existent-destination-error": "No se puede pagar en {{assetCode}}, porque la cuenta de destino ya no existe. Las creaciones de cuentas siempre deben hacerse con XLM.",
     "only-interactive-kyc-supported-error": "Se soportan solo KYC interactivos.",
@@ -41,6 +62,7 @@
     "testnet-endpoint-not-available-error": "{{service}} no provee un punto de conexión Testnet.",
     "presigned-transaction-error": "Otra persona ya firmó esta transacción, pero aún faltan firmas. El servicio multifirma solo acepta transacciones sin firmas.",
     "timeout-error": "Solicitud ha caducado",
+    "unconfirmed-account-error": "Los datos de la cuenta no están actualizados. Esta acción volverá a ser posible cuando se actualicen.",
     "unexpected-action-error": "Acción imprevista: {{action}}",
     "unexpected-state-error": "Se encontró un estado inesperado: {{state}}",
     "unexpected-response-type-error": "Tipo de respuesta imprevista: {{type}} / ${dataType}",
@@ -60,7 +82,7 @@
         "op_low_reserve": "Transacción rechazada por la red. El saldo de la cuenta de origen o de destino quedaría por debajo del saldo mínimo.",
         "op_no_account": "La cuenta de destino no existe.",
         "op_no_issuer": "Activo inválido. Emisor de activo incorrecto.",
-        "op_no_trust": "La cuenta destino confía en el activo que estás tratando de enviar.",
+        "op_no_trust": "La cuenta destino no confía en el activo que estás tratando de enviar.",
         "op_offer_not_found": "La oferta no existe.",
         "op_self_not_allowed": "La cuenta no puede confiar en activos emitidos por ella misma.",
         "op_underfunded": "Fondos insuficientes para desarrollar esta operación."
@@ -78,7 +100,7 @@
         "tx_insufficient_balance": "Saldo insuficiente. El saldo quedaría por debajo del a reserva mínima.",
         "tx_too_late": "El borrador de la transacción ha expirado, por favor intente de nuevo."
       },
-      "timeout": "El servidor respondió. Por favor reintentar."
+      "timeout": "El servidor no respondió. Por favor reintentar."
     }
   },
   "qr-reader": {
@@ -88,7 +110,21 @@
       "scan": "Escanear"
     }
   },
+  "submission-outcome": {
+    "cannot-apply": "No se realizó. Puede enviarla de nuevo.",
+    "succeeded": "Se realizó correctamente.",
+    "transaction": "Transacción del {{time}}:",
+    "unknown": "No se sabe si se realizó. Compruebe su saldo y su historial antes de enviarla de nuevo."
+  },
+  "submission-policy": {
+    "block": "Todavía se está comprobando si se realizó la última transacción de esta cuenta. Podrá enviar una nueva en cuanto se sepa, normalmente en menos de dos minutos.",
+    "continue": "Continuar",
+    "title": "Última transacción aún pendiente",
+    "warn": "Es posible que una transacción anterior de esta cuenta todavía se realice. Si envía el mismo pago de nuevo, podría pagar dos veces."
+  },
   "submission-progress": {
+    "checking": "Comprobando si se realizó la transacción...",
+    "checking-note": "Esto puede tardar unos minutos. Puede cerrar esta ventana, el resultado se mostrará en la cuenta.",
     "pending": "Enviando a la red...",
     "success": {
       "default": "Exito",
@@ -105,6 +141,7 @@
   "assets": {
     "show-hidden": "Mostrar ocultos...",
     "hidden-assets": "Activos ocultos",
+    "not-accepted": "El destinatario no puede recibir estos activos",
     "select-an-asset": "Seleccionar un activo",
     "select-an-asset-short": "Activo"
   }

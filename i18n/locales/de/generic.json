@@ -7,7 +7,22 @@
       "label": "Wiederholen"
     }
   },
+  "data-status": {
+    "age": {
+      "days_one": "vor {{count}} Tag",
+      "days_other": "vor {{count}} Tagen",
+      "hours": "vor {{count}} Std.",
+      "minutes": "vor {{count}} Min.",
+      "seconds": "vor weniger als einer Minute"
+    },
+    "never-updated": "Noch nicht aktualisiert",
+    "not-updated": "Nicht aktualisiert seit {{time}}",
+    "offline": "Offline",
+    "offline-with-age": "Offline · aktualisiert {{age}}",
+    "updating": "Wird aktualisiert…"
+  },
   "error": {
+    "asset-not-accepted-error": "Der Empfänger kann {{assetCode}} von diesem Emittenten nicht empfangen. Das Empfängerkonto benötigt dafür eine autorisierte Trustline.",
     "asset-not-depositable-error": "Asset {{asset}} scheint über {{domain}} nicht einzahlbar zu sein",
     "asset-not-withdrawable-error": "Asset {{asset}} scheint über {{domain}} nicht auszahlbar zu sein",
     "boundary": {
@@ -25,6 +40,7 @@
     "fetch-web-auth-challenge-error": "Web-Authentifizierungs-Challenge kann nicht abgerufen werden",
     "http-request-error": "HTTP-Abruf fehlgeschlagen: {{response}} \nDienst: {{service}}",
     "invariant-violation-error": "Invarianzverletzung: {{message}}",
+    "load-connection-error": "Noch nichts anzuzeigen, da die Server nicht erreichbar sind.",
     "low-reserve-order-error": "Order kann nicht platziert werden, da der verfügbare XLM-Saldo zu niedrig ist.",
     "memo-already-specified-error": "Benutzerdefiniertes Memo kann nicht gesetzt werden. Der Föderationseintrag von {{destination}} gibt bereits ein Memo an.",
     "missing-info-error": "Transaktion kann nicht erstellt werden, da {{transferServer}} nicht alle erforderlichen Informationen gesendet hat.",
@@ -46,6 +62,7 @@
     "testnet-endpoint-not-available-error": "{{service}} stellt keinen Testnet-Endpunkt bereit.",
     "presigned-transaction-error": "Diese Transaktion wurde bereits von jemand anderem signiert, es fehlen aber noch Signaturen. Der Multi-Signatur-Dienst akzeptiert nur Transaktionen ohne Signaturen.",
     "timeout-error": "Zeitüberschreitung der Anfrage",
+    "unconfirmed-account-error": "Die Kontodaten sind nicht aktuell. Diese Aktion ist wieder möglich, sobald sie aktualisiert wurden.",
     "unexpected-action-error": "Unerwartete Aktion: {{action}}",
     "unexpected-state-error": "Unerwarteter Zustand aufgetreten: {{state}}",
     "unexpected-response-type-error": "Unerwarteter Antworttyp: {{type}} / ${dataType}",
@@ -93,7 +110,21 @@
       "scan": "Scannen"
     }
   },
+  "submission-outcome": {
+    "cannot-apply": "Sie wurde nicht ausgeführt. Sie können sie erneut senden.",
+    "succeeded": "Sie wurde ausgeführt.",
+    "transaction": "Transaktion vom {{time}}:",
+    "unknown": "Es ist nicht bekannt, ob sie ausgeführt wurde. Prüfen Sie Ihren Kontostand und Verlauf, bevor Sie sie erneut senden."
+  },
+  "submission-policy": {
+    "block": "Es wird noch geprüft, ob die letzte Transaktion dieses Kontos ausgeführt wurde. Sie können eine neue senden, sobald das feststeht. Das dauert meist weniger als zwei Minuten.",
+    "continue": "Fortfahren",
+    "title": "Letzte Transaktion noch offen",
+    "warn": "Eine frühere Transaktion dieses Kontos könnte noch ausgeführt werden. Wenn Sie dieselbe Zahlung erneut senden, zahlen Sie möglicherweise doppelt."
+  },
   "submission-progress": {
+    "checking": "Prüfe, ob die Transaktion ausgeführt wurde ...",
+    "checking-note": "Das kann einige Minuten dauern. Sie können dieses Fenster schließen, das Ergebnis wird beim Konto angezeigt.",
     "pending": "An Netzwerk übermitteln ...",
     "success": {
       "default": "Erfolgreich",
@@ -110,6 +141,7 @@
   "assets": {
     "show-hidden": "Ausgeblendete anzeigen...",
     "hidden-assets": "Ausgeblendete Assets",
+    "not-accepted": "Empfänger kann diese nicht empfangen",
     "select-an-asset": "Ein Asset auswählen",
     "select-an-asset-short": "Auswählen"
   }

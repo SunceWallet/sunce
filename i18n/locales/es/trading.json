@@ -124,7 +124,8 @@
     "primary-asset-missing": "Ningún activo seleccionado.",
     "secondary-asset-missing": "Ningún activo seleccionado.",
     "invalid-amount": "Valor especificado no válido.",
-    "invalid-price": "Precio no válido"
+    "invalid-price": "Precio no válido",
+    "not-enough-balance": "Supera su saldo disponible"
   },
   "warning": {
     "title": "Advertencia",

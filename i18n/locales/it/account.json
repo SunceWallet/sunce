@@ -227,6 +227,46 @@
       }
     }
   },
+  "hidden-senders": {
+    "title": "Mittenti nascosti",
+    "search-field": {
+      "placeholder": "Cerca indirizzo o etichetta…"
+    },
+    "item": {
+      "no-result": {
+        "primary": "Nessun record corrispondente",
+        "secondary": "Nessun indirizzo o etichetta corrisponde alla ricerca"
+      }
+    },
+    "button": {
+      "add": {
+        "label": "Aggiungi indirizzo"
+      }
+    }
+  },
+  "hidden-senders-details": {
+    "address": {
+      "label": "Indirizzo",
+      "placeholder": "Indirizzo"
+    },
+    "label": {
+      "label": "Etichetta",
+      "placeholder": "Etichetta (facoltativa)"
+    },
+    "validation": {
+      "no-address": "Manca l'indirizzo",
+      "label-too-long": "L'etichetta è troppo lunga. Usa al massimo {{max}} caratteri",
+      "invalid-address": "L'indirizzo non è valido"
+    },
+    "button": {
+      "add": {
+        "label": "Salva"
+      },
+      "remove": {
+        "label": "Rimuovi"
+      }
+    }
+  },
   "data-entries": {
     "title": "Campi personalizzati",
     "section": {
@@ -304,6 +344,7 @@
     }
   },
   "context-menu": {
+    "label": "Menu dell'account",
     "account-settings": {
       "label": "Impostazioni dell 'account"
     },
@@ -336,6 +377,12 @@
     },
     "data-entries": {
       "label": "Campi personalizzati"
+    }
+  },
+  "cosigner": {
+    "not-cosigner-yet": {
+      "label": "La tua chiave pubblica:",
+      "note": "La tua chiave non è ancora firmataria dell'account. Chiedi al proprietario dell'account di aggiungerti."
     }
   },
   "purchase-lumens": {
@@ -386,7 +433,7 @@
     "transaction-list": {
       "offer-description": {
         "prefix": {
-          "default": "Ordine",
+          "default": "Invia ordine",
           "cancel": "Annulla Ordine",
           "update": "Aggiorna l'ordine"
         },
@@ -397,6 +444,7 @@
         "from": "A partire dal",
         "to": "Per",
         "memo": "Memo",
+        "order-trade": "Esecuzione ordine",
         "remote-public-keys": {
           "more": "Di Più"
         },
@@ -423,11 +471,16 @@
       "cancel-order": "Annulla Ordine",
       "dismiss": "Respingi",
       "inspect": "Ispeziona",
+      "hide-sender": "Nascondi le transazioni di questo mittente",
       "show-more": "Mostra più dettagli"
     },
     "account-creation-warning": {
       "primary": "Finanziamento di un nuovo account",
       "secondary": "Finanziamento di un conto vuoto. Assicurati che la destinazione sia corretta."
+    },
+    "add-signer-warning": {
+      "primary": "Aggiunta di un altro firmatario",
+      "secondary": "Assicurati di aggiungere il co-firmatario giusto. Aggiungere una chiave sconosciuta potrebbe bloccare il tuo account per sempre."
     },
     "dangerous-transaction-warning": {
       "primary": "Transazione avviata da un account non riconosciuto",

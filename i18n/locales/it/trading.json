@@ -124,7 +124,8 @@
     "primary-asset-missing": "Nessuna risorsa selezionata.",
     "secondary-asset-missing": "Nessuna risorsa selezionata.",
     "invalid-amount": "Importo specificato non valido.",
-    "invalid-price": "Prezzo non valido"
+    "invalid-price": "Prezzo non valido",
+    "not-enough-balance": "Supera il tuo saldo disponibile"
   },
   "warning": {
     "title": "Avvertimento",

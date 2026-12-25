@@ -7,7 +7,23 @@
       "label": "Pokušaj ponovo"
     }
   },
+  "data-status": {
+    "age": {
+      "days_one": "pre {{count}} dan",
+      "days_few": "pre {{count}} dana",
+      "days_other": "pre {{count}} dana",
+      "hours": "pre {{count}} h",
+      "minutes": "pre {{count}} min",
+      "seconds": "pre manje od minut"
+    },
+    "never-updated": "Još nije ažurirano",
+    "not-updated": "Nije ažurirano od {{time}}",
+    "offline": "Van mreže",
+    "offline-with-age": "Van mreže · ažurirano {{age}}",
+    "updating": "Ažuriranje…"
+  },
   "error": {
+    "asset-not-accepted-error": "Primalac ne može da primi {{assetCode}} od ovog izdavaoca. Njegovom računu je za to potreban odobren trustline.",
     "asset-not-depositable-error": "Aktiva {{asset}} izgleda da se ne može deponovati putem domena {{domain}}",
     "asset-not-withdrawable-error": "Aktiva {{asset}} izgleda da se ne može povući putem domena {{domain}}",
     "boundary": {
@@ -25,6 +41,7 @@
     "fetch-web-auth-challenge-error": "Ne mogu da preuzmem izazov za veb autentifikaciju",
     "http-request-error": "HTTP zahtev nije uspeo: {{response}} \nServis: {{service}}",
     "invariant-violation-error": "Prekršeno pravilo: {{message}}",
+    "load-connection-error": "Još nema šta da se prikaže, jer serveri nisu dostupni.",
     "low-reserve-order-error": "Nije moguće postaviti nalog jer je raspoloživi XLM saldo prenizak.",
     "memo-already-specified-error": "Ne može se postaviti sopstveni memo. Federacijski zapis za {{destination}} već sadrži memo.",
     "missing-info-error": "Ne mogu da kreiram transakciju jer {{transferServer}} nije poslao sve potrebne informacije.",
@@ -46,6 +63,7 @@
     "testnet-endpoint-not-available-error": "{{service}} ne pruža testnet endpoint.",
     "presigned-transaction-error": "Ovu transakciju je već potpisao neko drugi, ali još nedostaju potpisi. Multi-sig servis prihvata samo transakcije bez potpisa.",
     "timeout-error": "Zahtev je istekao",
+    "unconfirmed-account-error": "Podaci o računu nisu ažurni. Ovo će ponovo biti moguće kada se ažuriraju.",
     "unexpected-action-error": "Neočekivana akcija: {{action}}",
     "unexpected-state-error": "Neočekivano stanje: {{state}}",
     "unexpected-response-type-error": "Neočekivan tip odgovora: {{type}} / {{dataType}}",
@@ -93,7 +111,21 @@
       "scan": "Skeniraj"
     }
   },
+  "submission-outcome": {
+    "cannot-apply": "Nije izvršena. Možeš je poslati ponovo.",
+    "succeeded": "Uspešno je izvršena.",
+    "transaction": "Transakcija od {{time}}:",
+    "unknown": "Nije poznato da li je izvršena. Proveri saldo i istoriju pre nego što je ponovo pošalješ."
+  },
+  "submission-policy": {
+    "block": "Još se proverava da li je poslednja transakcija sa ovog računa izvršena. Novu možeš poslati čim se to sazna, obično za manje od dva minuta.",
+    "continue": "Nastavi",
+    "title": "Poslednja transakcija još nije završena",
+    "warn": "Ranija transakcija sa ovog računa još može biti izvršena. Ako ponovo pošalješ isto plaćanje, možeš platiti dva puta."
+  },
   "submission-progress": {
+    "checking": "Proveravam da li je transakcija izvršena...",
+    "checking-note": "Ovo može potrajati nekoliko minuta. Možeš zatvoriti ovaj prozor, rezultat će biti prikazan na računu.",
     "pending": "Šaljem na mrežu...",
     "success": {
       "default": "Uspešno",
@@ -110,6 +142,7 @@
   "assets": {
     "show-hidden": "Prikaži sakrivene...",
     "hidden-assets": "Sakrivene aktive",
+    "not-accepted": "Primalac ne može da primi ove aktive",
     "select-an-asset": "Izaberite aktivu",
     "select-an-asset-short": "Izaberi"
   }
