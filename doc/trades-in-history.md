@@ -33,7 +33,7 @@ All criteria of the data layer spec still hold, above all A5 (no repeated downlo
 ### Non-goals
 
 - A details screen for fills. The transaction belongs to somebody else
-- Grouping fills into one row per day or per order
+- Grouping fills into one row per day or per order. Now planned in [a spec of its own](group-trades-in-history.md)
 - Showing whether a fill completed the order. An effect does not say what remains
 - Deposits to and withdrawals from liquidity pools
 - Changes to desktop notifications or to the list of open orders
@@ -281,7 +281,7 @@ Agreed on 2026-12-24:
 2. Clear the saved history once instead of migrating it (4.4).
 3. No details screen for fills.
 4. Filters never hide fills.
-5. **One row per transaction and asset pair,** not grouped further. It is exact and simple, and grouping can be added on the screen later without changing saved data.
+5. **One row per transaction and asset pair,** not grouped further. It is exact and simple, and grouping can be added on the screen later without changing saved data. [That is now planned](group-trades-in-history.md).
 6. **No limit for catching up,** for now. The alternative is to start over with the newest page once more than, say, 2,000 entries are missing. Older ones would then load on scroll, but saved history that no server has any more would be lost.
 
 Added by the review on 2026-12-24:
