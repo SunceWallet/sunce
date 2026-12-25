@@ -533,6 +533,16 @@ const LoadMoreTransactionsListItem = React.memo(function LoadMoreTransactionsLis
 })
 
 const useTransactionListStyles = makeStyles({
+  // The theme does this only for rows that are buttons
+  card: {
+    background: "#FFFFFF",
+    boxShadow: "0 8px 12px 0 rgba(0, 0, 0, 0.1)",
+
+    "&:last-child": {
+      borderBottomLeftRadius: 8,
+      borderBottomRightRadius: 8
+    }
+  },
   listItem: {
     padding: "8px 24px",
 
@@ -605,7 +615,11 @@ function TransactionList(props: TransactionListProps) {
           >
             <InlineErrorBoundary height={72}>
               {"fill" in row ? (
-                <OrderFillListItem className={classes.listItem} createdAt={row.created_at} fill={row.fill} />
+                <OrderFillListItem
+                  className={`${classes.listItem} ${classes.card}`}
+                  createdAt={row.created_at}
+                  fill={row.fill}
+                />
               ) : (
                 <TransactionListItem
                   accountID={props.account.accountID}
@@ -621,7 +635,7 @@ function TransactionList(props: TransactionListProps) {
         ))}
       </>
     ),
-    [props.transactions, props.account.accountID, classes.listItem, openTransaction]
+    [props.transactions, props.account.accountID, classes.card, classes.listItem, openTransaction]
   )
 
   if (props.transactions.length === 0 && !props.olderTransactionsAvailable) {
