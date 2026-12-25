@@ -338,7 +338,8 @@ test("A10: with old data nothing can be sent, traded or changed until it is refr
     "/account/1": "Send",
     "/account/1/send": "Send now",
     "/account/1/trade/orders": "Cancel order",
-    "/account/1/data-entries": "Save changes"
+    "/account/1/data-entries": "Save changes",
+    "/account/1/sign-transaction": "Review"
   }
   for (const [path, name] of Object.entries(screens)) {
     await goTo(page, path)

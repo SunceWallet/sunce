@@ -44,6 +44,7 @@ const modules = {
   AssetDetailsDialog: import("../../Assets/components/AssetDetailsDialog"),
   BalanceDetailsDialog: import("../../Assets/components/BalanceDetailsDialog"),
   DataEntriesDialog: import("./DataEntriesDialog"),
+  SignTransactionDialog: import("./SignTransactionDialog"),
   LumenPurchaseDialog: import("../../LumenPurchase/components/LumenPurchaseDialog"),
   TradeAssetDialog: import("../../Trading/components/TradingDialog"),
   TransferDialog: import("../../TransferService/components/ConnectedTransferDialog")
@@ -72,6 +73,10 @@ const BalanceDetailsDialog = withFallback(
 )
 const DataEntriesDialog = withFallback(
   React.lazy(() => modules.DataEntriesDialog),
+  <ViewLoading />
+)
+const SignTransactionDialog = withFallback(
+  React.lazy(() => modules.SignTransactionDialog),
   <ViewLoading />
 )
 const LumenPurchaseDialog = withFallback(
@@ -178,6 +183,7 @@ const AccountPageContent = React.memo(function AccountPageContent(props: Account
   )
   const showDeposit = matchesRoute(router.location.pathname, routes.depositAsset("*"))
   const showDataEntries = matchesRoute(router.location.pathname, routes.dataEntries("*"))
+  const showSignTransaction = matchesRoute(router.location.pathname, routes.signTransaction("*"))
   const showLumenPurchase = matchesRoute(router.location.pathname, routes.purchaseLumens("*"))
   const showReceivePayment = matchesRoute(router.location.pathname, routes.receivePayment("*"))
   const showWithdrawal = matchesRoute(router.location.pathname, routes.withdrawAsset("*"))
@@ -211,6 +217,7 @@ const AccountPageContent = React.memo(function AccountPageContent(props: Account
       savedAddresses: accountID ? () => openSavedAddresses({}) : undefined,
       hiddenSenders: accountID ? () => openHiddenSenders({}) : undefined,
       dataEntries: accountID ? () => router.history.push(routes.dataEntries(accountID)) : undefined,
+      signTransaction: accountID ? () => router.history.push(routes.signTransaction(accountID)) : undefined,
       createPayment: accountID ? () => router.history.push(routes.createPayment(accountID)) : undefined,
       purchaseLumens: accountID ? () => router.history.push(routes.purchaseLumens(accountID)) : undefined,
       receivePayment: accountID ? () => router.history.push(routes.receivePayment(accountID)) : undefined,
@@ -417,6 +424,7 @@ const AccountPageContent = React.memo(function AccountPageContent(props: Account
         onSavedAddresses={navigateTo.savedAddresses}
         onHiddenSenders={navigateTo.hiddenSenders}
         onDataEntries={navigateTo.dataEntries}
+        onSignTransaction={navigateTo.signTransaction}
         onReceiveFunds={navigateTo.receivePayment}
         onPurchaseLumens={navigateTo.purchaseLumens}
         onRename={performRenaming}
@@ -599,6 +607,16 @@ const AccountPageContent = React.memo(function AccountPageContent(props: Account
           >
             <React.Suspense fallback={<ViewLoading />}>
               <DataEntriesDialog account={props.account} onClose={closeDialog} />
+            </React.Suspense>
+          </Dialog>
+          <Dialog
+            open={showSignTransaction}
+            fullScreen
+            onClose={closeDialog}
+            TransitionComponent={FullscreenDialogTransition}
+          >
+            <React.Suspense fallback={<ViewLoading />}>
+              <SignTransactionDialog account={props.account} onClose={closeDialog} />
             </React.Suspense>
           </Dialog>
           <Dialog

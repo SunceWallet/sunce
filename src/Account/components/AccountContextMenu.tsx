@@ -11,6 +11,7 @@ import { makeStyles } from "@material-ui/core/styles"
 import ListIcon from "@material-ui/icons/List"
 import MoneyIcon from "@material-ui/icons/AttachMoney"
 import ContactsIcon from "@material-ui/icons/Contacts"
+import CreateIcon from "@material-ui/icons/Create"
 import SettingsIcon from "@material-ui/icons/Settings"
 import StorageIcon from "@material-ui/icons/Storage"
 import SwapHorizIcon from "@material-ui/icons/SwapHoriz"
@@ -80,6 +81,7 @@ interface MenuProps {
   onSavedAddresses?: () => void
   onHiddenSenders?: () => void
   onDataEntries?: () => void
+  onSignTransaction?: () => void
   onReceiveFunds?: () => void
   onPurchaseLumens?: () => void
   onTrade?: () => void
@@ -163,6 +165,12 @@ function LiveAccountContextMenuItems(
         icon={<StorageIcon />}
         label={t("account.context-menu.data-entries.label")}
         onClick={closeAndCall(props.onDataEntries)}
+      />
+      <AccountContextMenuItem
+        disabled={!activated || !props.onSignTransaction}
+        icon={<CreateIcon />}
+        label={t("account.context-menu.sign-transaction.label")}
+        onClick={closeAndCall(props.onSignTransaction)}
       />
     </>
   )

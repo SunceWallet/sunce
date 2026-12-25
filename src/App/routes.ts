@@ -25,6 +25,7 @@ export const newAccount = (testnet: boolean) => `/account/new/${testnet ? "testn
 export const purchaseLumens = (accountID: string) => `/account/${accountID}/purchase`
 export const receivePayment = (accountID: string) => `/account/${accountID}/receive`
 export const settings = () => "/settings"
+export const signTransaction = (accountID: string) => `/account/${accountID}/sign-transaction`
 export const withdrawAsset = (accountID: string) => `/account/${accountID}/withdraw`
 export const showTransaction = (accountID: string, transactionHash: string) =>
   `/account/${accountID}/tx/${transactionHash}`

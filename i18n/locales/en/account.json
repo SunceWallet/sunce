@@ -343,6 +343,20 @@
       }
     }
   },
+  "sign-transaction": {
+    "title": "Sign Transaction",
+    "field": {
+      "xdr": "Transaction XDR (base64)"
+    },
+    "action": {
+      "review": "Review"
+    },
+    "validation": {
+      "already-signed": "This account has already signed this transaction.",
+      "fee-bump": "Fee-bump transactions are not supported.",
+      "invalid-xdr": "This is not a valid transaction XDR."
+    }
+  },
   "context-menu": {
     "label": "Account menu",
     "account-settings": {
@@ -377,6 +391,9 @@
     },
     "data-entries": {
       "label": "Custom Fields"
+    },
+    "sign-transaction": {
+      "label": "Sign Transaction"
     }
   },
   "cosigner": {
