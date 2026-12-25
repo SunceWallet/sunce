@@ -25,7 +25,8 @@
     }
   },
   "note": {
-    "issuance": "Izabrana aktiva je izdata sa tvog računa. Novi tokeni će biti kreirani prilikom slanja"
+    "issuance": "Izabrana aktiva je izdata sa tvog računa. Novi tokeni će biti kreirani prilikom slanja",
+    "memo-not-checked": "Nije moguće proveriti da li ova adresa pripada berzi. Ako pripada, unesi memo koji berza traži."
   },
   "title": {
     "send": "Pošalji sredstva",

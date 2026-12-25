@@ -227,6 +227,46 @@
       }
     }
   },
+  "hidden-senders": {
+    "title": "Verborgene Absender",
+    "search-field": {
+      "placeholder": "Adresse oder Bezeichnung suchen…"
+    },
+    "item": {
+      "no-result": {
+        "primary": "Kein passender Eintrag",
+        "secondary": "Keine Adresse oder Bezeichnung passt zu Ihrer Suche"
+      }
+    },
+    "button": {
+      "add": {
+        "label": "Adresse hinzufügen"
+      }
+    }
+  },
+  "hidden-senders-details": {
+    "address": {
+      "label": "Adresse",
+      "placeholder": "Adresse"
+    },
+    "label": {
+      "label": "Bezeichnung",
+      "placeholder": "Bezeichnung (optional)"
+    },
+    "validation": {
+      "no-address": "Adresse fehlt",
+      "label-too-long": "Bezeichnung ist zu lang. Max. {{max}} Zeichen empfohlen",
+      "invalid-address": "Adresse ist ungültig"
+    },
+    "button": {
+      "add": {
+        "label": "Speichern"
+      },
+      "remove": {
+        "label": "Entfernen"
+      }
+    }
+  },
   "data-entries": {
     "title": "Benutzerfelder",
     "section": {
@@ -304,6 +344,7 @@
     }
   },
   "context-menu": {
+    "label": "Kontomenü",
     "account-settings": {
       "label": "Kontoeinstellungen"
     },
@@ -392,7 +433,7 @@
     "transaction-list": {
       "offer-description": {
         "prefix": {
-          "default": "Order",
+          "default": "Order platzieren",
           "cancel": "Order stornieren",
           "update": "Order aktualisieren"
         },
@@ -403,6 +444,7 @@
         "from": "Von",
         "to": "An",
         "memo": "Memo",
+        "order-trade": "Orderausführung",
         "remote-public-keys": {
           "more": "mehr"
         },
@@ -429,6 +471,7 @@
       "cancel-order": "Order stornieren",
       "dismiss": "Verwerfen",
       "inspect": "Prüfen",
+      "hide-sender": "Transaktionen von diesem Absender verbergen",
       "show-more": "Mehr Details anzeigen"
     },
     "account-creation-warning": {

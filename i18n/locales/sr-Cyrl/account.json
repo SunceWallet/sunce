@@ -227,6 +227,46 @@
       }
     }
   },
+  "hidden-senders": {
+    "title": "Скривени пошиљаоци",
+    "search-field": {
+      "placeholder": "Претрага по адреси или ознаци…"
+    },
+    "item": {
+      "no-result": {
+        "primary": "Нема резултата",
+        "secondary": "Ниједна адреса или ознака не одговара претрази"
+      }
+    },
+    "button": {
+      "add": {
+        "label": "Додај адресу"
+      }
+    }
+  },
+  "hidden-senders-details": {
+    "address": {
+      "label": "Адреса",
+      "placeholder": "Адреса"
+    },
+    "label": {
+      "label": "Ознака",
+      "placeholder": "Ознака (опционо)"
+    },
+    "validation": {
+      "no-address": "Адреса није унета",
+      "label-too-long": "Ознака је предугачка. Максимално {{max}} карактера",
+      "invalid-address": "Адреса није валидна"
+    },
+    "button": {
+      "add": {
+        "label": "Сачувај"
+      },
+      "remove": {
+        "label": "Уклони"
+      }
+    }
+  },
   "data-entries": {
     "title": "Корисничка поља",
     "section": {
@@ -304,6 +344,7 @@
     }
   },
   "context-menu": {
+    "label": "Мени рачуна",
     "account-settings": {
       "label": "Подешавања рачуна"
     },
@@ -312,6 +353,9 @@
     },
     "deposit": {
       "label": "Додај средства"
+    },
+    "read-qr-code": {
+      "label": "Прочитај QR код"
     },
     "receive-funds": {
       "label": "Прими средства"
@@ -392,7 +436,7 @@
     "transaction-list": {
       "offer-description": {
         "prefix": {
-          "default": "Налог",
+          "default": "Постави налог",
           "cancel": "Откажи налог",
           "update": "Ажурирај налог"
         },
@@ -403,6 +447,7 @@
         "from": "Од",
         "to": "Ка",
         "memo": "Мемо",
+        "order-trade": "Извршење налога",
         "remote-public-keys": {
           "more": "више"
         },
@@ -429,6 +474,7 @@
       "cancel-order": "Откажи налог",
       "dismiss": "Затвори",
       "inspect": "Прегледај",
+      "hide-sender": "Сакриј трансакције овог пошиљаоца",
       "show-more": "Прикажи више детаља"
     },
     "account-creation-warning": {

@@ -93,15 +93,44 @@
   },
   "manage-signers": {
     "action": {
+      "add-signer": "Aggiungi firmatario",
       "add-co-signer": {
         "long": "Aggiungi co-firmatario",
         "short": "Firmatario"
       },
       "cancel": "Annulla",
+      "proceed": "Procedi",
       "apply": {
         "long": "Applica i cambiamenti",
         "short": "Applica"
       }
+    },
+    "preset-description": {
+      "m-out-of-n": "Aggiungi o rimuovi firmatari dall'account. Una sola firma qualsiasi autorizzerà le transazioni.",
+      "m-out-of-n_other": "Aggiungi o rimuovi firmatari dall'account. {{ count }} firme autorizzeranno le transazioni.",
+      "one-out-of-n": "Aggiungi o rimuovi firmatari dall'account. Ogni firmatario può autorizzare le transazioni da solo.",
+      "single-signature": "Scegli la chiave che sarà l'unica firmataria dell'account."
+    },
+    "preset-description-extra": {
+      "m-out-of-n": "Vai su 'Aggiungi account' > 'Unisciti all'account' nel Sunce Wallet che co-firma per creare la chiave di un nuovo co-firmatario.",
+      "one-out-of-n": "Vai su 'Aggiungi account' > 'Unisciti all'account' nel Sunce Wallet che co-firma per creare la chiave di un nuovo co-firmatario."
+    },
+    "preset-selector": {
+      "options": {
+        "m-out-of-n": {
+          "primary": "Firma collettiva",
+          "secondary": "Più firmatari devono firmare una transazione."
+        },
+        "one-out-of-n": {
+          "primary": "Chiavi di riserva",
+          "secondary": "Ogni firmatario può firmare le transazioni da solo."
+        },
+        "single-signature": {
+          "primary": "Firma singola",
+          "secondary": "Nessun co-firmatario. Solo una coppia di chiavi."
+        }
+      },
+      "title": "Scegli come deve funzionare il tuo account"
     },
     "signers-editor": {
       "list": {
@@ -116,6 +145,10 @@
           "long": "GABCDEFGHIJK… o alice*example.org",
           "short": "GABC… o indirizzo"
         }
+      },
+      "threshold": {
+        "primary": "Firme richieste",
+        "secondary": "Numero di firme necessarie per autorizzare le transazioni"
       },
       "validation": {
         "existing-signer": "Impossibile aggiungere un firmatario esistente.",
@@ -200,6 +233,7 @@
       "text": {
         "primary": "Multi-firma",
         "secondary": {
+          "cosigner-of": "Questo account è co-firmatario di",
           "short": "Gestisci i cofirmatari",
           "long": "Crea account con firma multipla e gestisci i co-firmatari"
         }

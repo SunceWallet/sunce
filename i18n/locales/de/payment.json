@@ -25,7 +25,8 @@
     }
   },
   "note": {
-    "issuance": "Ausgewähltes Asset wird von Ihrem Konto ausgegeben. Beim Senden werden neue Token erstellt."
+    "issuance": "Ausgewähltes Asset wird von Ihrem Konto ausgegeben. Beim Senden werden neue Token erstellt.",
+    "memo-not-checked": "Es konnte nicht geprüft werden, ob diese Adresse zu einer Börse gehört. Falls ja, geben Sie das Memo an, das die Börse verlangt."
   },
   "title": {
     "send": "Guthaben senden",

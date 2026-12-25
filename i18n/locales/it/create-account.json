@@ -3,7 +3,8 @@
     "cancel": "Annulla",
     "confirm": "Conferma",
     "create": "Crea un profilo",
-    "import": "Importa account"
+    "import": "Importa account",
+    "join-shared": "Aggiungi account"
   },
   "action-selection": {
     "create": {
@@ -13,6 +14,10 @@
     "import": {
       "description": "Ripristina l'account dal backup",
       "label": "Importa account"
+    },
+    "join-shared": {
+      "description": "Co-firma un account condiviso",
+      "label": "Unisciti all'account"
     }
   },
   "base-name": {
@@ -36,6 +41,13 @@
       "label": "Chiave segreta",
       "title": "Importa esistente"
     },
+    "multisig-account": {
+      "explanation-long": "Assicurati che l'account a cui unirti abbia almeno 2 XLM, in modo che possano aggiungerti come co-firmatario.",
+      "explanation-short": "Assicurati che l'account a cui unirti sia stato finanziato.",
+      "helper-text": "L'indirizzo dell'account multi-firma (chiave pubblica)",
+      "placeholder": "GABCDEFGH…",
+      "label": "Account multi-firma"
+    },
     "password": {
       "label": "Parola d'ordine",
       "placeholder": "Inserisci una password"
@@ -46,6 +58,14 @@
     }
   },
   "options": {
+    "cosigner": {
+      "label": "Unisciti a un account condiviso",
+      "description": "Co-firma un account multi-firma"
+    },
+    "cosigner-import": {
+      "label": "Co-firma un account condiviso",
+      "description": "La chiave è firmataria di un altro account"
+    },
     "import": {
       "label": "Importa chiave segreta",
       "description": "Ripristina l'account dal backup"

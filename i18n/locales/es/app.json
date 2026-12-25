@@ -36,7 +36,7 @@
         "title": "Pago recibido | {{account}}",
         "body": "Recibido {{amount}} {{assetCode}}"
       },
-      "Intercambio-completado": {
+      "trade-completed": {
         "title": "Intercambio completado | {{account}}"
       }
     },
@@ -56,6 +56,15 @@
           "text": "A partir de ahora Sunce mostrará notificaciones"
         },
         "message": "Habilitar notificaciones"
+      },
+      "protocol-handler": {
+        "error": "No se pudo registrar Sunce como aplicación predeterminada.",
+        "message": "¿Quiere que Sunce gestione los enlaces interactivos de Stellar en este equipo (recomendado)?",
+        "success": "Sunce se registró como aplicación predeterminada.",
+        "tooltip": {
+          "dismiss": "Desechar",
+          "install": "Instalar"
+        }
       }
     }
   },

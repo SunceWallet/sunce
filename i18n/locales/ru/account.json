@@ -344,6 +344,7 @@
     }
   },
   "context-menu": {
+    "label": "Меню аккаунта",
     "account-settings": {
       "label": "Настройки аккаунта"
     },
@@ -432,7 +433,7 @@
     "transaction-list": {
       "offer-description": {
         "prefix": {
-          "default": "Ордер",
+          "default": "Разместить ордер",
           "cancel": "Отменить ордер",
           "update": "Обновить ордер"
         },
@@ -443,6 +444,7 @@
         "from": "От",
         "to": "Кому",
         "memo": "Заметка",
+        "order-trade": "Сделка по ордеру",
         "remote-public-keys": {
           "more": "ещё"
         },

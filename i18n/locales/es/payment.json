@@ -25,7 +25,8 @@
     }
   },
   "note": {
-    "issuance": "El activo seleccionado es emitido por su cuenta. Se acuñarán nuevos tokens al gastar"
+    "issuance": "El activo seleccionado es emitido por su cuenta. Se acuñarán nuevos tokens al gastar",
+    "memo-not-checked": "No se pudo comprobar si esta dirección pertenece a un exchange. Si es así, indique el memo que pide el exchange."
   },
   "title": {
     "send": "Envía fondos",
