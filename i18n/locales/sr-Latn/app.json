@@ -21,10 +21,7 @@
       },
       "tooltip": "Dostupno ažuriranje"
     },
-    "title": {
-      "testnet": "Testnet računi",
-      "mainnet": "Moji računi"
-    }
+    "title": "Moji računi"
   },
   "notification": {
     "desktop": {

@@ -96,7 +96,8 @@ function AllAccountsPage() {
   const headerContent = React.useMemo(
     () => (
       <MainTitle
-        title={networkSwitch === "testnet" ? t("app.all-accounts.title.testnet") : t("app.all-accounts.title.mainnet")}
+        // The same for both networks, as a longer title would wrap and move the switch
+        title={t("app.all-accounts.title")}
         titleColor="inherit"
         titleStyle={isWidthMax450 ? { marginRight: 0 } : {}}
         hideBackButton

@@ -21,10 +21,7 @@
       },
       "tooltip": "Update verfügbar"
     },
-    "title": {
-      "testnet": "Testnet-Konten",
-      "mainnet": "Meine Konten"
-    }
+    "title": "Meine Konten"
   },
   "notification": {
     "desktop": {
