@@ -13,6 +13,8 @@ import { makeStyles } from "@material-ui/core/styles"
 import AddIcon from "@material-ui/icons/Add"
 import CallMadeIcon from "@material-ui/icons/CallMade"
 import CallReceivedIcon from "@material-ui/icons/CallReceived"
+import ExpandLessIcon from "@material-ui/icons/ExpandLess"
+import ExpandMoreIcon from "@material-ui/icons/ExpandMore"
 import RemoveIcon from "@material-ui/icons/Remove"
 import SettingsIcon from "@material-ui/icons/Settings"
 import SwapHorizIcon from "@material-ui/icons/SwapHoriz"
@@ -32,6 +34,7 @@ import { stringifyAsset, stringifyAssetToReadableString } from "~Generic/lib/ste
 import MemoMessage from "~Transaction/components/MemoMessage"
 import TransactionReviewDialog from "~TransactionReview/components/TransactionReviewDialog"
 import { useOperationTitle } from "~TransactionReview/components/Operations"
+import { getFillPriceText, groupOrderFills, OrderFillGroup } from "../lib/orderFillGroups"
 
 const dedupe = <T extends any>(array: T[]): T[] => Array.from(new Set(array))
 const doNothing = () => undefined
@@ -463,15 +466,24 @@ export const TransactionListItem = React.memo(function TransactionListItem(props
   )
 })
 
-/** Cannot be opened, as the transaction belongs to somebody else */
-function OrderFillListItem(props: { className?: string; createdAt: string; fill: OrderFill }) {
+function OrderFillAmounts(props: { fill: OrderFill }) {
   const { bought, sold } = props.fill
-  const isSmallScreen = useIsMobile()
-  const { t } = useTranslation()
   const balanceChanges = [
     { asset: sold.asset, balanceChange: sold.amount.mul(-1), publicKeys: [] },
     { asset: bought.asset, balanceChange: bought.amount, publicKeys: [] }
   ]
+
+  return (
+    <ListItemText primaryTypographyProps={{ align: "right" }} style={{ flexShrink: 0, paddingRight: 0 }}>
+      <TransactionListBalanceChangeGrid balanceChanges={balanceChanges} />
+    </ListItemText>
+  )
+}
+
+/** Cannot be opened, as the transaction belongs to somebody else */
+function OrderFillListItem(props: { className?: string; createdAt: string; fill: OrderFill }) {
+  const isSmallScreen = useIsMobile()
+  const { t } = useTranslation()
 
   return (
     <ListItem className={props.className}>
@@ -484,12 +496,85 @@ function OrderFillListItem(props: { className?: string; createdAt: string; fill:
         secondary={<Time time={props.createdAt} />}
         style={getTitleStyle(isSmallScreen)}
       />
-      <ListItemText primaryTypographyProps={{ align: "right" }} style={{ flexShrink: 0, paddingRight: 0 }}>
-        <TransactionListBalanceChangeGrid balanceChanges={balanceChanges} />
-      </ListItemText>
+      <OrderFillAmounts fill={props.fill} />
     </ListItem>
   )
 }
+
+/** The relative time would make the groups of several days look the same */
+function GroupTime(props: { time: string }) {
+  const date = new Date(props.time)
+  const now = new Date()
+  if (date.toDateString() === now.toDateString()) return <Time time={props.time} />
+
+  const year = date.getFullYear() === now.getFullYear() ? undefined : "numeric"
+  return (
+    <span style={{ whiteSpace: "nowrap" }}>
+      {date.toLocaleString(undefined, { day: "numeric", month: "short", year })}
+    </span>
+  )
+}
+
+function OrderFillGroupListItem(props: {
+  className?: string
+  expanded: boolean
+  group: OrderFillGroup
+  onToggle: (group: OrderFillGroup) => void
+}) {
+  const { expanded, group, onToggle } = props
+  const isSmallScreen = useIsMobile()
+  const { t } = useTranslation()
+  const count = group.fills.length
+  const ToggleIcon = expanded ? ExpandLessIcon : ExpandMoreIcon
+
+  return (
+    <ListItem aria-expanded={expanded} button className={props.className} onClick={() => onToggle(group)}>
+      <ListItemIcon style={{ marginRight: isSmallScreen ? 0 : undefined }}>
+        <SwapHorizIcon />
+      </ListItemIcon>
+      <ListItemText
+        primary={
+          <>
+            {t("account.transactions.transaction-list.item.order-trade")}
+            <ToggleIcon style={{ fontSize: "1.5em", marginLeft: 4, verticalAlign: "middle" }} />
+          </>
+        }
+        primaryTypographyProps={{ style: getTitleStyle(isSmallScreen) }}
+        secondary={
+          <>
+            {t("account.transactions.transaction-list.item.trade-count", {
+              count,
+              total: group.mayGrow ? `${count}+` : count
+            })}
+            &nbsp;&nbsp;|&nbsp; <GroupTime time={group.created_at} />
+          </>
+        }
+        style={getTitleStyle(isSmallScreen)}
+      />
+      <OrderFillAmounts fill={group.fill} />
+    </ListItem>
+  )
+}
+
+function GroupedOrderFillListItem(props: { className?: string; createdAt: string; fill: OrderFill }) {
+  const isSmallScreen = useIsMobile()
+
+  return (
+    <ListItem className={props.className}>
+      <ListItemText
+        primary={new Date(props.createdAt).toLocaleString(undefined, { hour: "numeric", minute: "2-digit" })}
+        primaryTypographyProps={{ style: { fontSize: isSmallScreen ? "0.8rem" : undefined } }}
+        secondary={getFillPriceText(props.fill)}
+        // Further than the title of the group
+        style={{ paddingLeft: isSmallScreen ? 64 : 96 }}
+      />
+      <OrderFillAmounts fill={props.fill} />
+    </ListItem>
+  )
+}
+
+/** About 300 entries. Without a limit, a group that takes in all of them would load the whole history */
+const MAX_AUTOMATIC_LOADS = 20
 
 interface LoadMoreTransactionsListItemProps {
   oldestRowKey?: string
@@ -503,10 +588,16 @@ const LoadMoreTransactionsListItem = React.memo(function LoadMoreTransactionsLis
   const { oldestRowKey, onLoadMore } = props
   const { t } = useTranslation()
   const ref = React.useRef<HTMLLIElement>(null)
+  /** Since the row was out of view, or the button was pressed */
+  const automaticLoads = React.useRef(0)
 
   React.useEffect(() => {
     const observer = new IntersectionObserver((entries) => {
-      if (entries[entries.length - 1].isIntersecting) {
+      if (entries.some((entry) => !entry.isIntersecting)) {
+        automaticLoads.current = 0
+      }
+      if (entries[entries.length - 1].isIntersecting && automaticLoads.current < MAX_AUTOMATIC_LOADS) {
+        automaticLoads.current++
         onLoadMore()
       }
     })
@@ -516,11 +607,16 @@ const LoadMoreTransactionsListItem = React.memo(function LoadMoreTransactionsLis
     // failed request would be repeated right away. The button is there to try again
   }, [oldestRowKey, onLoadMore])
 
+  const loadManually = () => {
+    automaticLoads.current = 0
+    onLoadMore()
+  }
+
   return (
     <ListItem ref={ref} style={{ borderBottom: "none", height: 75 }}>
       <ListItemText disableTypography style={{ textAlign: "center" }}>
         <ActionButton
-          onClick={onLoadMore}
+          onClick={loadManually}
           loading={props.pending}
           style={{ margin: "0 auto", paddingLeft: 16, paddingRight: 16 }}
           variant="text"
@@ -604,38 +700,79 @@ function TransactionList(props: TransactionListProps) {
     }, 0)
   }, [props.account.id, router.history])
 
+  // Keys of fills. A group is expanded if one of its fills is in here, so it does not matter what arrives around it
+  const [expandedKeys, setExpandedKeys] = React.useState<string[]>([])
+
+  const toggleGroup = React.useCallback((group: OrderFillGroup) => {
+    const keys = group.fills.map((fill) => fill.key)
+    setExpandedKeys((current) =>
+      current.some((key) => keys.includes(key)) ? current.filter((key) => !keys.includes(key)) : [...current, keys[0]]
+    )
+  }, [])
+
+  const rows = React.useMemo(
+    () => groupOrderFills(props.transactions, Boolean(props.olderTransactionsAvailable)),
+    [props.transactions, props.olderTransactionsAvailable]
+  )
+
   const transactionListItems = React.useMemo(
     () => (
       <>
-        {props.transactions.map((row) => (
-          <EntryAnimation
-            key={row.key}
-            // Animate only if it's a new tx, not if we just haven't rendered it before
-            animate={Date.now() - new Date(row.created_at).getTime() < 10_000}
-          >
-            <InlineErrorBoundary height={72}>
-              {"fill" in row ? (
-                <OrderFillListItem
-                  className={`${classes.listItem} ${classes.card}`}
-                  createdAt={row.created_at}
-                  fill={row.fill}
-                />
-              ) : (
-                <TransactionListItem
-                  accountID={props.account.accountID}
+        {rows.map((row) => {
+          if ("fills" in row) {
+            const expanded = row.fills.some((fill) => expandedKeys.includes(fill.key))
+            return (
+              // Not animated, as the end of the animation would lose the focus
+              <InlineErrorBoundary key={row.key} height={72}>
+                <OrderFillGroupListItem
                   className={classes.listItem}
-                  createdAt={row.created_at}
-                  exactPaymentSummary={row.exactPaymentSummary}
-                  onOpenTransaction={openTransaction}
-                  transaction={row.decodedTx}
+                  expanded={expanded}
+                  group={row}
+                  onToggle={toggleGroup}
                 />
-              )}
-            </InlineErrorBoundary>
-          </EntryAnimation>
-        ))}
+                {expanded
+                  ? row.fills.map((fill) => (
+                      <GroupedOrderFillListItem
+                        key={fill.key}
+                        className={`${classes.listItem} ${classes.card}`}
+                        createdAt={fill.created_at}
+                        fill={fill.fill}
+                      />
+                    ))
+                  : null}
+              </InlineErrorBoundary>
+            )
+          }
+          return (
+            <EntryAnimation
+              key={row.key}
+              // Animate only if it's a new tx, not if we just haven't rendered it before
+              animate={Date.now() - new Date(row.created_at).getTime() < 10_000}
+            >
+              <InlineErrorBoundary height={72}>
+                {"fill" in row ? (
+                  <OrderFillListItem
+                    className={`${classes.listItem} ${classes.card}`}
+                    createdAt={row.created_at}
+                    fill={row.fill}
+                  />
+                ) : (
+                  <TransactionListItem
+                    accountID={props.account.accountID}
+                    className={classes.listItem}
+                    createdAt={row.created_at}
+                    exactPaymentSummary={row.exactPaymentSummary}
+                    onOpenTransaction={openTransaction}
+                    transaction={row.decodedTx}
+                  />
+                )}
+              </InlineErrorBoundary>
+            </EntryAnimation>
+          )
+        })}
       </>
     ),
-    [props.transactions, props.account.accountID, classes.card, classes.listItem, openTransaction]
+    [rows, expandedKeys, toggleGroup, props.account.accountID, classes.card, classes.listItem, openTransaction]
   )
 
   if (props.transactions.length === 0 && !props.olderTransactionsAvailable) {

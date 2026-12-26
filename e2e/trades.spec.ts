@@ -3,14 +3,16 @@ import { Asset, Keypair, Operation } from "@stellar/stellar-sdk"
 import { expect, historyRows, scrollHistory, test } from "./app"
 import { FakeHorizonServers } from "./fake-horizon"
 
-// The criteria R1 to R10 of doc/trades-in-history.md
+// The criteria R1 to R10 of doc/trades-in-history.md, and G1 to G11 of doc/group-trades-in-history.md
 
 const alice = Keypair.random()
 const id = alice.publicKey()
 const accounts = [{ keypair: alice, name: "Alice" }]
 const effectsPath = new RegExp(`/accounts/${id}/effects\\?.*limit=200`)
 
-const orderRows = (page: Page) => page.getByRole("listitem").filter({ hasText: "Order trade" })
+/** Single trades and groups, but not the trades in an expanded group */
+const orderRows = (page: Page) => page.locator("li, [role=button]").filter({ hasText: "Order trade" })
+const groupRow = (page: Page) => page.getByRole("button", { name: /^Order trade/ })
 const offersOf = (horizon: FakeHorizonServers) => horizon.mainnet.latest.accounts.get(id)!.offers
 const openAlice = (page: Page) => page.getByRole("button", { name: "Alice" }).click()
 
@@ -26,6 +28,18 @@ const rows = (page: Page) =>
         return (text.startsWith("Order trade") ? "order " : "") + texts.join(", ")
       })
   )
+
+/** The trades in expanded groups, from top to bottom: the time, the price and the amounts */
+const expandedFills = (page: Page) =>
+  page.getByRole("listitem").evaluateAll(all =>
+    all
+      .map(row => row.textContent!.match(/^(\d+:\d\d\s[AP]M)(1 [A-Z]+ = [\d.]+ [A-Z]+)-\s([\d.]+)XLM([\d.]+)TEST$/))
+      .filter(match => match)
+      .map(match => match!.slice(1).map(text => text.replace(/\s/g, " ")))
+  )
+
+const expandedAmounts = async (page: Page) =>
+  (await expandedFills(page)).map(([, , sold, bought]) => `${parseFloat(sold)} for ${parseFloat(bought)}`)
 
 /** Fills the first order in part. It sells 1 XLM for 1 TEST */
 function fill(horizon: FakeHorizonServers, amount: string) {
@@ -81,8 +95,9 @@ test("R1, R2: an order that is filled shows within 5 s", async ({ horizon, start
   expect(await rows(page)).toEqual(["order -0.4 XLM, 0.4 TEST", "7 XLM"])
 
   fill(horizon, "0.6")
-  await expect(orderRows(page)).toHaveCount(2, { timeout: 5000 })
-  expect((await rows(page))[0]).toBe("order -0.6 XLM, 0.6 TEST")
+  await expect.poll(() => rows(page), { timeout: 5000 }).toEqual(["order -1 XLM, 1 TEST", "7 XLM"])
+  await groupRow(page).click()
+  expect(await expandedAmounts(page)).toEqual(["0.6 for 0.6", "0.4 for 0.4"])
 })
 
 for (const fails of [false, true]) {
@@ -137,9 +152,10 @@ test("R5, R6: one transaction can fill two orders, or pay the account as well", 
   })
   const page = await startApp({ accounts })
   await openAlice(page)
-  // 0.4 for 0.4, and 0.5 for 1
-  const expected = ["3 XLM", "order -0.1 XLM, 0.1 TEST", "order -0.9 XLM, 1.4 TEST"]
-  await expect.poll(() => rows(page)).toEqual(expected)
+  await expect.poll(() => rows(page)).toEqual(["3 XLM", "order -1 XLM, 1.5 TEST"])
+  await groupRow(page).click()
+  // The second one is 0.4 for 0.4, and 0.5 for 1
+  expect(await expandedAmounts(page)).toEqual(["0.1 for 0.1", "0.9 for 1.4"])
 
   await historyRows(page).click()
   await expect(page.getByRole("dialog")).toContainText("3.0000000")
@@ -239,4 +255,94 @@ test("R10: older trades appear after an update from version 1", async ({ horizon
   const page = await startApp({ keepStorage: true })
   await expectRows(page, expected)
   await expect(page.getByRole("button", { name: "Load more" })).toHaveCount(0)
+})
+
+test("G6, G8: a group can be expanded, and stays so when something arrives", async ({ horizon, startApp }) => {
+  fill(horizon, "0.1")
+  fill(horizon, "0.2")
+  const page = await startApp({ accounts })
+  await openAlice(page)
+  const group = groupRow(page)
+  await expect(group).toContainText("2 trades")
+  await expect(group).toHaveAttribute("aria-expanded", "false")
+
+  await group.click()
+  await expect(group).toHaveAttribute("aria-expanded", "true")
+  expect(await expandedAmounts(page)).toEqual(["0.2 for 0.2", "0.1 for 0.1"])
+  await page.keyboard.press("Enter")
+  await expect(group).toHaveAttribute("aria-expanded", "false")
+  expect(await expandedAmounts(page)).toEqual([])
+  await page.keyboard.press("Enter")
+  await expect(group).toHaveAttribute("aria-expanded", "true")
+
+  await expect.poll(() => horizon.openStreams()).toContain(`/accounts/${id}/effects`)
+  fill(horizon, "0.3")
+  await expect(group).toContainText("3 trades")
+  await expect(group).toBeFocused()
+  expect(await rows(page)).toEqual(["order -0.6 XLM, 0.6 TEST"])
+  expect(await expandedAmounts(page)).toEqual(["0.3 for 0.3", "0.2 for 0.2", "0.1 for 0.1"])
+
+  horizon.addPayments(id, [{ amount: "5" }])
+  await expect.poll(() => rows(page)).toEqual(["5 XLM", "order -0.6 XLM, 0.6 TEST"])
+  await expect(group).toHaveAttribute("aria-expanded", "true")
+
+  // These belong to a run of their own
+  fill(horizon, "0.05")
+  fill(horizon, "0.05")
+  await expect.poll(() => rows(page)).toEqual(["order -0.1 XLM, 0.1 TEST", "5 XLM", "order -0.6 XLM, 0.6 TEST"])
+  await expect(group.first()).toHaveAttribute("aria-expanded", "false")
+  expect(await expandedAmounts(page)).toEqual(["0.3 for 0.3", "0.2 for 0.2", "0.1 for 0.1"])
+})
+
+test("G1, G6: a group of an earlier day shows its date, and its trades their time and price", async ({
+  horizon,
+  startApp
+}) => {
+  const second = offersOf(horizon)[1].id
+  horizon.addTransaction({ fills: [{ owner: id, offerID: second, amount: "0.2" }] })
+  horizon.addTransaction({ fills: [{ owner: id, offerID: second, amount: "0.3" }] })
+  const page = await startApp({ accounts })
+  const [newer, older] = horizon.mainnet.transactions.slice(-2).reverse()
+  const format = (options: Intl.DateTimeFormatOptions) =>
+    [newer, older].map(({ created_at }) => new Date(created_at).toLocaleString("en-US", options).replace(/\s/g, " "))
+
+  await page.clock.setFixedTime(Date.now() + 2 * 24 * 60 * 60 * 1000)
+  await openAlice(page)
+  const isOtherYear = new Date(Date.now() + 2 * 24 * 60 * 60 * 1000).getFullYear() !== new Date().getFullYear()
+  const [date] = format({ day: "numeric", month: "short", year: isOtherYear ? "numeric" : undefined })
+  await expect(groupRow(page)).toContainText("2 trades")
+  await expect(groupRow(page)).toContainText(date)
+
+  await groupRow(page).click()
+  const [newerTime, olderTime] = format({ hour: "numeric", minute: "2-digit" })
+  // Each XLM was sold for 2 TEST
+  expect(await expandedFills(page)).toEqual([
+    [newerTime, "1 TEST = 0.5 XLM", "0.3000", "0.6000"],
+    [olderTime, "1 TEST = 0.5 XLM", "0.2000", "0.4000"]
+  ])
+})
+
+test("G9: older history loads although it only adds to a group", async ({ horizon, startApp }) => {
+  horizon.addPayments(id, [{ amount: "7" }])
+  for (let count = 0; count < 40; count++) fill(horizon, "0.01")
+  const page = await startApp({ accounts })
+  await openAlice(page)
+  await expect.poll(() => rows(page)).toEqual(["order -0.4 XLM, 0.4 TEST", "7 XLM"])
+  await expect(groupRow(page)).toContainText("40 trades")
+})
+
+test("G10, G11: loading stops by itself, and goes on with the button", async ({ horizon, startApp }) => {
+  horizon.addPayments(id, [{ amount: "7" }])
+  for (let count = 0; count < 400; count++) fill(horizon, "0.001")
+  const page = await startApp({ accounts })
+  await openAlice(page)
+  // The first 15, and 20 loads of up to 15
+  const loaded = async () => Number((await groupRow(page).textContent())!.match(/(\d+)\+ trades/)![1])
+  await expect.poll(loaded, { timeout: 30_000 }).toBeGreaterThan(250)
+  await page.waitForTimeout(3000)
+  expect(await loaded()).toBeLessThanOrEqual(315)
+
+  await page.getByRole("button", { name: "Load more" }).click()
+  await expect(historyRows(page)).toHaveCount(1, { timeout: 30_000 })
+  await expect(groupRow(page)).toContainText("400 trades")
 })
