@@ -1,6 +1,6 @@
 # Signing with a fingerprint or Face ID
 
-Status: draft of 2026-12-25, revised on 2026-12-26 after a review. Not started. For [SunceWallet/sunce#419](https://github.com/SunceWallet/sunce/issues/419).
+Status: draft of 2026-12-25, revised on 2026-12-26 after two reviews. Not started. For [SunceWallet/sunce#419](https://github.com/SunceWallet/sunce/issues/419).
 Written against `5fe0ebd2`. Nothing in here was tried on a device yet, see section 6.
 
 ## 1. Summary
@@ -28,9 +28,9 @@ Written against `5fe0ebd2`. Nothing in here was tried on a device yet, see secti
 | B3 | The switch is on | The user turns it off | It is off at once, and the sealed copy is deleted |
 | B4 | It is on | A transaction is reviewed | No password field. "Confirm" has a fingerprint icon, and there is a "Use password" link. The prompt does not open by itself, so that the user reads the transaction first |
 | B5 | - | The user presses "Confirm" and passes the check | The transaction is signed and goes on as today. One check gives one signature |
-| B6 | The prompt is open | The user cancels it | Nothing is signed or sent, and the review screen stays as it was. A WalletConnect request is not rejected. If the prompt never answers, "Use password" still works |
+| B6 | The prompt is open | The user cancels it | Nothing is signed or sent, and the review screen stays as it was. A WalletConnect request is not rejected. A prompt that goes away without an answer counts as canceled |
 | B7 | - | The check fails, or the system blocks it after too many attempts | The password field appears with the reason. "Use fingerprint" leads back |
-| B8 | It is on | A finger or face is added on the phone | The next attempt of each account says so, turns its switch off and asks for the password. Below the password field, the user can choose to turn it on again |
+| B8 | It is on | A finger or face is added on the phone, or all are removed | The next attempt of each account says so, turns its switch off and asks for the password. Below the password field, the user can choose to turn it on again |
 | B9 | It is on | The user changes the password | It stays on |
 | B10 | It is on | The password is removed, or the account is deleted | The sealed copy is deleted too |
 | B11 | It is on | The secret key is exported, or the password is changed or removed | This still needs the password |
@@ -62,6 +62,9 @@ B4 to B8 apply wherever the review form is used: own transactions, multi-signatu
 | A6 | `TransactionSender` keeps the last password error when the dialog closes, so the form of the next transaction gets it too | `submitTransaction` in `TransactionSender.tsx` |
 | A7 | While WalletConnect signs, its review form is disabled. That hides "Confirm" and shows the links of a finished transaction | `disabled={pending}` in `WalletConnectHandler.tsx` |
 | A8 | Whether biometrics are available is read once, when the app starts. On iOS, a lockout at that moment counts as unavailable | `SettingsProvider` in `settings.tsx`, `isBiometricAuthAvailable` in `bio-auth.ts` |
+| A9 | On phones, every error while signing is reported as a wrong password | `respondWithSignedTransaction` in `keystore.ts` |
+| A10 | `removeKey` of the `key-store` library throws if there is no such key | `node_modules/key-store/lib/index.js` |
+| A11 | `pause` shows the splash screen and `resume` starts the app lock, which hides it again. Each looks by itself whether the last native interaction was more than 750 ms ago. If only `pause` finds so, the splash screen stays until the app is left and opened again | `onPause` and `onResume` in `app.cordova.ts` |
 
 ### The plugin
 
@@ -77,21 +80,24 @@ B4 to B8 apply wherever the review form is used: own transactions, multi-signatu
 | F6 | An empty text does not reset such an option either | Never pass a `description` on Android, as the app lock would show it |
 | F7 | iOS stores the secret without a prompt | Load it once right after storing, so that the Face ID permission is asked for in the settings, not at the first payment |
 | F8 | On Android, `isAvailable` also accepts weak face recognition, which cannot protect a key | Turning it on fails there. Say so (F12) and leave the switch off |
-| F9 | Only one call at a time gets an answer | Never open two prompts at once |
+| F9 | Only one call at a time gets an answer. This includes `isAvailable` | One function runs all calls, see "Prompts" in 4.2 |
 | F10 | On iOS, options do not stay set, but `disableBackup: false` replaces the system's text for the passcode button with a fixed "Use Pin" | Do not pass it there |
 | F11 | **On Android, a missing key is replaced by a new one without notice.** The user passes the prompt, and only then decryption fails, with -100. Happens if the system deleted the key, and after a restored backup | When loading on Android, treat -100 like -113. Otherwise every later attempt fails the same way |
 | F12 | Many error messages are technical, such as `BIOMETRIC_UNKNOWN_ERROR` | Show our own texts |
 | F13 | The button to cancel says "Cancel" on Android, whatever the language | Pass a translated `cancelButtonTitle`. It then stays set for the app lock too (F5), which does no harm |
-| F14 | On iOS, `isAvailable` tells Face ID and Touch ID apart. Android only says "biometric" | Use the right name on iOS |
+| F14 | On iOS, `isAvailable` tells Face ID and Touch ID apart. Android only says "biometric", or "finger" before Android 9 | Use the right name on iOS |
+| F15 | On iOS, the secret is loaded on the main thread, which waits until the prompt is answered | The page probably stands still meanwhile, and gets `pause` and `visibilitychange` only afterwards. To be tried, see section 6 |
+| F16 | On iOS, loading the secret only ever fails with -100, -102, -108 or -113 | Too many attempts cannot be told apart there. They get the general text |
+| F17 | On Android, -106 (no finger or face is set up) comes before the key is touched. Android has deleted the key by then | When loading on Android, treat -106 like -113 too |
 
-Error codes: -108 and -109 are "canceled", -111 and -112 are "too many attempts", -113 is "no secret", and -100 is "unknown". On Android, -113 is also the answer after a finger was added. What iOS answers then has to be tried, see section 6.
+Error codes: -108 and -109 are "canceled", -111 and -112 are "too many attempts", -113 is "no secret", -102 is "failed", -106 is "none set up", and -100 is "unknown". On Android, -113 is also the answer after a finger was added. What iOS answers then has to be tried, see section 6.
 
 ## 4. Design
 
 ### 4.1 Storage
 
 - **Sealing key:** `nanoid(32)`, 192 random bits, stored with `registerBiometricSecret`.
-- **Sealed copies:** a second store of the `key-store` library, the one that already encrypts the accounts. It is saved in the secure storage under the new key `biometric-keys`, with the account ID as key ID and the sealing key as password. One iteration is enough, as there is no weak password to stretch. So signing is also faster than with the password.
+- **Sealed copies:** a second store of the `key-store` library, the one that already encrypts the accounts. It is saved in the secure storage under the new key `biometric-keys`, with the account's `id` as key ID and the sealing key as password. That is the ID in the wallet's main store, not `accountID`, which is a public key. "Account ID" means `id` in all of this section. One iteration is enough, as there is no weak password to stretch. So signing is also faster than with the password.
 
 `initKeyStore` gets the storage key and the iterations as parameters, so both stores share its queue and its handling of failed writes. Registering the handlers moves out of it.
 
@@ -112,9 +118,11 @@ A new file `src/App/cordova/bio-signing.ts` with these handlers:
 
 Step 2 must not register a new key after just any failure. iOS does so without a prompt, so a short lockout would make the copies of all other accounts useless.
 
+It fails with a wrong password, a `BiometricCanceledError` or a `BiometricFailedError`. The dialog has a text for each, see 4.4.
+
 Copies that belong to a lost sealing key stay until their account is used. They open nothing, and each account then gets its own notice and offer (B8).
 
-**Turn off** (`DisableBiometricSigning`: account ID): delete the sealed copy. No prompt.
+**Turn off** (`DisableBiometricSigning`: account ID): delete the sealed copy, if there is one. No prompt.
 
 **Unlock** (`UnlockWithBiometrics`: account ID, prompt texts)
 
@@ -127,16 +135,30 @@ Copies that belong to a lost sealing key stay until their account is used. They 
 | Failure of "Unlock" | Error | Effect |
 |---|---|---|
 | Canceled (-108, -109) | `BiometricCanceledError` | None |
-| Sealing key gone (-113, on Android also -100, see F11), no copy, or it cannot be decrypted or does not match | `BiometricResetError` | The sealed copy of this account is deleted |
+| Sealing key gone (-113, on Android also -100 and -106, see F11 and F17), no copy, or it cannot be decrypted or does not match | `BiometricResetError` | The sealed copy of this account is deleted |
 | Anything else, such as too many attempts | `BiometricFailedError`, with the code | None. The copy stays |
 
 **Changes to existing handlers:**
 
-- `RemoveKey` deletes the sealed copy first. Because of A4, a new account could otherwise sign with the key of a deleted one. Step 2 of "Unlock" is a second safeguard.
-- `SaveKey` deletes it if the account has no password afterwards (B10). Otherwise it stays, as the secret key is the same (B9).
+- `RemoveKey` deletes the sealed copy first, if there is one. Most accounts have none, and deleting them must not fail (A10). Because of A4, a new account could otherwise sign with the key of a deleted one. Step 2 of "Unlock" is a second safeguard.
+- `SaveKey` does the same if the account has no password afterwards (B10). Otherwise it stays, as the secret key is the same (B9).
+- If the sealed copy cannot be deleted, both stop with that error and change nothing else. The user can try again.
 - `GetPublicKeyData` adds `biometricSigning`, which says whether there is a sealed copy. It is always derived, never read from the saved data, so the two cannot disagree. Desktop and web leave it out, which means off.
-- All prompts, including the test prompt, call `refreshLastNativeInteractionTime()` before they open, and again after any answer, also "canceled" (A5). **The second call is left out if the page was hidden in between** (`visibilitychange`). Android probably delivers the answer only when the user comes back, right before `resume`. The app lock would then be skipped, however long the user was away.
 - `bioAuthenticate()` passes `disableBackup: false` on Android (F5, F10).
+
+**Prompts.** One function in `src/App/cordova/bio-auth.ts` runs all calls to the plugin, as only one at a time gets an answer (F9):
+
+- While a prompt is open, another one from the app is not opened and counts as canceled. `isAvailable` waits.
+- The app lock goes first. If it has to open its prompt while another one has no answer yet, the other one counts as canceled.
+- On Android, a prompt that has no answer one second after `resume` counts as canceled too, as the prompt is gone by then. A late answer is ignored. So a lost answer blocks nothing.
+
+It also decides whether the app locks because of a prompt (B13). This replaces `refreshLastNativeInteractionTime()` for the test prompt, and signing uses it from the start. The 750 ms (A5, A11) stay for links and for the app lock's own prompt.
+
+- A `pause` while such a prompt is open shows no splash screen, and the `resume` that belongs to it does not lock the app. It does not matter how long the prompt was open, or whether it was passed.
+- If the page is hidden while the prompt is open (`visibilitychange`), the user has left the app. The splash screen is then shown, and the `resume` locks as usual. Android probably delivers the answer only when the user comes back, right before `resume`, so the answer must not change this.
+- A `pause` that comes after the answer is an ordinary one: the app locks. That is the safe side if iOS delivers it late (F15).
+
+The function does not import `app.cordova.ts`, which needs a DOM, so it can be tested in Node.
 
 ### 4.3 App
 
@@ -150,12 +172,13 @@ So all failures of biometrics stay in the form. The callers of A1 and `signTrans
 - `Account` gets `biometricSigning`.
 - `AccountsContext` gets functions to turn it on, to turn it off, and to unlock. Each reads the account again if its switch may have changed, also after a `BiometricResetError`.
 - The form keeps in its own state whether it shows the button or the password field, as some callers hold on to an old `Account` object.
-- It shows a password error of its caller only after the user has entered a password in this form (A6).
-- "Use password" works while the prompt is open. The form then ignores a late answer, and the token expires.
+- It shows a password error of its caller only once a "Confirm" in this form has returned (A6).
+- If that "Confirm" used a token, the error means that signing failed, for example because the token had expired (A9). The password field then appears with "That didn't work". Otherwise the user would pass the check and see nothing happen. That the form is still there is no sign of an error, as it also stays for a moment after a success.
+- Where the page can be used while the prompt is open, "Use password" works. The form then ignores a late answer, and the token expires.
 
 ### 4.4 Screen
 
-**Review form,** if it is on for the account. The form does not check whether biometrics are available, as that may be outdated (A8). If they are not, the attempt fails and leads to the password (B7).
+**Review form,** if it is on for the account. The form does not check whether biometrics are available, as that may be outdated (A8). If they are not, the attempt fails and leads to the password (B7, B8).
 
 ```
         … transaction details …
@@ -169,8 +192,8 @@ So all failures of biometrics stay in the form. The callers of A1 and `signTrans
 
 | Failure | Label |
 |---|---|
-| Too many attempts (-111, -112) | Too many attempts. Enter your password |
-| Any other `BiometricFailedError` | That didn't work. Enter your password |
+| Too many attempts (-111, -112). Android only (F16) | Too many attempts. Enter your password |
+| Any other `BiometricFailedError`, or a token that did not work (4.3) | That didn't work. Enter your password |
 | `BiometricResetError` | The fingerprints on this phone have changed. Enter your password |
 
 **After a `BiometricResetError`,** there is no "Use fingerprint" link, but a checkbox below the field. It is not ticked:
@@ -184,7 +207,7 @@ So all failures of biometrics stay in the form. The callers of A1 and `signTrans
 
 If it is ticked, "Confirm" first turns signing with biometrics on with this password, which opens the prompt, and then signs with the password. A wrong password shows as today, and nothing is signed. If the prompt is canceled or fails, nothing is signed either, as "cancel" must never send money (B6). The checkbox is then no longer ticked, and the next "Confirm" signs with the password alone.
 
-**Account settings,** below "Change Password". Shown if the account has a password and the phone supports biometrics. The availability is read again each time the settings open (A8). If no finger or face is set up, the switch is disabled and points to the system settings, like the one of the app lock. If it is on, it can always be turned off:
+**Account settings,** below "Change Password". Shown if the account has a password and the phone supports biometrics. The availability is read again each time the settings open, and when the user comes back to the app (`app:resume`), for example from setting up a finger in the system settings (A8). If no finger or face is set up, the switch is disabled and points to the system settings, like the one of the app lock. If it is on, it can always be turned off:
 
 ```
 (fingerprint)  Sign with fingerprint                 [ on ]
@@ -196,6 +219,16 @@ Turning it on opens a small dialog with the password field and this text:
 > Everyone whose fingerprint is set up on this phone will be able to sign transactions of this account. Keep your password: you still need it to export the secret key, and whenever the fingerprints on this phone change.
 
 The first sentence matters because phones are shared with partners and children. The second one because a password that is rarely typed is easily forgotten.
+
+If turning it on fails, the dialog stays open and the switch stays off:
+
+| Failure | Text |
+|---|---|
+| Wrong password | As today |
+| Canceled | None |
+| Too many attempts (-111, -112) | Too many attempts. Try again later |
+| No finger or face is set up (-106) | Set up a fingerprint in the system settings first |
+| Any other, such as weak face recognition (F8) | That didn't work. This phone may not support signing with biometrics |
 
 **App settings:** the text below the switch of the app lock gets a second sentence, "Signing with a fingerprint is turned on in the settings of each account". People who use the app lock will look there first.
 
@@ -213,7 +246,9 @@ The iOS permission text `FACEID_USAGE_DESCRIPTION` in `cordova/package.json` is 
 | The owner is asleep or forced | Must reveal the password | **Weaker.** A finger or a look is enough |
 | Someone watches the user sign | Sees the password | Sees nothing |
 | Backup restored on another phone | Password needed | Same. The sealing key is not part of backups, so B8 applies |
-| Malicious code inside the app | Can read the password as it is typed, then sign at will | Needs a check for each signature, but can choose what is signed. No better protected than that, as the iframe is not sandboxed |
+| Malicious code inside the app | Can read a password as it is typed, and then has the secret key of that account | **Weaker.** One passed check is enough to get the secret keys of **all** accounts that have the switch on |
+
+About the last row: the iframe has the same origin as the outer page and is not sandboxed. Code in it can call the plugin and read `biometric-keys` directly, without our handlers. So "one check gives one signature" (B5), the token and its 10 seconds guard against mistakes in our own code, not against malicious code. Separating the two pages would help the password as well, but is a task of its own.
 
 So it is a trade of some protection for convenience. That is why it is off by default, and set per account: a savings account can keep asking for the password.
 
@@ -231,21 +266,25 @@ One PR, as the parts are not useful alone.
 | Hint in the app settings, Face ID or Touch ID | `src/AppSettings/components/Settings.tsx`, `shared/types/platform.d.ts` |
 | Texts | `i18n/locales/*/{account,account-settings,app-settings,generic}.json`, `cordova/package.json` |
 
-**Unit tests,** with a fake plugin and the fake storage of `keystore.test.ts`:
+**Unit tests,** with a fake plugin and the fake storage of `keystore.test.ts`. That one knows only the key `keys` today, and has to keep the data of each key apart:
 
 - Turn on, unlock, then sign: the signature is valid for the account
 - The token works once, only for its account, not after 10 seconds, and not to export the secret key
 - Wrong password: no prompt, and nothing is saved
 - A second account uses the same sealing key, and both can sign
-- Each row of the failure table in 4.2, with -100 on both systems, and that turning it on repairs a broken state
+- Each row of the failure table in 4.2, with -100 and -106 on both systems, and that turning it on repairs a broken state
 - Turning on a second account during a lockout fails, and the first one can still sign afterwards
 - After a reset, the other accounts get a `BiometricResetError` too, also if the first one was turned on again
 - `biometric-keys` missing or broken: the app starts, and the accounts are there
 - Delete an account, create one with the same ID: it cannot sign with the old key (A4)
 - Password changed: still works. Password removed: the copy is gone
+- **An account that never had the switch on:** deleting it, removing its password and turning the switch off all work (A10)
+- The sealed copy cannot be deleted: the account and its password stay
+- Prompts: `pause` and `resume` around one neither show the splash screen nor lock the app, whether it is passed, canceled, or open for a minute. If the page was hidden, they do both
+- Prompts: a second one is not opened, `isAvailable` waits, the app lock goes first, and after a lost answer the next one works
 - **All calls to the plugin pass the options of F3, F4, F5 and F10.** A missing one goes unnoticed in normal use
 
-Stories for the review form with biometrics on, and after a reset. The end-to-end tests run the web build, which has no biometrics, so they only check that nothing changed there.
+Stories for the review form with biometrics on, after a reset, and with a token that did not work. The end-to-end tests run the web build, which has no biometrics, so they only check that nothing changed there.
 
 **By hand, before release.** The unit tests cannot cover this, and the plugin's behavior is only known from its source:
 
@@ -259,12 +298,20 @@ Stories for the review form with biometrics on, and after a reset. The end-to-en
 | App lock on: leave the app while the prompt is open, and come back after a minute. The app locks (B13) | ✓ | ✓ |
 | Rotate the phone while the prompt is open | ✓ | ✓ |
 | Remove the screen lock, set it up again, then sign (F11) | ✓ | ✓ |
+| Remove all fingers or faces, then sign (F17) | ✓ | ✓ |
+| Set up the first finger or face while the account settings are open, and come back. The switch can be used (A8) | ✓ | ✓ |
 | Deny the Face ID permission | - | ✓ |
 | A phone with weak face recognition only (F8) | ✓ | - |
 
-Rotation is a risk on Android: from its source, the plugin may never answer if its screen is created again. "Use password" has to work then.
+Rotation is a risk on Android: from its source, the plugin does not open its prompt again if its screen is created again. Its empty screen then probably covers the app until the user presses "Back", which counts as canceled. Signing has to work after that.
 
-Try F3, F7, F11, B8 and leaving the app with the prompt open (B13) on one phone of each kind **before** building the UI. The design depends on them. Two answers to look for: the error code of iOS after a face or finger was added, and whether `visibilitychange` fires when the app is left, but not when only the prompt opens.
+**Before building the UI,** try F3, F7, F11, F15, B8 and leaving the app with the prompt open (B13) on one phone of each kind. The design depends on them:
+
+| Expected | Otherwise |
+|---|---|
+| iOS answers -113 after a face or finger was added | If it is -102, B8 would never happen, and turning the switch on again would fail as long as any sealed copy is left. Then, after a -102 on iOS, ask `isAvailable`. If it says "available" or "none set up", treat it as a `BiometricResetError`. If not, it is a lockout, and the copy stays. At worst, some failed attempts turn the switch off without need |
+| On iOS, the app survives being left with the prompt open, and locks when the user comes back (F15) | Our own version of the plugin, which loads the secret in the background |
+| `visibilitychange` fires when the app is left, but not when only the prompt opens | B13 needs another sign that the user has left. Open |
 
 Done when these pass along with `npm run test:unit`, `npm run test:e2e` and `npm run check`.
 
@@ -295,3 +342,4 @@ Changed on 2026-12-26, after a review:
 4. **A changed finger or face turns it off account by account,** at the next attempt of each, instead of for all at once. Otherwise only one account would get the offer of decision 3. Until then, the switch of the others still says "on".
 5. **Unlocking and signing are two steps,** see 4.3 and section 7.
 6. **The sealed copies have their own store,** see 4.1 and section 7. The wallet's main store is never written by this feature.
+7. **Whether a prompt locks the app no longer depends on the 750 ms,** but on whether the user left the app while it was open, see "Prompts" in 4.2. With the clock, a slow phone could get stuck on the splash screen (A11).
