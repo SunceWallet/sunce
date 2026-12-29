@@ -42,6 +42,7 @@ async function updateSettings(
   }
 
   await saveValueIntoStorage(secureStorage, storeKeys.settings, settings)
+  currentSettings = settings as Platform.SettingsData
   return true
 }
 
