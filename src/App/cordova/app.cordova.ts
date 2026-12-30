@@ -110,11 +110,15 @@ function authenticate(contentWindow: Window) {
     try {
       await bioAuthenticate()
       refreshLastNativeInteractionTime()
-    } catch (error) {
+    } catch (error: any) {
       // tslint:disable-next-line no-console
       console.error("Biometric auth failed:", error)
-      // Just start over if auth fails - Block user interactions until auth is done
-      return performAuth()
+      // Android sends -106 without a prompt if no biometrics are enrolled anymore, so trying again would never end.
+      // Removing them takes the PIN of the phone, which also opens the lock.
+      if (error.code !== -106) {
+        // Just start over if auth fails - Block user interactions until auth is done
+        return performAuth()
+      }
     }
     await iframeReady
     hideHtmlSplashScreen(contentWindow)
