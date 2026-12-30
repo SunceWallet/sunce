@@ -84,7 +84,11 @@ interface FingerprintOptions {
 }
 
 interface Fingerprint {
-  isAvailable(success: (result: any) => void, error: (message: any) => void): void
+  isAvailable(
+    success: (result: any) => void,
+    error: (message: any) => void,
+    options?: { allowBackup?: boolean }
+  ): void
   show(options: FingerprintOptions, success: (result: any) => void, error: (error: any) => void): void
 }
 
