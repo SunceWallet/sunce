@@ -1,0 +1,2 @@
+import{a as o}from"./stellar-sdk-N-s38neF.js";import{b_ as i,c0 as c,bZ as f}from"./app-DCV5fUMP.js";var e={},t;function v(){if(t)return e;t=1;var r=i();Object.defineProperty(e,"__esModule",{value:!0}),e.default=void 0;var a=r(c()),u=r(f()),l=(0,u.default)(a.default.createElement("path",{d:"M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"}),"Delete");return e.default=l,e}var n=v();const D=o(n);export{D};
+//# sourceMappingURL=Delete-Cd3bSs-y.js.map
