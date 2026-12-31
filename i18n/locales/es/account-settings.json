@@ -37,6 +37,20 @@
       }
     }
   },
+  "biometric-signing": {
+    "action": {
+      "cancel": "Cancelar",
+      "turn-on": "Activar"
+    },
+    "failed": {
+      "default": "No ha funcionado. Comprueba en los ajustes del sistema que haya una huella digital configurada o inténtalo más tarde. Algunos teléfonos no permiten firmar con huella digital.",
+      "ios": "No ha funcionado. Comprueba en los ajustes del sistema que Face ID o Touch ID esté configurado y permitido para Sunce o inténtalo más tarde."
+    },
+    "info": {
+      "default": "Todas las personas cuya huella digital esté configurada en este teléfono podrán firmar transacciones de esta cuenta. Conserva tu contraseña: la seguirás necesitando para exportar la clave secreta y cuando cambien las huellas digitales de este teléfono.",
+      "ios": "Todas las personas cuya cara o huella digital esté configurada en este teléfono podrán firmar transacciones de esta cuenta. Conserva tu contraseña: la seguirás necesitando para exportar la clave secreta y cuando cambie Face ID / Touch ID en este teléfono."
+    }
+  },
   "custom-trustline": {
     "action": {
       "cancel": "Anular",
@@ -202,6 +216,15 @@
     }
   },
   "settings": {
+    "biometric-signing": {
+      "text": {
+        "primary": {
+          "default": "Firmar con huella digital",
+          "ios": "Firmar con Face ID / Touch ID"
+        },
+        "secondary": "Confirmar transacciones sin la contraseña"
+      }
+    },
     "delete-account": {
       "text": {
         "primary": "Unir o borrar cuenta"

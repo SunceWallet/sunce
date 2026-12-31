@@ -7,7 +7,7 @@ import { RefStateObject } from "~Generic/hooks/userinterface"
 import { useLoadingState } from "~Generic/hooks/util"
 import { isWrongPasswordError, CustomError } from "~Generic/lib/errors"
 import { VerticalLayout } from "~Layout/components/Box"
-import ReviewForm from "~TransactionReview/components/ReviewForm"
+import ReviewForm, { ReviewFormValues } from "~TransactionReview/components/ReviewForm"
 import { TransferState } from "../util/statemachine"
 import { DepositContext } from "./DepositProvider"
 import { Paragraph, Summary } from "./Sidebar"
@@ -34,7 +34,7 @@ function WithdrawalAuthentication(props: WithdrawalAuthenticationProps) {
   const [submission, handleSubmission] = useLoadingState({ throwOnError: true })
 
   const submit = React.useCallback(
-    (options: { password: string | null }) =>
+    (options: ReviewFormValues) =>
       handleSubmission(async () => {
         if (state.step !== "auth-pending") {
           throw CustomError("UnexpectedStateError", `Encountered unexpected state: ${state.step}`, {
@@ -48,7 +48,8 @@ function WithdrawalAuthentication(props: WithdrawalAuthenticationProps) {
             state.withdrawal as any,
             state.webauth,
             props.authChallenge!,
-            options.password
+            options.password,
+            options.signedTransaction
           )
         } catch (error) {
           if (isWrongPasswordError(error)) {

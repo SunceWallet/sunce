@@ -37,6 +37,20 @@
       }
     }
   },
+  "biometric-signing": {
+    "action": {
+      "cancel": "Abbrechen",
+      "turn-on": "Einschalten"
+    },
+    "failed": {
+      "default": "Das hat nicht funktioniert. Prüfen Sie in den Systemeinstellungen, ob ein Fingerabdruck eingerichtet ist, oder versuchen Sie es später noch einmal. Manche Telefone unterstützen das Signieren mit Fingerabdruck nicht.",
+      "ios": "Das hat nicht funktioniert. Prüfen Sie in den Systemeinstellungen, ob Face ID oder Touch ID eingerichtet und für Sunce erlaubt ist, oder versuchen Sie es später noch einmal."
+    },
+    "info": {
+      "default": "Jede Person, deren Fingerabdruck auf diesem Telefon eingerichtet ist, kann Transaktionen dieses Kontos signieren. Bewahren Sie Ihr Passwort auf: Sie brauchen es weiterhin, um den geheimen Schlüssel zu exportieren, und wenn sich die Fingerabdrücke auf diesem Telefon ändern.",
+      "ios": "Jede Person, deren Gesicht oder Fingerabdruck auf diesem Telefon eingerichtet ist, kann Transaktionen dieses Kontos signieren. Bewahren Sie Ihr Passwort auf: Sie brauchen es weiterhin, um den geheimen Schlüssel zu exportieren, und wenn sich Face ID / Touch ID auf diesem Telefon ändert."
+    }
+  },
   "custom-trustline": {
     "action": {
       "cancel": "Abbrechen",
@@ -202,6 +216,15 @@
     }
   },
   "settings": {
+    "biometric-signing": {
+      "text": {
+        "primary": {
+          "default": "Mit Fingerabdruck signieren",
+          "ios": "Mit Face ID / Touch ID signieren"
+        },
+        "secondary": "Transaktionen ohne Passwort bestätigen"
+      }
+    },
     "delete-account": {
       "text": {
         "primary": "Konto zusammenführen oder entfernen"

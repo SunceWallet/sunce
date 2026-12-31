@@ -1,4 +1,8 @@
 {
+  "biometric-prompt": {
+    "cancel": "Annulla",
+    "title": "Firma come {{accountName}}"
+  },
   "dialog-actions": {
     "close": {
       "label": "Vicino"

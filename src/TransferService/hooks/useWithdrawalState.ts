@@ -107,9 +107,10 @@ export function useWithdrawalState(account: Account, closeDialog: () => void) {
     withdrawal: Withdrawal,
     webauthMetadata: WebauthData,
     challenge: Transaction,
-    password: string | null
+    password: string | null,
+    signedTransaction?: Transaction
   ) => {
-    const authToken = await transfer.performWebAuth(webauthMetadata, challenge, password)
+    const authToken = await transfer.performWebAuth(webauthMetadata, challenge, password, signedTransaction)
     await requestWithdrawal(withdrawal, authToken)
 
     return authToken

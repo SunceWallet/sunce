@@ -17,6 +17,7 @@ import { signTransaction } from "~Generic/lib/transaction"
 import { ActionButton, DialogActionsBox } from "~Generic/components/DialogActions"
 import MainTitle from "~Generic/components/MainTitle"
 import TransactionSender from "~Transaction/components/TransactionSender"
+import { ReviewFormValues } from "~TransactionReview/components/ReviewForm"
 import TransactionReviewDialog from "~TransactionReview/components/TransactionReviewDialog"
 import TransactionSummary from "~TransactionReview/components/TransactionSummary"
 import DialogBody from "~Layout/components/DialogBody"
@@ -321,10 +322,11 @@ function WalletConnectSignOnlyDialog(props: {
   const [passwordError, setPasswordError] = React.useState<Error | null>(null)
   const [pending, setPending] = React.useState(false)
 
-  const submit = async (transaction: Transaction, formValues: { password: string | null }) => {
+  const submit = async (transaction: Transaction, formValues: ReviewFormValues) => {
     try {
       setPending(true)
-      const signedTransaction = await signTransaction(transaction, props.account, formValues.password)
+      const signedTransaction =
+        formValues.signedTransaction || (await signTransaction(transaction, props.account, formValues.password))
       await walletConnect.respondSuccess(props.request.topic, props.request.id, {
         signedXDR: signedTransaction.toEnvelope().toXDR("base64")
       })

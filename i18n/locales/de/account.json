@@ -490,7 +490,23 @@
       "dismiss": "Verwerfen",
       "inspect": "Prüfen",
       "hide-sender": "Transaktionen von diesem Absender verbergen",
-      "show-more": "Mehr Details anzeigen"
+      "show-more": "Mehr Details anzeigen",
+      "use-password": "Passwort verwenden",
+      "use-biometrics": {
+        "default": "Fingerabdruck verwenden",
+        "ios": "Face ID / Touch ID verwenden"
+      }
+    },
+    "biometrics": {
+      "changed": {
+        "default": "Die Fingerabdrücke auf diesem Telefon haben sich geändert. Geben Sie Ihr Passwort ein",
+        "ios": "Face ID / Touch ID auf diesem Telefon hat sich geändert. Geben Sie Ihr Passwort ein"
+      },
+      "failed": "Das hat nicht funktioniert. Geben Sie Ihr Passwort ein",
+      "turn-on-again": {
+        "default": "Sie können das Signieren mit Fingerabdruck in den Kontoeinstellungen wieder einschalten",
+        "ios": "Sie können das Signieren mit Face ID / Touch ID in den Kontoeinstellungen wieder einschalten"
+      }
     },
     "account-creation-warning": {
       "primary": "Finanzierung eines neuen Kontos",

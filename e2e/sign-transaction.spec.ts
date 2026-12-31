@@ -95,6 +95,8 @@ test("on testnet, with a password", async ({ horizon, startApp }) => {
   await expect(page.getByRole("dialog").getByText("Testnet")).toBeVisible()
 
   await review(page, payment(horizon, { testnet: true }).toXDR())
+  await button(page, "Confirm").click()
+  await expect(page.getByText("Password required")).toBeVisible()
   await page.locator("input[type=password]").fill("secret")
   await button(page, "Confirm").click()
   await expect(page.getByText("Successful", { exact: true })).toBeVisible()

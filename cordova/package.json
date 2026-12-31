@@ -30,7 +30,7 @@
         "ANDROID_SUPPORT_V4_VERSION": "26.+"
       },
       "cordova-plugin-fingerprint-aio": {
-        "FACEID_USAGE_DESCRIPTION": " "
+        "FACEID_USAGE_DESCRIPTION": "Unlock the app and sign transactions without entering your password."
       },
       "cordova-plugin-file": {
         "ANDROIDX_WEBKIT_VERSION": "1.4.0"

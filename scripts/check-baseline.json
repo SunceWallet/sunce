@@ -18,7 +18,6 @@
   "src/App/contexts/hiddenSenders.tsx @typescript-eslint/no-empty-function": 3,
   "src/App/contexts/notifications.tsx no-console": 4,
   "src/App/cordova/app.cordova.ts no-console": 1,
-  "src/App/cordova/app.cordova.ts unicorn/prefer-ternary": 1,
   "src/App/cordova/error.ts no-console": 1,
   "src/App/cordova/file-save.ts no-console": 1,
   "src/App/cordova/file-share.ts no-console": 1,

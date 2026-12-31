@@ -14,7 +14,7 @@ import TestnetBadge from "~Generic/components/TestnetBadge"
 import { Box } from "~Layout/components/Box"
 import MainTitle from "~Generic/components/MainTitle"
 import { useOperationTitle } from "./Operations"
-import ReviewForm from "./ReviewForm"
+import ReviewForm, { ReviewFormValues } from "./ReviewForm"
 import { PaymentSummary } from "~Generic/lib/paymentSummary"
 
 function isPaymentOperation(operation: Operation) {
@@ -63,7 +63,7 @@ interface TransactionReviewDialogBodyProps {
   paymentSummary?: PaymentSummary
   paymentSummaryIsEstimated?: boolean
   onClose: () => void
-  onSubmitTransaction: (tx: Transaction, formValues: { password: string | null }) => void
+  onSubmitTransaction: (tx: Transaction, formValues: ReviewFormValues) => void
 }
 
 export function TransactionReviewDialogBody(props: TransactionReviewDialogBodyProps) {
@@ -127,7 +127,7 @@ interface Props {
   paymentSummary?: PaymentSummary
   paymentSummaryIsEstimated?: boolean
   onClose: () => void
-  onSubmitTransaction: (tx: Transaction, formValues: { password: string | null }) => void
+  onSubmitTransaction: (tx: Transaction, formValues: ReviewFormValues) => void
 }
 
 function TransactionReviewDialog(props: Props) {

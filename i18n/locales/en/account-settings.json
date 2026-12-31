@@ -37,6 +37,20 @@
       }
     }
   },
+  "biometric-signing": {
+    "action": {
+      "cancel": "Cancel",
+      "turn-on": "Turn on"
+    },
+    "failed": {
+      "default": "That didn't work. Check in the system settings that a fingerprint is set up, or try again later. Some phones do not support signing with a fingerprint.",
+      "ios": "That didn't work. Check in the system settings that Face ID or Touch ID is set up and allowed for Sunce, or try again later."
+    },
+    "info": {
+      "default": "Everyone whose fingerprint is set up on this phone will be able to sign transactions of this account. Keep your password: you still need it to export the secret key, and whenever the fingerprints on this phone change.",
+      "ios": "Everyone whose face or fingerprint is set up on this phone will be able to sign transactions of this account. Keep your password: you still need it to export the secret key, and whenever Face ID / Touch ID on this phone changes."
+    }
+  },
   "custom-trustline": {
     "action": {
       "cancel": "Cancel",
@@ -202,6 +216,15 @@
     }
   },
   "settings": {
+    "biometric-signing": {
+      "text": {
+        "primary": {
+          "default": "Sign with fingerprint",
+          "ios": "Sign with Face ID / Touch ID"
+        },
+        "secondary": "Confirm transactions without the password"
+      }
+    },
     "delete-account": {
       "text": {
         "primary": "Merge or Remove Account"

@@ -8,7 +8,12 @@ import { trackError } from "./error"
 import { handleMessageEvent, expose } from "./ipc"
 import initializeQRReader from "./qr-reader"
 import { getCurrentSettings, initSecureStorage, initKeyStore } from "./storage"
-import { bioAuthenticate, isBiometricAuthAvailable } from "./bio-auth"
+import {
+  bioAuthenticate,
+  hadRecentNativeInteraction,
+  isBiometricAuthAvailable,
+  refreshLastNativeInteractionTime
+} from "./bio-auth"
 import { registerURLHandler } from "./protocol-handler"
 import { registerUpdateHandler } from "./updater"
 import { registerNotificationHandler } from "./notifications"
@@ -21,12 +26,7 @@ let bioAuthInProgress: Promise<void> | undefined
 let bioAuthAvailablePromise: Promise<BiometricAvailability>
 let isBioAuthAvailable = false
 
-let lastNativeInteractionTime: number = 0
 let storageInitialization: Promise<CordovaSecureStorage> | undefined
-
-export function refreshLastNativeInteractionTime() {
-  lastNativeInteractionTime = Date.now()
-}
 
 const iframeReady = new Promise<void>(resolve => {
   const handler = (event: MessageEvent) => {
@@ -109,7 +109,6 @@ function authenticate(contentWindow: Window) {
   const performAuth = async (): Promise<void> => {
     try {
       await bioAuthenticate()
-      refreshLastNativeInteractionTime()
     } catch (error: any) {
       // tslint:disable-next-line no-console
       console.error("Biometric auth failed:", error)
@@ -143,7 +142,7 @@ function hideHtmlSplashScreen(contentWindow: Window) {
 function onPause(contentWindow: Window) {
   contentWindow.postMessage("app:pause", "*")
 
-  if (isBioAuthEnabled() && Date.now() - lastNativeInteractionTime > 750) {
+  if (isBioAuthEnabled() && !hadRecentNativeInteraction()) {
     showHtmlSplashScreen(contentWindow)
   }
 }
@@ -152,7 +151,7 @@ function onResume(contentWindow: Window) {
   contentWindow.postMessage("app:resume", "*")
 
   // Necessary because the 'use backup' option of the fingerprint dialog triggers onpause/onresume
-  if (isBioAuthEnabled() && Date.now() - lastNativeInteractionTime > 750) {
+  if (isBioAuthEnabled() && !hadRecentNativeInteraction()) {
     authenticate(contentWindow)
   }
 }
@@ -232,10 +231,7 @@ function setupLinkListener(contentWindow: Window) {
 function setupBioAuthTestHandler() {
   const messageHandler = async () => {
     try {
-      // refresh before and afterwards to prevent splashscreen issues
-      refreshLastNativeInteractionTime()
       await bioAuthenticate()
-      refreshLastNativeInteractionTime()
       return undefined
     } catch (error: any) {
       return error
@@ -246,23 +242,7 @@ function setupBioAuthTestHandler() {
 }
 
 function setupBioAuthAvailableHandler() {
-  const messageHandler = async () => {
-    const checkAuthAvailability = async () => {
-      const authAvailableResult = await isBiometricAuthAvailable()
-      return authAvailableResult
-      // sendSuccessResponse(contentWindow, event, authAvailable)
-    }
-
-    if (bioAuthInProgress) {
-      // wait for bio auth to finish because the plugin does not resolve both promises
-      // if they have to be handled simultaneously
-      return bioAuthInProgress.then(checkAuthAvailability)
-    } else {
-      return checkAuthAvailability()
-    }
-  }
-
-  expose(Messages.BioAuthAvailable, messageHandler)
+  expose(Messages.BioAuthAvailable, isBiometricAuthAvailable)
 }
 
 function openUrl(contentWindow: Window, url: string) {

@@ -19,6 +19,7 @@ import {
   ThirdPartySecurityService
 } from "~Generic/lib/third-party-security"
 import { workers } from "~Workers/worker-controller"
+import { ReviewFormValues } from "~TransactionReview/components/ReviewForm"
 import TransactionReviewDialog from "~TransactionReview/components/TransactionReviewDialog"
 import { newTransactionPolicy } from "../lib/submission-outcome"
 import { explainOutcome } from "./PendingSubmissionNotice"
@@ -282,12 +283,13 @@ class TransactionSender extends React.Component<Props, State> {
     )
   }
 
-  submitTransaction = async (transaction: Transaction, formValues: { password: string | null }) => {
+  submitTransaction = async (transaction: Transaction, formValues: ReviewFormValues) => {
     const unsignedTx = transaction
     let signedTx: Transaction
 
     try {
-      signedTx = await signTransaction(transaction, this.props.account, formValues.password)
+      signedTx =
+        formValues.signedTransaction || (await signTransaction(transaction, this.props.account, formValues.password))
       this.setState({ passwordError: null, signedTransaction: signedTx, unsignedTransaction: unsignedTx })
       return this.submitSignedTransaction(signedTx, unsignedTx)
     } catch (error) {

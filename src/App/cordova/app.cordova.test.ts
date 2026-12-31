@@ -13,7 +13,7 @@ const contentWindow = { postMessage: vi.fn() }
 const listeners: Record<string, (event?: any) => void> = {}
 const addEventListener = (name: string, listener: () => void) => (listeners[name] = listener)
 
-let prompts: { accept(): void; reject(error: any): void }[]
+let prompts: { accept(secret?: string): void; reject(error: any): void }[]
 
 const isLocked = () => contentWindow.postMessage.mock.lastCall![0] === Messages.ShowSplashScreen
 
@@ -24,9 +24,11 @@ beforeEach(async () => {
   vi.stubGlobal("cordova", {})
   vi.stubGlobal("device", { platform: "Android" })
   vi.stubGlobal("navigator", { splashscreen: { hide: () => undefined } })
+  const openPrompt = (_: any, accept: () => void, reject: (error: any) => void) => prompts.push({ accept, reject })
   vi.stubGlobal("Fingerprint", {
     isAvailable: (success: () => void) => success(),
-    show: (_: any, accept: () => void, reject: (error: any) => void) => prompts.push({ accept, reject })
+    loadBiometricSecret: openPrompt,
+    show: openPrompt
   })
   vi.stubGlobal("document", { addEventListener, getElementById: () => ({ contentWindow }) })
 
@@ -43,6 +45,7 @@ beforeEach(async () => {
 })
 
 afterEach(() => {
+  vi.useRealTimers()
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
 })
@@ -64,4 +67,30 @@ test("opens if no biometrics are enrolled anymore", async () => {
   await tick()
   expect(prompts).toHaveLength(1)
   expect(isLocked()).toBe(false)
+})
+
+// Android pauses the app while a prompt is open. It cancels the prompt if the user leaves the app.
+test.each([
+  ["stays open after a passed check", true],
+  ["locks after a canceled check", false]
+])("%s for signing", async (_, passes) => {
+  vi.useFakeTimers({ toFake: ["Date"] })
+  prompts[0].accept()
+  await tick()
+  vi.advanceTimersByTime(10000)
+
+  const { loadBiometricSecret } = await import("./bio-auth")
+  const check = loadBiometricSecret({ title: "Sign", cancel: "Cancel" }).catch(() => undefined)
+  await tick()
+  listeners.pause()
+  expect(isLocked()).toBe(false)
+
+  vi.advanceTimersByTime(10000)
+  if (passes) prompts[1].accept("secret")
+  else prompts[1].reject({ code: -108 })
+  await check
+  listeners.resume()
+  await tick()
+  expect(isLocked()).toBe(!passes)
+  expect(prompts).toHaveLength(passes ? 2 : 3)
 })

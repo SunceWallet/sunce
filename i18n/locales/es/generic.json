@@ -1,4 +1,8 @@
 {
+  "biometric-prompt": {
+    "cancel": "Cancelar",
+    "title": "Firmar como {{accountName}}"
+  },
   "dialog-actions": {
     "close": {
       "label": "Cerrar"

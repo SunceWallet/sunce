@@ -82,6 +82,27 @@ export function isWrongPasswordError(error: any): error is Error {
   return error && error.name === "WrongPasswordError"
 }
 
+export function BiometricCanceledError() {
+  return CustomError("BiometricCanceledError", "Biometric authentication canceled.")
+}
+
+export function isBiometricCanceledError(error: any): error is Error {
+  return error && error.name === "BiometricCanceledError"
+}
+
+export function BiometricFailedError() {
+  return CustomError("BiometricFailedError", "Biometric authentication failed.")
+}
+
+/** Signing with biometrics is off now, as the fingerprints or faces on the phone have changed */
+export function BiometricResetError() {
+  return CustomError("BiometricResetError", "Biometrics on this device have changed.")
+}
+
+export function isBiometricResetError(error: any): error is Error {
+  return error && error.name === "BiometricResetError"
+}
+
 export function UnconfirmedAccountError() {
   return CustomError("UnconfirmedAccountError", "Account data is not up to date.")
 }

@@ -1,13 +1,15 @@
 import React from "react"
+import { useTranslation } from "react-i18next"
 import { Keypair, Transaction } from "@stellar/stellar-sdk"
 import { restoreSnapshots } from "~Generic/hooks/saved-account-data"
-import { CustomError, WrongPasswordError } from "~Generic/lib/errors"
+import { CustomError, isBiometricResetError, WrongPasswordError } from "~Generic/lib/errors"
 import getKeyStore, { KeyStoreAPI } from "~Platform/key-store"
 import { deleteCachedData, updateSavedAccounts } from "../lib/account-data"
 import { trackError } from "./notifications"
 
 export interface Account {
   accountID: string // is either `cosignerOf` or `publicKey`
+  biometricSigning?: boolean
   cosignerOf?: string
   id: string
   name: string
@@ -36,8 +38,11 @@ interface ContextValue {
   changePassword(accountID: string, prevPassword: string, nextPassword: string): Promise<any>
   createAccount(accountData: NewAccountData): Promise<Account>
   deleteAccount(accountID: string): Promise<any>
+  disableBiometricSigning(account: Account): Promise<void>
+  enableBiometricSigning(account: Account, password: string): Promise<void>
   removePassword(accountID: string, prevPassword: string): Promise<any>
   renameAccount(accountID: string, newName: string): Promise<any>
+  signWithBiometrics(account: Account, transaction: Transaction): Promise<Transaction>
   toggleNetwork(): void
 }
 
@@ -48,6 +53,7 @@ interface ContextValue {
 async function createAccountInstance(keyStore: KeyStoreAPI, keyID: string) {
   const publicData = await keyStore.getPublicKeyData(keyID)
   const account: Account = {
+    biometricSigning: publicData.biometricSigning,
     cosignerOf: publicData.cosignerOf,
     id: keyID,
     name: publicData.name,
@@ -146,8 +152,11 @@ const AccountsContext = React.createContext<ContextValue>({
     throw new Error("AccountsProvider not yet ready.")
   },
   deleteAccount: () => Promise.reject(new Error("AccountsProvider not yet ready.")),
+  disableBiometricSigning: () => Promise.reject(new Error("AccountsProvider not yet ready.")),
+  enableBiometricSigning: () => Promise.reject(new Error("AccountsProvider not yet ready.")),
   removePassword: () => Promise.reject(new Error("AccountsProvider not yet ready.")),
   renameAccount: () => Promise.reject(new Error("AccountsProvider not yet ready.")),
+  signWithBiometrics: () => Promise.reject(new Error("AccountsProvider not yet ready.")),
   toggleNetwork: () => undefined
 })
 
@@ -159,6 +168,7 @@ export function AccountsProvider(props: Props) {
   const [accounts, setAccounts] = React.useState<Account[]>(initialAccounts)
   const [initialized, setInitialized] = React.useState(false)
   const [networkSwitch, setNetworkSwitch] = React.useState<NetworkID>("mainnet")
+  const { t } = useTranslation()
 
   React.useEffect(() => {
     const keyStore = getKeyStore()
@@ -262,6 +272,35 @@ export function AccountsProvider(props: Props) {
     updateAccountInStore(await createAccountInstance(keyStore, accountID))
   }
 
+  const getBiometricPrompt = (account: Account): BiometricPromptTexts => ({
+    title: t("generic.biometric-prompt.title", { accountName: account.name }),
+    cancel: t("generic.biometric-prompt.cancel")
+  })
+
+  const enableBiometricSigning = async (account: Account, password: string) => {
+    const keyStore = getKeyStore()
+    await keyStore.enableBiometricSigning(account.id, password, getBiometricPrompt(account))
+    updateAccountInStore(await createAccountInstance(keyStore, account.id))
+  }
+
+  const disableBiometricSigning = async (account: Account) => {
+    const keyStore = getKeyStore()
+    await keyStore.disableBiometricSigning(account.id)
+    updateAccountInStore(await createAccountInstance(keyStore, account.id))
+  }
+
+  const signWithBiometrics = async (account: Account, transaction: Transaction) => {
+    const keyStore = getKeyStore()
+    try {
+      return await keyStore.signWithBiometrics(account.id, transaction, getBiometricPrompt(account))
+    } catch (error) {
+      if (isBiometricResetError(error)) {
+        updateAccountInStore(await createAccountInstance(keyStore, account.id))
+      }
+      throw error
+    }
+  }
+
   const toggleNetwork = () => {
     setNetworkSwitch(prevNetwork => (prevNetwork === "mainnet" ? "testnet" : "mainnet"))
   }
@@ -273,8 +312,11 @@ export function AccountsProvider(props: Props) {
     changePassword,
     createAccount,
     deleteAccount,
+    disableBiometricSigning,
+    enableBiometricSigning,
     removePassword,
     renameAccount,
+    signWithBiometrics,
     toggleNetwork
   }
 

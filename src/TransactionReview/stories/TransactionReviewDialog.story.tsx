@@ -11,8 +11,9 @@ import {
   TransactionBuilder
 } from "@stellar/stellar-sdk"
 import { TransactionReviewDialogBody } from "../components/TransactionReviewDialog"
-import { Account } from "~App/contexts/accounts"
+import { Account, AccountsContext } from "~App/contexts/accounts"
 import { useWebAuth } from "~Generic/hooks/stellar"
+import { BiometricCanceledError, BiometricResetError } from "~Generic/lib/errors"
 
 const eurt = new Asset("EURT", "GAP5LETOV6YIE62YAM56STDANPRDO7ZFDBGSNHJQIYGGKSMOZAHOOS2S")
 const testnetAccountID = "GBPBFWVBADSESGADWEGC7SGTHE3535FWK4BS6UW3WMHX26PHGIH5NF4W"
@@ -249,3 +250,34 @@ export const MergeAccount = () => {
     />
   )
 }
+
+function BiometricsStory(props: { error: Error }) {
+  const accounts = React.useContext(AccountsContext)
+  const transaction = React.useMemo(
+    () =>
+      buildTransaction(createTestnetAccount(), [
+        Operation.payment({
+          amount: "1.5",
+          asset: Asset.native(),
+          destination: "GA2CZKBI2C55WHALSTNPG54FOQCLC6Y4EIATZEIJOXWQPSEGN4CWAXFT"
+        })
+      ]),
+    []
+  )
+  return (
+    <AccountsContext.Provider value={{ ...accounts, signWithBiometrics: () => Promise.reject(props.error) }}>
+      <TransactionReviewDialogBody
+        account={{ ...accountStub, biometricSigning: true, requiresPassword: true }}
+        onClose={doNothing}
+        onSubmitTransaction={doNothing}
+        showSubmissionProgress={false}
+        transaction={transaction}
+      />
+    </AccountsContext.Provider>
+  )
+}
+
+/** Confirm acts like a canceled prompt */
+export const Biometrics = () => <BiometricsStory error={BiometricCanceledError()} />
+/** Confirm shows the screen after the fingerprints on the phone have changed */
+export const BiometricsReset = () => <BiometricsStory error={BiometricResetError()} />

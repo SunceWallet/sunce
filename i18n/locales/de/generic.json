@@ -1,4 +1,8 @@
 {
+  "biometric-prompt": {
+    "cancel": "Abbrechen",
+    "title": "Signieren als {{accountName}}"
+  },
   "dialog-actions": {
     "close": {
       "label": "Schließen"

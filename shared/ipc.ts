@@ -37,5 +37,9 @@ export const Messages: IPC.MessageType = {
   SaveKey: "SaveKey",
   SavePublicKeyData: "SavePublicKeyData",
   SignTransaction: "SignTransaction",
-  RemoveKey: "RemoveKey"
+  RemoveKey: "RemoveKey",
+
+  EnableBiometricSigning: "EnableBiometricSigning",
+  DisableBiometricSigning: "DisableBiometricSigning",
+  SignWithBiometrics: "SignWithBiometrics"
 } as const

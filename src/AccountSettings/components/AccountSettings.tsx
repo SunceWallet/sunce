@@ -17,6 +17,7 @@ import Carousel from "~Layout/components/Carousel"
 import ManageSignersDialog from "~ManageSigners/components/ManageSignersDialog"
 import AccountDeletionDialog from "./AccountDeletionDialog"
 import AccountSettingsItem from "./AccountSettingsItem"
+import BiometricSigningItem from "./BiometricSigningItem"
 import ChangePasswordDialog from "./ChangePasswordDialog"
 import ExportKeyDialog from "./ExportKeyDialog"
 
@@ -167,6 +168,9 @@ function AccountSettings(props: Props) {
             style={listItemTextStyle}
           />
         </AccountSettingsItem>
+        {props.account.requiresPassword ? (
+          <BiometricSigningItem account={props.account} listItemTextStyle={listItemTextStyle} />
+        ) : null}
         {settings.multiSignature ? (
           <React.Suspense fallback={null}>
             <MultiSigItem {...props} listItemTextStyle={listItemTextStyle} onClick={navigateTo.manageSigners} />

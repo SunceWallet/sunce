@@ -490,7 +490,23 @@
       "dismiss": "Dismiss",
       "inspect": "Inspect",
       "hide-sender": "Hide transactions from this sender",
-      "show-more": "Show more details"
+      "show-more": "Show more details",
+      "use-password": "Use password",
+      "use-biometrics": {
+        "default": "Use fingerprint",
+        "ios": "Use Face ID / Touch ID"
+      }
+    },
+    "biometrics": {
+      "changed": {
+        "default": "The fingerprints on this phone have changed. Enter your password",
+        "ios": "Face ID / Touch ID on this phone has changed. Enter your password"
+      },
+      "failed": "That didn't work. Enter your password",
+      "turn-on-again": {
+        "default": "You can turn signing with a fingerprint on again in the account settings",
+        "ios": "You can turn signing with Face ID / Touch ID on again in the account settings"
+      }
     },
     "account-creation-warning": {
       "primary": "Funding a new account",

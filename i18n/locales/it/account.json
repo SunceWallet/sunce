@@ -490,7 +490,23 @@
       "dismiss": "Respingi",
       "inspect": "Ispeziona",
       "hide-sender": "Nascondi le transazioni di questo mittente",
-      "show-more": "Mostra più dettagli"
+      "show-more": "Mostra più dettagli",
+      "use-password": "Usa la password",
+      "use-biometrics": {
+        "default": "Usa l'impronta digitale",
+        "ios": "Usa Face ID / Touch ID"
+      }
+    },
+    "biometrics": {
+      "changed": {
+        "default": "Le impronte digitali su questo telefono sono cambiate. Inserisci la password",
+        "ios": "Face ID / Touch ID è cambiato su questo telefono. Inserisci la password"
+      },
+      "failed": "Non ha funzionato. Inserisci la password",
+      "turn-on-again": {
+        "default": "Puoi riattivare la firma con impronta digitale nelle impostazioni dell'account",
+        "ios": "Puoi riattivare la firma con Face ID / Touch ID nelle impostazioni dell'account"
+      }
     },
     "account-creation-warning": {
       "primary": "Finanziamento di un nuovo account",

@@ -37,6 +37,20 @@
       }
     }
   },
+  "biometric-signing": {
+    "action": {
+      "cancel": "Annulla",
+      "turn-on": "Attiva"
+    },
+    "failed": {
+      "default": "Non ha funzionato. Controlla nelle impostazioni di sistema che sia configurata un'impronta digitale o riprova più tardi. Alcuni telefoni non supportano la firma con impronta digitale.",
+      "ios": "Non ha funzionato. Controlla nelle impostazioni di sistema che Face ID o Touch ID sia configurato e consentito per Sunce o riprova più tardi."
+    },
+    "info": {
+      "default": "Chiunque abbia un'impronta digitale configurata su questo telefono potrà firmare le transazioni di questo account. Conserva la password: ti servirà ancora per esportare la chiave segreta e ogni volta che le impronte digitali su questo telefono cambiano.",
+      "ios": "Chiunque abbia il volto o un'impronta digitale configurati su questo telefono potrà firmare le transazioni di questo account. Conserva la password: ti servirà ancora per esportare la chiave segreta e ogni volta che Face ID / Touch ID cambia su questo telefono."
+    }
+  },
   "custom-trustline": {
     "action": {
       "cancel": "Annulla",
@@ -218,6 +232,15 @@
     }
   },
   "settings": {
+    "biometric-signing": {
+      "text": {
+        "primary": {
+          "default": "Firma con impronta digitale",
+          "ios": "Firma con Face ID / Touch ID"
+        },
+        "secondary": "Conferma le transazioni senza la password"
+      }
+    },
     "delete-account": {
       "text": {
         "primary": "Unisci o elimina account"
