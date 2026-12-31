@@ -147,7 +147,7 @@
     "eslint-plugin-unicorn": "^50.0.1",
     "fake-indexeddb": "^6.2.9",
     "husky": "^0.14.3",
-    "js-yaml": "^4.3.2",
+    "js-yaml": "^4.3.3",
     "lru-cache": "^5.1.1",
     "npm-run-all": "npm:npm-run-all2@^9.1.0",
     "regenerator-runtime": "^0.13.3",
