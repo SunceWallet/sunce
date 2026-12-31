@@ -21,9 +21,6 @@ function TopOfTopSection(props: { background?: React.CSSProperties["background"]
   } else if (platform === "ios") {
     // Add some additional v-space for the iPhone X notch
     return isSmallScreen ? <div className="iphone-notch-top-spacing" /> : <></>
-  } else if (platform === "android") {
-    // Add some additional v-space for android fullscreen view
-    return isSmallScreen ? <div className="android-top-spacing" /> : <></>
   } else {
     return null
   }
