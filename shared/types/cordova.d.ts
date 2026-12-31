@@ -81,6 +81,7 @@ interface FingerprintOptions {
   fallbackButtonTitle?: string
   disableBackup?: boolean
   cancelButtonTitle?: string
+  invalidateOnEnrollment?: boolean
 }
 
 interface Fingerprint {
@@ -90,6 +91,12 @@ interface Fingerprint {
     options?: { allowBackup?: boolean }
   ): void
   show(options: FingerprintOptions, success: (result: any) => void, error: (error: any) => void): void
+  registerBiometricSecret(
+    options: FingerprintOptions & { secret: string },
+    success: (result: any) => void,
+    error: (error: any) => void
+  ): void
+  loadBiometricSecret(options: FingerprintOptions, success: (secret: any) => void, error: (error: any) => void): void
 }
 
 interface LocalNotification {

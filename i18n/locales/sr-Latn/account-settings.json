@@ -37,6 +37,20 @@
       }
     }
   },
+  "biometric-signing": {
+    "action": {
+      "cancel": "Otkaži",
+      "turn-on": "Uključi"
+    },
+    "failed": {
+      "default": "Nije uspelo. Proveri u podešavanjima sistema da li je otisak prsta podešen ili pokušaj ponovo kasnije. Neki telefoni ne podržavaju potpisivanje otiskom prsta.",
+      "ios": "Nije uspelo. Proveri u podešavanjima sistema da li je Face ID ili Touch ID podešen i dozvoljen za Sunce ili pokušaj ponovo kasnije."
+    },
+    "info": {
+      "default": "Svako čiji je otisak prsta podešen na ovom telefonu moći će da potpisuje transakcije ovog računa. Sačuvaj lozinku: i dalje ti je potrebna za izvoz tajnog ključa i svaki put kada se otisci prstiju na ovom telefonu promene.",
+      "ios": "Svako čije je lice ili otisak prsta podešen na ovom telefonu moći će da potpisuje transakcije ovog računa. Sačuvaj lozinku: i dalje ti je potrebna za izvoz tajnog ključa i svaki put kada se Face ID / Touch ID na ovom telefonu promeni."
+    }
+  },
   "custom-trustline": {
     "action": {
       "cancel": "Otkaži",
@@ -203,6 +217,15 @@
     }
   },
   "settings": {
+    "biometric-signing": {
+      "text": {
+        "primary": {
+          "default": "Potpisivanje otiskom prsta",
+          "ios": "Potpisivanje pomoću Face ID / Touch ID"
+        },
+        "secondary": "Potvrđuj transakcije bez lozinke"
+      }
+    },
     "delete-account": {
       "text": {
         "primary": "Spoji ili ukloni račun"

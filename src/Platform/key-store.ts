@@ -10,6 +10,9 @@ export interface KeyStoreAPI {
   savePublicKeyData(keyID: string, publicData: PublicKeyData): Promise<void>
   signTransaction(internalAccountID: string, transaction: Transaction, password: string): Promise<Transaction>
   removeKey(keyID: string): Promise<void>
+  enableBiometricSigning(keyID: string, password: string, prompt: BiometricPromptTexts): Promise<void>
+  disableBiometricSigning(keyID: string): Promise<void>
+  signWithBiometrics(keyID: string, transaction: Transaction, prompt: BiometricPromptTexts): Promise<Transaction>
 }
 
 const keyStore: KeyStoreAPI = {
@@ -24,7 +27,14 @@ const keyStore: KeyStoreAPI = {
   saveKey: (keyID, password, privateData, publicData) =>
     call(Messages.SaveKey, keyID, password, privateData, publicData),
   savePublicKeyData: (keyID, publicData) => call(Messages.SavePublicKeyData, keyID, publicData),
-  removeKey: keyID => call(Messages.RemoveKey, keyID)
+  removeKey: keyID => call(Messages.RemoveKey, keyID),
+  enableBiometricSigning: (keyID, password, prompt) => call(Messages.EnableBiometricSigning, keyID, password, prompt),
+  disableBiometricSigning: keyID => call(Messages.DisableBiometricSigning, keyID),
+  signWithBiometrics: async (keyID, transaction, prompt) => {
+    const txXDR = transaction.toEnvelope().toXDR("base64")
+    const signedXDR = await call(Messages.SignWithBiometrics, keyID, txXDR, prompt)
+    return new Transaction(signedXDR, transaction.networkPassphrase)
+  }
 }
 
 export default function getKeyStore(): KeyStoreAPI {

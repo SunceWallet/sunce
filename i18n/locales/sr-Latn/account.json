@@ -495,7 +495,23 @@
       "dismiss": "Zatvori",
       "inspect": "Pregledaj",
       "hide-sender": "Sakrij transakcije ovog pošiljaoca",
-      "show-more": "Prikaži više detalja"
+      "show-more": "Prikaži više detalja",
+      "use-password": "Koristi lozinku",
+      "use-biometrics": {
+        "default": "Koristi otisak prsta",
+        "ios": "Koristi Face ID / Touch ID"
+      }
+    },
+    "biometrics": {
+      "changed": {
+        "default": "Otisci prstiju na ovom telefonu su promenjeni. Unesi lozinku",
+        "ios": "Face ID / Touch ID na ovom telefonu je promenjen. Unesi lozinku"
+      },
+      "failed": "Nije uspelo. Unesi lozinku",
+      "turn-on-again": {
+        "default": "Potpisivanje otiskom prsta možeš ponovo da uključiš u podešavanjima računa",
+        "ios": "Potpisivanje pomoću Face ID / Touch ID možeš ponovo da uključiš u podešavanjima računa"
+      }
     },
     "account-creation-warning": {
       "primary": "Finansiranje novog računa",

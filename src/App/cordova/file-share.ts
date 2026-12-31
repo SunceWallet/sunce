@@ -1,5 +1,5 @@
 import { Messages } from "~shared/ipc";
-import { refreshLastNativeInteractionTime } from "./app.cordova";
+import { refreshLastNativeInteractionTime } from "./bio-auth";
 import { expose } from "./ipc";
 
 interface ShareResult {

@@ -48,3 +48,8 @@ interface BiometricAvailability {
   available: boolean
   enrolled: boolean
 }
+
+interface BiometricPromptTexts {
+  title: string
+  cancel: string
+}

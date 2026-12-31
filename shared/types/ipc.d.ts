@@ -46,6 +46,10 @@ declare namespace IPC {
     SavePublicKeyData: "SavePublicKeyData"
     SignTransaction: "SignTransaction"
     RemoveKey: "RemoveKey"
+
+    EnableBiometricSigning: "EnableBiometricSigning"
+    DisableBiometricSigning: "DisableBiometricSigning"
+    SignWithBiometrics: "SignWithBiometrics"
   }
 
   export type MessageType = typeof Messages
@@ -95,6 +99,10 @@ declare namespace IPC {
     [Messages.SavePublicKeyData]: (keyID: string, publicData: PublicKeyData) => void
     [Messages.SignTransaction]: (internalAccountID: string, transactionXDR: string, password: string) => string
     [Messages.RemoveKey]: (keyID: string) => void
+
+    [Messages.EnableBiometricSigning]: (keyID: string, password: string, prompt: BiometricPromptTexts) => void
+    [Messages.DisableBiometricSigning]: (keyID: string) => void
+    [Messages.SignWithBiometrics]: (keyID: string, transactionXDR: string, prompt: BiometricPromptTexts) => string
   }
 
   export type MessageArgs<Message extends keyof MessageType> = MessageSignatures[Message] extends () => any

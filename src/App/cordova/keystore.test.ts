@@ -4,20 +4,21 @@ import { Messages } from "~shared/ipc"
 import { handleMessageEvent } from "./ipc"
 import { initKeyStore } from "./storage"
 
-let disk: string
+let disk: Record<string, string>
 let writes: { accept(): void; reject(error: any): void }[]
 let responses: any[]
 let store: any
 
 const storage: any = {
-  get(resolve: (data: string) => void) {
-    resolve(disk)
+  get(resolve: (data: string) => void, reject: (error: any) => void, key: string) {
+    if (key in disk) resolve(disk[key])
+    else reject(Error(`Key [${key}] not found.`))
   },
   set(resolve: (key: string) => void, reject: (error: any) => void, key: string, data: string) {
     expect(key).toBe("keys")
     writes.push({
       accept() {
-        disk = data
+        disk[key] = data
         resolve(key)
       },
       reject
@@ -32,7 +33,7 @@ const tick = () => new Promise<void>(resolve => setImmediate(resolve))
 const reopen = (): Promise<any> => initKeyStore(storage)
 
 beforeEach(async () => {
-  disk = "{}"
+  disk = { keys: "{}" }
   writes = []
   responses = []
   store = await reopen()

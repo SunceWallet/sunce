@@ -5,6 +5,7 @@
 import { nanoid } from "nanoid"
 import { createStore, KeysData, KeyStore } from "key-store"
 import { Messages } from "~shared/ipc"
+import { registerBioSigningHandlers } from "./bio-signing"
 import { expose } from "./ipc"
 import { registerKeyStoreCommandHandlers } from "./keystore"
 
@@ -15,7 +16,8 @@ export const storeKeys = {
   keystore: "keys",
   settings: "settings",
   ignoredSignatureRequests: "ignored-signature-requests",
-  clientSecret: "clientsecret"
+  clientSecret: "clientsecret",
+  biometricKeys: "biometric-keys"
 }
 
 expose(Messages.ReadSettings, respondWithSettings)
@@ -65,9 +67,9 @@ async function updateIgnoredSignatureRequests(
 }
 
 async function getValueFromStorage<T = any>(storage: CordovaSecureStorage, keyName: string) {
-  return new Promise<T>((resolve, reject) => {
-    storage.get(value => resolve(JSON.parse(value)), reject, keyName)
-  })
+  const value = await new Promise<string>((resolve, reject) => storage.get(resolve, reject, keyName))
+  // Not in the callback, where an error would be lost and nobody would get an answer
+  return JSON.parse(value) as T
 }
 
 async function saveValueIntoStorage(storage: CordovaSecureStorage, keyName: string, value: object) {
@@ -118,15 +120,33 @@ export function initSecureStorage() {
 }
 
 export async function initKeyStore(secureStorage: CordovaSecureStorage) {
-  let committedKeys = await getValueFromStorage<KeysData<PublicKeyData>>(secureStorage, storeKeys.keystore)
+  const keys = await getValueFromStorage<KeysData<PublicKeyData>>(secureStorage, storeKeys.keystore)
+  // Usually missing. If it is broken, the accounts still have to open, with the password
+  const sealedKeys = await getValueFromStorage(secureStorage, storeKeys.biometricKeys).catch(() => ({}))
+
+  const keyStore = openKeyStore(secureStorage, storeKeys.keystore, keys, 250000)
+  // One iteration is enough, as the password of this store is a random key
+  const sealedKeyStore = openKeyStore(secureStorage, storeKeys.biometricKeys, sealedKeys, 1)
+
+  registerKeyStoreCommandHandlers(sealedKeyStore)
+  registerBioSigningHandlers(sealedKeyStore)
+  return keyStore
+}
+
+function openKeyStore(
+  secureStorage: CordovaSecureStorage,
+  storeKey: string,
+  committedKeys: KeysData<PublicKeyData>,
+  iterations: number
+) {
   const openStore = () =>
     createStore<PrivateKeyData, PublicKeyData>(
       async keys => {
-        await saveValueIntoStorage(secureStorage, storeKeys.keystore, keys)
+        await saveValueIntoStorage(secureStorage, storeKey, keys)
         committedKeys = keys
       },
       { ...committedKeys },
-      { iterations: 250000 }
+      { iterations }
     )
   let current = openStore()
   let pending = Promise.resolve()
@@ -152,6 +172,5 @@ export async function initKeyStore(secureStorage: CordovaSecureStorage) {
     savePublicKeyData: (id, data) => write(store => store.savePublicKeyData(id, data)),
     removeKey: id => write(store => store.removeKey(id))
   }
-  registerKeyStoreCommandHandlers()
   return keyStore
 }

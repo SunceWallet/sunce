@@ -91,8 +91,13 @@ export function useTransferState(account: Account, closeDialog: () => void) {
     return [webauthMetadata, cachedAuthToken]
   }
 
-  const performWebAuth = async (webauthMetadata: WebauthData, challenge: Transaction, password: string | null) => {
-    const transaction = await signTransaction(challenge, account, password)
+  const performWebAuth = async (
+    webauthMetadata: WebauthData,
+    challenge: Transaction,
+    password: string | null,
+    signedTransaction?: Transaction
+  ) => {
+    const transaction = signedTransaction || (await signTransaction(challenge, account, password))
     const authToken = await WebAuth.postResponse(webauthMetadata.endpointURL, transaction, account.testnet)
 
     dispatch(Action.setAuthToken(authToken))

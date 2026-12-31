@@ -1,7 +1,7 @@
 # Signing with a fingerprint or Face ID
 
-Status: draft of 2026-12-25, rewritten on 2026-12-30 to make the change smaller. Not started. For [SunceWallet/sunce#419](https://github.com/SunceWallet/sunce/issues/419).
-Written against `d92dd0a1`, so it needs #422 and #423. Nothing in here was tried on a device yet, see section 6.
+Status: draft of 2026-12-25, rewritten on 2026-12-30 to make the change smaller. Implemented on 2026-12-30, but the checks on devices in section 6 are still open. For [SunceWallet/sunce#419](https://github.com/SunceWallet/sunce/issues/419).
+Written against `d92dd0a1`, so it needs #422 and #423. Nothing in here was tried on a device yet.
 
 ## 1. Summary
 

@@ -1,4 +1,8 @@
 {
+  "biometric-prompt": {
+    "cancel": "Otkaži",
+    "title": "Potpiši kao {{accountName}}"
+  },
   "dialog-actions": {
     "close": {
       "label": "Zatvori"

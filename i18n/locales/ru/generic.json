@@ -1,4 +1,8 @@
 {
+  "biometric-prompt": {
+    "cancel": "Отмена",
+    "title": "Подписать как {{accountName}}"
+  },
   "dialog-actions": {
     "close": {
       "label": "Закрыть"

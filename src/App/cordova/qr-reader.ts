@@ -1,6 +1,6 @@
 import { trackError } from "./error"
 import { expose } from "./ipc"
-import { refreshLastNativeInteractionTime } from "./app.cordova"
+import { refreshLastNativeInteractionTime } from "./bio-auth"
 import { Messages } from "~shared/ipc"
 
 function startQRReader() {

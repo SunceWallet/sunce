@@ -2,19 +2,21 @@ import { KeyStore } from "key-store"
 import { Transaction, Keypair, Networks } from "@stellar/stellar-sdk"
 import { Messages } from "~shared/ipc"
 import { WrongPasswordError } from "~Generic/lib/errors"
+import { deleteSealedCopy, hasSealedCopy, SealedKeyStore } from "./bio-signing"
 import { CommandHandlers, expose } from "./ipc"
 
-export const commandHandlers: CommandHandlers = {
+const getCommandHandlers = (sealedKeyStore: SealedKeyStore): CommandHandlers => ({
   [Messages.GetKeyIDs]: respondWithKeyIDs,
-  [Messages.GetPublicKeyData]: respondWithPublicKeyData,
+  [Messages.GetPublicKeyData]: respondWithPublicKeyData.bind(null, sealedKeyStore),
   [Messages.GetPrivateKeyData]: respondWithPrivateKeyData,
-  [Messages.SaveKey]: saveKey,
+  [Messages.SaveKey]: saveKey.bind(null, sealedKeyStore),
   [Messages.SavePublicKeyData]: savePublicKeyData,
   [Messages.SignTransaction]: respondWithSignedTransaction,
-  [Messages.RemoveKey]: removeKey
-}
+  [Messages.RemoveKey]: removeKey.bind(null, sealedKeyStore)
+})
 
-export function registerKeyStoreCommandHandlers() {
+export function registerKeyStoreCommandHandlers(sealedKeyStore: SealedKeyStore) {
+  const commandHandlers = getCommandHandlers(sealedKeyStore)
   Object.keys(commandHandlers).forEach(key => {
     const messageType = key as keyof typeof IPC.Messages
     const commandHandler = commandHandlers[messageType]
@@ -33,12 +35,13 @@ async function respondWithKeyIDs(
 }
 
 async function respondWithPublicKeyData(
+  sealedKeyStore: SealedKeyStore,
   secureStorage: CordovaSecureStorage,
   keyStore: KeyStore<PrivateKeyData, PublicKeyData>,
   keyID: string
 ) {
   const publicKeyData = keyStore.getPublicKeyData(keyID)
-  return publicKeyData
+  return { ...publicKeyData, biometricSigning: hasSealedCopy(sealedKeyStore, keyID) }
 }
 
 async function respondWithPrivateKeyData(
@@ -52,6 +55,7 @@ async function respondWithPrivateKeyData(
 }
 
 async function saveKey(
+  sealedKeyStore: SealedKeyStore,
   secureStorage: CordovaSecureStorage,
   keyStore: KeyStore<PrivateKeyData, PublicKeyData>,
   keyID: string,
@@ -59,6 +63,9 @@ async function saveKey(
   privateData: PrivateKeyData,
   publicData?: PublicKeyData
 ) {
+  if (!publicData?.password) {
+    await deleteSealedCopy(sealedKeyStore, keyID)
+  }
   return keyStore.saveKey(keyID, password, privateData, publicData)
 }
 
@@ -72,10 +79,13 @@ async function savePublicKeyData(
 }
 
 async function removeKey(
+  sealedKeyStore: SealedKeyStore,
   secureStorage: CordovaSecureStorage,
   keyStore: KeyStore<PrivateKeyData, PublicKeyData>,
   keyID: string
 ) {
+  // First, as the ID can be used again. The copy must not outlive the account
+  await deleteSealedCopy(sealedKeyStore, keyID)
   return keyStore.removeKey(keyID)
 }
 

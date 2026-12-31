@@ -77,9 +77,10 @@ export function useDepositState(account: Account, closeDialog: () => void) {
     withdrawal: undefined, // Just in here to match the same method in useWithdrawalState()
     webauthMetadata: WebauthData,
     challenge: Transaction,
-    password: string | null
+    password: string | null,
+    signedTransaction?: Transaction
   ) => {
-    const authToken = await transfer.performWebAuth(webauthMetadata, challenge, password)
+    const authToken = await transfer.performWebAuth(webauthMetadata, challenge, password, signedTransaction)
     await requestDeposit(deposit, authToken)
 
     return authToken
