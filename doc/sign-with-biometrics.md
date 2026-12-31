@@ -30,12 +30,12 @@ Written against `d92dd0a1`, so it needs #422 and #423. Nothing in here was tried
 | B5 | - | The user presses "Confirm" and passes the check | The transaction is signed and goes on as today. One check gives one signature, and only of the transaction that was on the screen when "Confirm" was pressed |
 | B6 | The prompt is open | The user cancels it, or it times out | Nothing is signed or sent, and the review screen stays as it was. A WalletConnect request is not rejected |
 | B7 | - | The check fails, or the system blocks it after too many attempts | The password field appears and says so. "Use fingerprint" leads back |
-| B8 | It is on | A finger or face is added on the phone, or all are removed | The next attempt of each account says so, turns its switch off and asks for the password. It can be turned on again in the account settings |
+| B8 | It is on | A finger or face is added on the phone, or all are removed. On iOS, removing one is enough | The next attempt of each account says so, turns its switch off and asks for the password. It can be turned on again in the account settings |
 | B9 | It is on | The user changes the password | It stays on |
 | B10 | It is on | The password is removed, or the account is deleted | The sealed copy is deleted too |
 | B11 | It is on | The secret key is exported, or the password is changed or removed | This still needs the password |
 | B12 | The phone's PIN is known, but not the password | - | It is not enough to sign. The PIN is not offered as a fallback, and adding a finger leads to B8 |
-| B13 | The app lock is on | A transaction is signed with biometrics | The app does not lock itself because of the prompt, whether it is passed or canceled, and unlocking with the PIN still works afterwards. If the user leaves the app while the prompt is open, it locks as usual |
+| B13 | The app lock is on | A transaction is signed with biometrics | The app does not lock itself after a passed check, and unlocking with the PIN still works afterwards. If the user leaves the app while the prompt is open, it locks as usual. On Android, it also locks after a prompt that was canceled or failed, see decision 7. The review screen is still there after unlocking |
 | B14 | - | The app lock is turned on or off | Signing with biometrics stays as it is, and the other way round |
 
 B4 to B8 apply wherever the review form is used: own transactions, multi-signature requests, pasted and SEP-7 transactions, WalletConnect, and the login at anchors.
@@ -145,12 +145,11 @@ Storing a new sealing key (step 3 of "Turn on") is either canceled or a `Biometr
 **Prompts.** Two rules, both in the outer page:
 
 1. **One queue for all calls to the plugin,** in `bio-auth.ts`: the app lock, its test, `isBiometricAuthAvailable` as a whole, storing and loading. A call starts when the one before has its answer. This replaces the wait for `bioAuthInProgress` in `setupBioAuthAvailableHandler`.
-2. **Android's own `pause` and `resume` for a signing prompt are ignored** (A5, B13), in `app.cordova.ts`:
-   - A `pause` while a signing prompt is open is only noted. The app does nothing else.
-   - If the page is hidden after that (`visibilitychange`), the user has left the app. The note is dropped, and what `pause` normally does is done now.
-   - A `resume` with a note drops the note and does nothing else. Without one, it works as usual, so the app locks.
+2. **Only a passed check keeps the app from locking** (A5, B13). The handlers use the 750 ms rule that the test of the app lock already has: `refreshLastNativeInteractionTime()` right before each call to the plugin that opens a prompt, when its turn in the queue has come, and again only when that call succeeds. After a prompt that was canceled or failed, the `resume` locks the app as usual.
 
-"Signing prompt" means any prompt of the three handlers above, from the call to its answer. The app lock and its test keep their 750 ms rule. iOS needs nothing for rule 2, as Cordova only sends `pause` there when the app goes to the background.
+Canceling must not count as passed. When the user leaves the app, Android cancels the prompt with the same code as the cancel button (-108), and delivers it right before the `resume`. The app would then stay open for whoever comes back.
+
+`pause` and `resume` still reach the UI, as they do with the app lock today. So on Android, streams restart after each prompt, and the next new transaction may have to wait until the account is checked again. The one that was just signed is not affected. iOS sends neither for a prompt, as Cordova only sends `pause` there when the app goes to the background.
 
 There are no timers for a lost answer. By its source, Cordova on Android delivers the answer before the `resume`, so none should get lost once calls do not overlap. If it happens anyway, the queue stands still until the app is restarted. That is the safe side: nothing is signed, and the app lock does not open.
 
@@ -236,8 +235,7 @@ So it is a trade of some protection for convenience. That is why it is off by de
 |---|---|
 | iOS answers -113 after a face or finger was added | If it is -102, B8 would never happen, and turning the switch on again would fail as long as any sealed copy is left. Then, after a -102 on iOS, ask the plugin's `isAvailable`, without `allowBackup`. If it says "available" or -106, treat the -102 as a `BiometricResetError`. Otherwise it is a lockout or a denied permission, and the copy stays. At worst, some failed attempts turn the switch off without need |
 | On iOS, the app survives being left with the prompt open, and locks when the user comes back (F13) | Our own version of the plugin, which loads the secret in the background |
-| On Android, `visibilitychange` fires when the app is left with the prompt open, but not when only the prompt opens | Drop it from rule 2 in 4.2, and drop the note after any prompt that was not passed. The app then also locks after a canceled prompt, which weakens B13 but not the lock. Leaving the app and then passing the prompt would not lock it, but whoever does that has just passed a check |
-| On Android, the answer always arrives before the `resume` of its prompt, and the `pause` always before the answer | The rules in 4.2 need another look |
+| On Android, the answer always arrives before the `resume` of its prompt | The app also locks after a passed check. That is a nuisance, but safe. The 750 ms rule in 4.2 then needs another look |
 
 **Then** one PR, as the parts are not useful alone:
 
@@ -266,7 +264,7 @@ So it is a trade of some protection for convenience. That is why it is off by de
 - **An account that never had the switch on:** deleting it, removing its password and turning the switch off all work (A7)
 - The sealed copy cannot be deleted: the account and its password stay
 - Two calls to the plugin at once: the second starts after the answer of the first, and both get their own
-- Android: `pause` and `resume` around a signing prompt neither lock the app nor reach the UI, whether it is passed or canceled. If the page was hidden meanwhile, they do both
+- With the app lock on, a `resume` right after a passed check does not lock the app. After a canceled or failed one, it does
 - **All calls to the plugin pass the options of F3, F4 and F5.** A missing one goes unnoticed in normal use
 
 Stories for the review form with biometrics on and after a reset. There is no DOM in the unit tests, so whether the form drops a signed transaction (A6) is checked by hand. The end-to-end tests run the web build, which has no biometrics, so they only check that nothing changed there.
@@ -282,7 +280,7 @@ Stories for the review form with biometrics on and after a reset. There is no DO
 | Leave the prompt alone until it goes away. Nothing is signed (B6) | ✓ | ✓ |
 | Let a dApp send a second WalletConnect request while the prompt for the first one is open, then pass the check. Nothing is sent (A6) | ✓ | ✓ |
 | App lock on: sign, then lock and open the app with the PIN (B13, F5) | ✓ | ✓ |
-| App lock on: cancel the prompt. The app does not lock (B13) | ✓ | ✓ |
+| App lock on: sign. The app does not lock. Then cancel a prompt. Android locks, and the review screen is still there after unlocking. iOS does not lock (B13) | ✓ | ✓ |
 | App lock on: leave the app while the prompt is open, and come back after a minute. The app locks (B13) | ✓ | ✓ |
 | Rotate the phone while the prompt is open. Signing works after that | ✓ | ✓ |
 | Remove all fingers or faces, or the screen lock, set them up again, then sign (F10, F11) | ✓ | ✓ |
@@ -315,3 +313,4 @@ Done when these pass along with `npm run test:unit`, `npm run test:e2e` and `npm
 4. **The sealed copies have their own store** (2026-12-26). Turning the switch on or off, signing and resets never write to the wallet's main store.
 5. **Opening the prompt and signing are one step** (2026-12-30). This replaces the token of earlier drafts, see section 7.
 6. **Few texts for failures** (2026-12-30). The user can only enter the password or check the system settings, whatever the exact reason.
+7. **On Android, a canceled prompt locks the app, if the app lock is on** (2026-12-30). An earlier draft ignored `pause` and `resume` during a prompt, and relied on `visibilitychange` to notice that the user had left. If that event had been late or missing, the app would have stayed open. Now a mistake in the order of events locks the app once too often instead.
