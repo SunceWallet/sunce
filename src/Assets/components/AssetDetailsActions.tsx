@@ -13,7 +13,7 @@ import { CompactDialogTransition } from "~App/theme"
 import { useLiveAccountData } from "~Generic/hooks/stellar-subscriptions"
 import { useRouter } from "~Generic/hooks/userinterface"
 import { createTransaction } from "~Generic/lib/transaction"
-import { stringifyAsset } from "~Generic/lib/stellar"
+import { findMatchingBalanceLine, stringifyAsset } from "~Generic/lib/stellar"
 import { AccountActionButton } from "~Generic/components/AccountActionButton"
 import { DialogActionsBox } from "~Generic/components/DialogActions"
 import TransactionSender, { SendTransaction } from "~Transaction/components/TransactionSender"
@@ -39,9 +39,7 @@ function AssetDetailsActions(props: Props) {
 
   const accountData = useLiveAccountData(account.accountID, account.testnet)
 
-  const balance = accountData.balances.find(
-    bal => bal.asset_type !== "native" && bal.asset_issuer === asset.issuer && bal.asset_code === asset.code
-  )
+  const balance = findMatchingBalanceLine(accountData.balances, asset)
 
   const createAddAssetTransaction = async (options: { limit?: string } = {}) => {
     const operations = [Operation.changeTrust({ asset, limit: options.limit })]
@@ -82,14 +80,19 @@ function AssetDetailsActions(props: Props) {
     [asset, props.account.id, router.history]
   )
 
+  // An account that is not funded yet has no XLM, which cannot be added like other assets
+  if (asset.isNative() && !balance) return null
+
   return (
     <>
       <DialogActionsBox desktopStyle={dialogActionsBoxStyle} smallDialog>
         {balance ? (
           <>
-            <AccountActionButton account={account} icon={<ClearIcon />} onClick={removeThisAsset} type="secondary">
-              {t("account.add-asset.action.remove")}
-            </AccountActionButton>
+            {asset.isNative() ? null : (
+              <AccountActionButton account={account} icon={<ClearIcon />} onClick={removeThisAsset} type="secondary">
+                {t("account.add-asset.action.remove")}
+              </AccountActionButton>
+            )}
             {noDexMode ? null : (
               <AccountActionButton account={account} icon={<SwapHorizIcon />} onClick={tradeThisAsset} type="primary">
                 {t("account.add-asset.action.trade")}
