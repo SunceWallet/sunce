@@ -8,12 +8,14 @@ import ExpansionPanel from "@material-ui/core/ExpansionPanel"
 import ExpansionPanelDetails from "@material-ui/core/ExpansionPanelDetails"
 import ExpansionPanelSummary from "@material-ui/core/ExpansionPanelSummary"
 import InputAdornment from "@material-ui/core/InputAdornment"
+import Link from "@material-ui/core/Link"
 import makeStyles from "@material-ui/core/styles/makeStyles"
 import TextField from "@material-ui/core/TextField"
 import Typography from "@material-ui/core/Typography"
 import useMediaQuery from "@material-ui/core/useMediaQuery"
 import ExpandMoreIcon from "@material-ui/icons/ExpandMore"
 import GavelIcon from "@material-ui/icons/Gavel"
+import OpenInNewIcon from "@material-ui/icons/OpenInNew"
 import { Account } from "~App/contexts/accounts"
 import { trackError } from "~App/contexts/notifications"
 import { warningColor } from "~App/theme"
@@ -33,6 +35,7 @@ import {
 } from "~Generic/lib/stellar"
 import { FormBigNumber, isValidAmount } from "~Generic/lib/form"
 import { createTransaction } from "~Generic/lib/transaction"
+import { openLink } from "~Platform/links"
 import { Box, HorizontalLayout, VerticalLayout } from "~Layout/components/Box"
 import { bigNumberToInputValue, TradingFormValues, useCalculation } from "../hooks/form"
 import TradingPrice from "./TradingPrice"
@@ -61,6 +64,13 @@ const useStyles = makeStyles({
     paddingLeft: 0,
     paddingRight: 0,
     paddingTop: 12
+  },
+  link: {
+    alignSelf: "center",
+    display: "flex",
+    fontSize: "1.2rem",
+    gap: "4px",
+    marginTop: 24
   }
 })
 
@@ -168,6 +178,11 @@ function TradingForm(props: Props) {
     }
     setPriceMode(mode)
   }
+
+  const openInStellarExpert = () =>
+    openLink(
+      `https://stellar.expert/explorer/${props.account.testnet ? "testnet" : "public"}/offer/${props.offerId}`
+    )
 
   const validateManualPrice = React.useCallback(() => {
     const value = FormBigNumber(manualPrice).gt(0) ? manualPrice : defaultPrice
@@ -459,6 +474,12 @@ function TradingForm(props: Props) {
           <Box margin="32px 0 0" padding="8px 12px" style={{ background: warningColor }}>
             {t("trading.issuance", { asset: primaryAsset?.getCode() })}
           </Box>
+        ) : null}
+        {props.offerId ? (
+          <Link className={classes.link} component="button" onClick={openInStellarExpert} type="button">
+            <OpenInNewIcon />
+            {t("account.transaction-review.action.inspect")}
+          </Link>
         ) : null}
         <Portal target={props.dialogActionsRef?.element}>
           <DialogActionsBox desktopStyle={{ marginTop: 0 }}>
