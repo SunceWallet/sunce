@@ -366,7 +366,7 @@ function AssetDetailsDialog(props: Props) {
   }, [asset, assetCode, metadata])
 
   const dialogActions = React.useMemo(
-    () => (asset.isNative() ? null : <AssetDetailsActions account={props.account} asset={asset} />),
+    () => <AssetDetailsActions account={props.account} asset={asset} />,
     [props.account, asset]
   )
 
