@@ -9,8 +9,10 @@ import NoPasswordConfirmation from "~AccountCreation/components/NoPasswordConfir
 import { AccountCreation } from "~AccountCreation/types/types"
 import useAccountCreation from "~AccountCreation/hooks/useAccountCreation"
 import AccountHeaderCard from "~Account/components/AccountHeaderCard"
+import HiddenSendersDialog from "~Account/components/HiddenSendersDialog"
 import PullToRefresh from "~Account/components/PullToRefresh"
 import TransactionListPlaceholder from "~Account/components/TransactionListPlaceholder"
+import SavedAddressesDialog from "~Assets/components/SavedAddressesDialog"
 import DataStatus from "~Generic/components/DataStatus"
 import InlineLoader from "~Generic/components/InlineLoader"
 import { VerticalLayout } from "~Layout/components/Box"
@@ -31,7 +33,6 @@ import { useClipboard, useIsMobile, useRouter } from "~Generic/hooks/userinterfa
 import { getLastArgumentFromURL } from "~Generic/lib/url"
 import { matchesRoute, matchesRouteWithParams } from "~Generic/lib/routes"
 import { InlineErrorBoundary, HideOnError } from "~Generic/components/ErrorBoundaries"
-import { DialogsContext } from "~App/contexts/dialogs"
 import { TransactionRequestContext } from "~App/contexts/transactionRequest"
 import { WalletConnectContext } from "~App/contexts/walletConnect"
 import { isStellarUri, parseStellarUri, StellarUriType } from "@suncewallet/stellar-uri"
@@ -145,7 +146,6 @@ const AccountPageContent = React.memo(function AccountPageContent(props: Account
     null
   )
 
-  const { openSavedAddresses, openHiddenSenders } = React.useContext(DialogsContext)
   const { setURI } = React.useContext(TransactionRequestContext)
   const walletConnect = React.useContext(WalletConnectContext)
 
@@ -182,6 +182,8 @@ const AccountPageContent = React.memo(function AccountPageContent(props: Account
     routes.createPayment(":accountId", ":assetId?")
   )
   const showDeposit = matchesRoute(router.location.pathname, routes.depositAsset("*"))
+  const showSavedAddresses = matchesRoute(router.location.pathname, routes.savedAddresses("*"))
+  const showHiddenSenders = matchesRoute(router.location.pathname, routes.hiddenSenders("*"))
   const showDataEntries = matchesRoute(router.location.pathname, routes.dataEntries("*"))
   const showSignTransaction = matchesRoute(router.location.pathname, routes.signTransaction("*"))
   const showLumenPurchase = matchesRoute(router.location.pathname, routes.purchaseLumens("*"))
@@ -214,8 +216,8 @@ const AccountPageContent = React.memo(function AccountPageContent(props: Account
       addAssets: accountID ? () => router.history.push(routes.manageAccountAssets(accountID)) : undefined,
       deposit: accountID ? () => router.history.push(routes.depositAsset(accountID)) : undefined,
       balanceDetails: accountID ? () => router.history.push(routes.balanceDetails(accountID)) : undefined,
-      savedAddresses: accountID ? () => openSavedAddresses({}) : undefined,
-      hiddenSenders: accountID ? () => openHiddenSenders({}) : undefined,
+      savedAddresses: accountID ? () => router.history.push(routes.savedAddresses(accountID)) : undefined,
+      hiddenSenders: accountID ? () => router.history.push(routes.hiddenSenders(accountID)) : undefined,
       dataEntries: accountID ? () => router.history.push(routes.dataEntries(accountID)) : undefined,
       signTransaction: accountID ? () => router.history.push(routes.signTransaction(accountID)) : undefined,
       createPayment: accountID ? () => router.history.push(routes.createPayment(accountID)) : undefined,
@@ -228,7 +230,7 @@ const AccountPageContent = React.memo(function AccountPageContent(props: Account
         : undefined,
       withdraw: accountID ? () => router.history.push(routes.withdrawAsset(accountID)) : undefined
     }
-  }, [openSavedAddresses, openHiddenSenders, router.history, props.account])
+  }, [router.history, props.account])
 
   const hasWalletConnectConnections = React.useMemo(() => {
     if (!props.account) return false
@@ -320,22 +322,12 @@ const AccountPageContent = React.memo(function AccountPageContent(props: Account
   }, [accountToBackup, router.history])
 
   const handleBackNavigation = React.useCallback(() => {
-    if (props.account && matchesRoute(router.location.pathname, routes.accountSettings(props.account.id))) {
-      if (matchesRoute(router.location.pathname, routes.manageAccountSigners(props.account.id) + "/*")) {
-        router.history.push(routes.manageAccountSigners(props.account.id))
-      } else if (matchesRoute(router.location.pathname, routes.accountSettings(props.account.id) + "/*")) {
-        router.history.push(routes.accountSettings(props.account.id))
-      } else {
-        router.history.push(routes.account(props.account.id))
-      }
-    } else if (showAccountCreation && accountToBackup) {
+    if (showAccountCreation && accountToBackup) {
       setAccountToBackup(null)
-    } else if (showAccountCreation) {
-      router.history.push(routes.routeUp(router.location.pathname))
     } else {
-      router.history.push(routes.allAccounts())
+      router.history.push(routes.routeUp(router.location.pathname))
     }
-  }, [accountToBackup, props.account, router.history, router.location, showAccountCreation])
+  }, [accountToBackup, router.history, router.location, showAccountCreation])
 
   // QR Scanner handlers
   const openQRScanner = React.useCallback(() => {
@@ -597,6 +589,26 @@ const AccountPageContent = React.memo(function AccountPageContent(props: Account
           >
             <React.Suspense fallback={<ViewLoading />}>
               <TradeAssetDialog account={props.account} onClose={closeDialog} />
+            </React.Suspense>
+          </Dialog>
+          <Dialog
+            open={showSavedAddresses}
+            fullScreen
+            onClose={closeDialog}
+            TransitionComponent={FullscreenDialogTransition}
+          >
+            <React.Suspense fallback={<ViewLoading />}>
+              <SavedAddressesDialog onClose={closeDialog} />
+            </React.Suspense>
+          </Dialog>
+          <Dialog
+            open={showHiddenSenders}
+            fullScreen
+            onClose={closeDialog}
+            TransitionComponent={FullscreenDialogTransition}
+          >
+            <React.Suspense fallback={<ViewLoading />}>
+              <HiddenSendersDialog onClose={closeDialog} />
             </React.Suspense>
           </Dialog>
           <Dialog

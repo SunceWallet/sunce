@@ -1,6 +1,6 @@
 # The back button of Android closes what is on top
 
-Status: revision 1, approved on 2026-12-31. Not started. For [SunceWallet/sunce#265](https://github.com/SunceWallet/sunce/issues/265), "Inconsistent Back Action Behavior on Some Pages".
+Status: revision 1, approved on 2026-12-31. Built and checked on an emulator with Android 15, except for WalletConnect requests (B5). For [SunceWallet/sunce#265](https://github.com/SunceWallet/sunce/issues/265), "Inconsistent Back Action Behavior on Some Pages".
 Written against `dd328918`. [A page for other accounts](transactions-with-address.md) builds on this.
 
 ## 1. Summary

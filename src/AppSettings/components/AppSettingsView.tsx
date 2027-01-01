@@ -8,7 +8,6 @@ import AppSettings from "~AppSettings/components/AppSettings"
 import { Box, VerticalLayout } from "~Layout/components/Box"
 import MainTitle from "~Generic/components/MainTitle"
 import { useIsMobile, useRouter } from "~Generic/hooks/userinterface"
-import { matchesRoute } from "~Generic/lib/routes"
 import { Section } from "~Layout/components/Page"
 import pkg from "../../../package.json"
 
@@ -17,18 +16,9 @@ function SettingsPage() {
   const router = useRouter()
   const { t } = useTranslation()
 
-  const showSettingsOverview = matchesRoute(router.location.pathname, routes.settings(), true)
-  const walletConnectReturnToAccount = matchesRoute(router.location.pathname, routes.manageWalletConnect())
-    ? new URLSearchParams(router.location.search).get("account")
-    : null
-
-  const navigateToAllAccounts = React.useCallback(() => {
-    router.history.push(routes.allAccounts())
-  }, [router.history])
-
-  const navigateBackFromSettingsDetails = React.useCallback(() => {
-    router.history.push(walletConnectReturnToAccount ? routes.account(walletConnectReturnToAccount) : routes.settings())
-  }, [router.history, walletConnectReturnToAccount])
+  const navigateBack = React.useCallback(() => {
+    router.history.push(routes.routeUp(router.location.pathname, router.location.search))
+  }, [router.history, router.location])
 
   const headerCard = React.useMemo(
     () => (
@@ -42,7 +32,7 @@ function SettingsPage() {
       >
         <CardContent style={{ padding: isSmallScreen ? 8 : undefined, paddingBottom: 8 }}>
           <MainTitle
-            onBack={showSettingsOverview ? navigateToAllAccounts : navigateBackFromSettingsDetails}
+            onBack={navigateBack}
             title={t("app-settings.settings.title")}
             titleColor="inherit"
             style={{ marginTop: -12, marginLeft: 0 }}
@@ -50,7 +40,7 @@ function SettingsPage() {
         </CardContent>
       </Card>
     ),
-    [isSmallScreen, navigateBackFromSettingsDetails, navigateToAllAccounts, showSettingsOverview, t]
+    [isSmallScreen, navigateBack, t]
   )
 
   return (
