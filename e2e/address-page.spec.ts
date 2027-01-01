@@ -1,6 +1,6 @@
 import { Page } from "@playwright/test"
 import { Account, Asset, Keypair, Networks, Operation, TransactionBuilder } from "@stellar/stellar-sdk"
-import { expect, historyRows, test } from "./app"
+import { expect, historyRows, pressEscape, test } from "./app"
 import { FakeHorizonServers } from "./fake-horizon"
 
 const wallet = Keypair.random()
@@ -86,16 +86,16 @@ test("from a payment to two addresses, each opens its page with its own amount",
       await sentRows(page).click()
       await expect(button(page, short(bob)).first()).toBeVisible()
       await expect(button(page, short(carol)).first()).toBeVisible()
-      await page.keyboard.press("Escape")
+      await pressEscape(page)
       await expect(details(page)).toHaveCount(0)
       await expect(title(page)).toBeVisible()
     })
 
     await test.step("closing the page leads to the transaction, and then to the history", async () => {
-      await page.keyboard.press("Escape")
+      await pressEscape(page)
       await expect(details(page)).toBeVisible()
       await expect(page.getByText("Your transactions")).toHaveCount(0)
-      await page.keyboard.press("Escape")
+      await pressEscape(page)
       await expect(page.getByRole("dialog")).toHaveCount(0)
       await expectPath(page, "/account/1")
     })
@@ -130,7 +130,7 @@ test("while signing, a tap copies the address, and an icon saves it", async ({ h
   await sentRows(page).click()
   await expect(details(page)).toBeVisible()
   await expect(saveIcon).toHaveCount(0)
-  await page.keyboard.press("Escape")
+  await pressEscape(page)
 
   const { sequence } = horizon.mainnet.latest.accounts.get(walletID)!
   const transaction = new TransactionBuilder(new Account(walletID, String(sequence)), {
@@ -166,7 +166,7 @@ test.describe("from Saved Addresses", () => {
     await expect(button(page, bob)).toBeVisible()
     await expect(historyRows(page)).toHaveCount(1)
 
-    await page.keyboard.press("Escape")
+    await pressEscape(page)
     const search = page.getByPlaceholder("Search name or address…")
     await expect(search).toBeVisible()
     await expectPath(page, "/account/1/saved-addresses")
@@ -184,7 +184,7 @@ test.describe("from Saved Addresses", () => {
     await expect(end(page)).toHaveText(/^No transactions with this address since /)
     await back(page)
     await expect(search).toBeVisible()
-    await page.keyboard.press("Escape")
+    await pressEscape(page)
     await expect(page.getByRole("dialog")).toHaveCount(0)
     await expectPath(page, "/account/1")
   })
@@ -202,10 +202,10 @@ test.describe("from Saved Addresses", () => {
     await expect(historyRows(page)).toHaveCount(1)
     await button(page, "Send").click()
     await expect(page.locator("input[name=destination]")).toHaveValue("alice*example.org")
-    await page.keyboard.press("Escape")
+    await pressEscape(page)
     await expect(title(page)).toBeVisible()
 
-    await page.keyboard.press("Escape")
+    await pressEscape(page)
     await page.getByRole("button", { name: /^Nobody/ }).click()
     await expect(page.getByRole("heading", { name: "Nobody" })).toBeVisible()
     await expect(page.getByRole("alert")).toHaveText("Stellar address not found: nobody*example.org")
@@ -237,8 +237,8 @@ test("a hidden sender and a tiny payment are on the page, but not in the history
   await page.getByRole("menuitem", { name: "Hide transactions from this sender" }).click()
   await expect(page.getByRole("menuitem")).toHaveCount(0)
   await expect(historyRows(page)).toHaveCount(2)
-  await page.keyboard.press("Escape")
-  await page.keyboard.press("Escape")
+  await pressEscape(page)
+  await pressEscape(page)
   await expect(page.getByRole("dialog")).toHaveCount(0)
   await expect(historyRows(page)).toHaveCount(1)
 
@@ -284,8 +284,8 @@ test("without a match in 700 transactions, the search pauses", async ({ horizon,
     await expect(end(page)).toHaveText(/^No transactions with this address since /, { timeout: 5000 })
   }).toPass({ timeout: 40_000 })
 
-  await page.keyboard.press("Escape")
-  await page.keyboard.press("Escape")
+  await pressEscape(page)
+  await pressEscape(page)
   await expect(page.getByRole("dialog")).toHaveCount(0)
   await page.waitForTimeout(1000)
   const cursors = olderRequests(horizon)
@@ -357,7 +357,7 @@ test("a contact is saved, and then edited", async ({ startApp }) => {
   await button(page, "Edit contact").click()
   await expect(page.locator("input[name=label]")).toHaveValue("Bob")
   await expect(button(page, "Remove")).toBeVisible()
-  await page.keyboard.press("Escape")
+  await pressEscape(page)
   await expect(title(page)).toBeVisible()
 })
 
@@ -376,10 +376,10 @@ for (const others of [3, 0]) {
     await button(page, short(carol)).first().click()
     await expect(page.getByRole("heading", { name: short(carol) })).toBeVisible()
     await expect(end(page)).toHaveText(/^No transactions with this address since /)
-    await page.keyboard.press("Escape")
+    await pressEscape(page)
     await expect(details(page)).toBeVisible()
     await expect(button(page, short(carol)).first()).toBeVisible()
-    await page.keyboard.press("Escape")
+    await pressEscape(page)
     await expect(page.getByRole("dialog")).toHaveCount(0)
     await expectPath(page, "/account/1")
     await expect(historyRows(page)).toHaveCount(others)
@@ -408,13 +408,13 @@ test("the way back is the same after details, Send and a reload, and the history
 
   await sentRows(page).click()
   await expect(details(page)).toBeVisible()
-  await page.keyboard.press("Escape")
+  await pressEscape(page)
   await expect(title(page)).toBeVisible()
   await button(page, "Send").click()
   await expect(page.locator("input[name=destination]")).toHaveValue(bob)
-  await page.keyboard.press("Escape")
+  await pressEscape(page)
   await expectWayBack()
-  await page.keyboard.press("Escape")
+  await pressEscape(page)
   await expect(page.getByRole("dialog")).toHaveCount(0)
   expect(await sentRows(page).boundingBox()).toEqual(position)
 
@@ -427,7 +427,7 @@ test("the way back is the same after details, Send and a reload, and the history
   await button(page, "Send").click()
   await page.reload()
   await expect(page.locator("input[name=destination]")).toHaveValue(bob)
-  await page.keyboard.press("Escape")
+  await pressEscape(page)
   await expectWayBack()
 })
 

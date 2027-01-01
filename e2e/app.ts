@@ -263,6 +263,12 @@ export function snapshots(page: Page): Promise<{ type: string; accountID: string
   })
 }
 
+/** When a dialog closes, nothing has the focus for up to 50 ms, and the key would be lost */
+export async function pressEscape(page: Page) {
+  await expect(page.locator('body > [role="presentation"] :focus')).toHaveCount(1)
+  await page.keyboard.press("Escape")
+}
+
 /** The payments in the history of the open account */
 export const historyRows = (page: Page) => page.getByRole("button", { name: /^From .* XLM$/ })
 

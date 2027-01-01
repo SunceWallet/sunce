@@ -1,6 +1,6 @@
 import { Page } from "@playwright/test"
 import { Keypair } from "@stellar/stellar-sdk"
-import { expect, test } from "./app"
+import { expect, pressEscape, test } from "./app"
 import { FakeHorizonServers } from "./fake-horizon"
 
 // The back button of Android sends Escape to what is on top, so these tests press it. Only the Android build has
@@ -40,12 +40,12 @@ for (const { name, path, add } of lists) {
     await page.getByText(add).click()
     await expect(page.locator("input[name=address]")).toBeVisible()
 
-    await page.keyboard.press("Escape")
+    await pressEscape(page)
     await expect(page.locator("input[name=address]")).toHaveCount(0)
     await expect(page.getByText(add)).toBeVisible()
     await expectPath(page, path)
 
-    await page.keyboard.press("Escape")
+    await pressEscape(page)
     await expect(dialogs(page)).toHaveCount(0)
     await expectPath(page, "/account/1")
   })
@@ -78,12 +78,12 @@ test("back closes the address picker and the review of a payment, but not the pa
 
   await page.locator(".MuiInputAdornment-positionEnd > svg").first().click()
   await expect(page.getByText("Saved Addresses")).toBeVisible()
-  await page.keyboard.press("Escape")
+  await pressEscape(page)
   await expect(page.getByText("Saved Addresses")).toHaveCount(0)
 
   await page.getByRole("button", { name: "Send now" }).click()
   await expect(page.getByRole("button", { name: "Confirm" })).toBeVisible()
-  await page.keyboard.press("Escape")
+  await pressEscape(page)
   await expect(page.getByRole("button", { name: "Confirm" })).toHaveCount(0)
 
   await expect(page.getByPlaceholder("Amount")).toHaveValue("7")
