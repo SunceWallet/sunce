@@ -1,4 +1,5 @@
 import React from "react"
+import { useTranslation } from "react-i18next"
 import IconButton from "@material-ui/core/IconButton"
 import Typography, { TypographyProps } from "@material-ui/core/Typography"
 import ArrowBackIcon from "@material-ui/icons/KeyboardArrowLeft"
@@ -12,6 +13,7 @@ interface BackButtonProps {
 
 // React.memo()-ing, since for some reason re-rendering the KeyboardArrowLeft icon is slow
 const BackButton = React.memo(function BackButton(props: BackButtonProps) {
+  const { t } = useTranslation()
   const style = {
     padding: 6,
     height: 48,
@@ -19,7 +21,7 @@ const BackButton = React.memo(function BackButton(props: BackButtonProps) {
     ...props.style
   }
   return (
-    <IconButton color="inherit" onClick={props.onClick} style={style}>
+    <IconButton aria-label={t("generic.dialog-actions.back.label")} color="inherit" onClick={props.onClick} style={style}>
       <ArrowBackIcon style={{ fontSize: 32 }} />
     </IconButton>
   )

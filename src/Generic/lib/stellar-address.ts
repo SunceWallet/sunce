@@ -1,5 +1,5 @@
 import LRUCache from "lru-cache"
-import { Federation, MuxedAccount } from "@stellar/stellar-sdk"
+import { Federation, MuxedAccount, StrKey } from "@stellar/stellar-sdk"
 import { workers } from "~Workers/worker-controller"
 import { CustomError } from "./errors"
 import { isNotFoundError } from "./stellar"
@@ -8,6 +8,10 @@ export const isPublicKey = (str: string) => Boolean(str.match(/^G[A-Z0-9]{55}$/)
 export const isMuxedAddress = (str: string) => Boolean(str.match(/^M[A-Z0-9]{68}$/))
 export const isStellarAddress = (str: string) =>
   Boolean(str.match(/^[^\*> \t\n\r]+\*[^\*\.> \t\n\r]+\.[^\*> \t\n\r]+$/))
+
+/** A complete `G…` or `M…` address. Unlike the functions above, this finds typos, as it verifies the checksum */
+export const isValidAccountAddress = (str: string) =>
+  StrKey.isValidEd25519PublicKey(str) || StrKey.isValidMed25519PublicKey(str)
 
 export function getBaseAccountId(key: string) {
   return isMuxedAddress(key)

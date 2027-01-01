@@ -32,6 +32,20 @@
     },
     "title": "Aggiungi risorsa"
   },
+  "address-page": {
+    "title": "Le tue transazioni",
+    "edit-contact": "Modifica contatto",
+    "save-contact": "Salva contatto",
+    "menu": "Altre opzioni",
+    "show-sender": "Mostra le transazioni di questo mittente",
+    "status": {
+      "searching": "Ricerca in corso… fino al {{date}}",
+      "paused": "Ricerca effettuata fino al {{date}}",
+      "end": "È tutto dal {{date}}",
+      "no-match": "Nessuna transazione con questo indirizzo dal {{date}}",
+      "no-history": "Nessuna transazione con questo indirizzo"
+    }
+  },
   "asset-details": {
     "lumen": {
       "description": {
@@ -195,7 +209,8 @@
       "no-result": {
         "primary": "Nessun record corrispondente",
         "secondary": "Nessun nome o indirizzo corrisponde alla ricerca"
-      }
+      },
+      "open-address": "Apri questo indirizzo"
     },
     "button": {
       "add": {

@@ -50,7 +50,7 @@ interface ItemProps {
   title?: string
 }
 
-const AccountContextMenuItem = React.memo(
+export const AccountContextMenuItem = React.memo(
   React.forwardRef((props: ItemProps, ref) => {
     const classes = useContextMenuItemStyles()
 

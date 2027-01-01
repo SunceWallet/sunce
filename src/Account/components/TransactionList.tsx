@@ -9,6 +9,7 @@ import ListItem from "@material-ui/core/ListItem"
 import ListItemIcon from "@material-ui/core/ListItemIcon"
 import ListItemText from "@material-ui/core/ListItemText"
 import ListSubheader from "@material-ui/core/ListSubheader"
+import Typography from "@material-ui/core/Typography"
 import { makeStyles } from "@material-ui/core/styles"
 import AddIcon from "@material-ui/icons/Add"
 import CallMadeIcon from "@material-ui/icons/CallMade"
@@ -27,13 +28,15 @@ import { getPaymentSummary, OrderFill, PaymentSummary } from "~Generic/lib/payme
 import { breakpoints } from "~App/theme"
 import { ActionButton } from "~Generic/components/DialogActions"
 import { InlineErrorBoundary } from "~Generic/components/ErrorBoundaries"
-import { PublicKey } from "~Generic/components/PublicKey"
+import { AddressActionContext, PublicKey } from "~Generic/components/PublicKey"
 import { formatBalance } from "~Generic/lib/balances"
 import { matchesRoute } from "~Generic/lib/routes"
+import { isValidAccountAddress } from "~Generic/lib/stellar-address"
 import { stringifyAsset, stringifyAssetToReadableString } from "~Generic/lib/stellar"
 import MemoMessage from "~Transaction/components/MemoMessage"
 import TransactionReviewDialog from "~TransactionReview/components/TransactionReviewDialog"
 import { useOperationTitle } from "~TransactionReview/components/Operations"
+import { getOpenAddress, hasAddressPage } from "../lib/addressPage"
 import { getFillPriceText, groupOrderFills, OrderFillGroup } from "../lib/orderFillGroups"
 
 const dedupe = <T extends any>(array: T[]): T[] => Array.from(new Set(array))
@@ -166,10 +169,7 @@ interface TitleTextProps {
 const TransactionItemText = React.memo(function TransactionItemText(props: TitleTextProps) {
   const getOperationTitle = useOperationTitle()
   const { t } = useTranslation()
-  const remotePublicKeys = props.paymentSummary.reduce(
-    (pubKeys, summaryItem) => pubKeys.concat(summaryItem.publicKeys),
-    [] as string[]
-  )
+  const remotePublicKeys = dedupe(props.paymentSummary.flatMap((summaryItem) => summaryItem.publicKeys))
 
   const testnet = props.transaction.networkPassphrase === Networks.TESTNET
 
@@ -577,21 +577,26 @@ function GroupedOrderFillListItem(props: { className?: string; createdAt: string
 const MAX_AUTOMATIC_LOADS = 20
 
 interface LoadMoreTransactionsListItemProps {
+  /** Loads nothing by itself while something else covers the list, as that still counts as in view */
+  isCovered: boolean
   oldestRowKey?: string
   onLoadMore: () => void
   pending?: boolean
+  status?: string
 }
 
 const LoadMoreTransactionsListItem = React.memo(function LoadMoreTransactionsListItem(
   props: LoadMoreTransactionsListItemProps
 ) {
-  const { oldestRowKey, onLoadMore } = props
+  const { isCovered, oldestRowKey, onLoadMore } = props
   const { t } = useTranslation()
   const ref = React.useRef<HTMLLIElement>(null)
   /** Since the row was out of view, or the button was pressed */
   const automaticLoads = React.useRef(0)
 
   React.useEffect(() => {
+    if (isCovered) return
+
     const observer = new IntersectionObserver((entries) => {
       if (entries.some((entry) => !entry.isIntersecting)) {
         automaticLoads.current = 0
@@ -605,7 +610,7 @@ const LoadMoreTransactionsListItem = React.memo(function LoadMoreTransactionsLis
     return () => observer.disconnect()
     // A new observer also reports a row that stayed in view. So only older transactions are a reason to create one, or a
     // failed request would be repeated right away. The button is there to try again
-  }, [oldestRowKey, onLoadMore])
+  }, [isCovered, oldestRowKey, onLoadMore])
 
   const loadManually = () => {
     automaticLoads.current = 0
@@ -613,8 +618,9 @@ const LoadMoreTransactionsListItem = React.memo(function LoadMoreTransactionsLis
   }
 
   return (
-    <ListItem ref={ref} style={{ borderBottom: "none", height: 75 }}>
+    <ListItem ref={ref} style={{ borderBottom: "none", minHeight: 75 }}>
       <ListItemText disableTypography style={{ textAlign: "center" }}>
+        {props.status ? <Typography color="textSecondary">{props.status}</Typography> : null}
         <ActionButton
           onClick={loadManually}
           loading={props.pending}
@@ -649,8 +655,33 @@ const useTransactionListStyles = makeStyles({
   }
 })
 
+/** How far back the search for transactions with an address went */
+function useSearchStatus(props: TransactionListProps) {
+  const { t } = useTranslation()
+  const oldest = props.allTransactions[props.allTransactions.length - 1]
+  if (!oldest) return t("account.address-page.status.no-history")
+
+  const date = new Date(oldest.created_at).toLocaleDateString(undefined, {
+    day: "numeric",
+    month: "short",
+    year: "numeric"
+  })
+  if (props.olderTransactionsAvailable) {
+    return props.loadingMoreTransactions
+      ? t("account.address-page.status.searching", { date })
+      : t("account.address-page.status.paused", { date })
+  }
+  return props.transactions.length > 0
+    ? t("account.address-page.status.end", { date })
+    : t("account.address-page.status.no-match", { date })
+}
+
 interface TransactionListProps {
   account: Account
+  /** Only for the page of that address */
+  address?: string
+  /** All that are loaded, also those that are left out of `transactions` */
+  allTransactions: HistoryRow[]
   background?: React.CSSProperties["background"]
   loadingMoreTransactions?: boolean
   olderTransactionsAvailable?: boolean
@@ -664,7 +695,11 @@ function TransactionList(props: TransactionListProps) {
   const isSmallScreen = useIsMobile()
   const router = useRouter()
 
-  const openedTxHash = matchesRoute(router.location.pathname, routes.showTransaction("*", "*"))
+  const searchStatus = useSearchStatus(props)
+
+  // The history stays behind the page of an address, and has the same transactions
+  const isCovered = getOpenAddress(props.account.accountID, router.location.search) !== props.address
+  const openedTxHash = !isCovered && matchesRoute(router.location.pathname, routes.showTransaction("*", "*"))
     ? (router.match.params as { id: string; subaction: string }).subaction
     : null
 
@@ -673,24 +708,38 @@ function TransactionList(props: TransactionListProps) {
       return null
     }
 
-    const txResponse = props.transactions.find(
+    const txResponse = props.allTransactions.find(
       (row): row is DecodedTransactionResponse => "hash" in row && row.hash === openedTxHash
     )
 
     // TODO: use decoded transaction from cache once we have it
 
     return txResponse || null
-  }, [openedTxHash, props.transactions])
+  }, [openedTxHash, props.allTransactions])
+
+  /** Leads back to the page of the address, if this list is on it */
+  const getSearch = React.useCallback(
+    () => (props.address ? router.history.location.search : ""),
+    [props.address, router.history]
+  )
+
+  const getAddressAction = React.useCallback(
+    (address: string) =>
+      openedTxHash && isValidAccountAddress(address) && hasAddressPage(props.account.accountID, address)
+        ? () => router.history.push(routes.addressPage(props.account.id, address, `tx/${openedTxHash}`))
+        : undefined,
+    [openedTxHash, props.account.accountID, props.account.id, router.history]
+  )
 
   const openTransaction = React.useCallback(
     (transactionHash: string) => {
-      router.history.push(routes.showTransaction(props.account.id, transactionHash))
+      router.history.push(routes.showTransaction(props.account.id, transactionHash) + getSearch())
     },
-    [props.account.id, router.history]
+    [getSearch, props.account.id, router.history]
   )
 
   const closeTransaction = React.useCallback(() => {
-    router.history.push(routes.account(props.account.id))
+    router.history.push(routes.account(props.account.id) + getSearch())
 
     // A little hack to prevent :focus style being set again on list item after closing the dialog
     setTimeout(() => {
@@ -698,7 +747,7 @@ function TransactionList(props: TransactionListProps) {
         ;(document.activeElement as HTMLElement).blur()
       }
     }, 0)
-  }, [props.account.id, router.history])
+  }, [getSearch, props.account.id, router.history])
 
   // Keys of fills. A group is expanded if one of its fills is in here, so it does not matter what arrives around it
   const [expandedKeys, setExpandedKeys] = React.useState<string[]>([])
@@ -775,36 +824,51 @@ function TransactionList(props: TransactionListProps) {
     [rows, expandedKeys, toggleGroup, props.account.accountID, classes.card, classes.listItem, openTransaction]
   )
 
-  if (props.transactions.length === 0 && !props.olderTransactionsAvailable) {
-    return null
-  }
+  const isEmpty = props.transactions.length === 0 && !props.olderTransactionsAvailable
+  // The search for an address also has to look further if what is loaded has no match
+  const searchedRows = props.address ? props.allTransactions : props.transactions
 
   return (
-    <List disablePadding={isSmallScreen} style={{ background: props.background }}>
-      <ListSubheader className={classes.listItem} disableSticky style={{ background: props.background }}>
-        {props.title}
-      </ListSubheader>
-      {transactionListItems}
-      {props.olderTransactionsAvailable ? (
-        <LoadMoreTransactionsListItem
-          oldestRowKey={props.transactions[props.transactions.length - 1]?.key}
-          onLoadMore={props.onFetchMoreTransactions}
-          pending={props.loadingMoreTransactions}
+    <>
+      {isEmpty && !props.address ? null : (
+        <List disablePadding={isSmallScreen} style={{ background: props.background }}>
+          <ListSubheader className={classes.listItem} disableSticky style={{ background: props.background }}>
+            {props.title}
+          </ListSubheader>
+          {transactionListItems}
+          {props.olderTransactionsAvailable ? (
+            <LoadMoreTransactionsListItem
+              isCovered={isCovered}
+              oldestRowKey={searchedRows[searchedRows.length - 1]?.key}
+              onLoadMore={props.onFetchMoreTransactions}
+              pending={props.loadingMoreTransactions}
+              status={props.address ? searchStatus : undefined}
+            />
+          ) : props.address ? (
+            <ListItem style={{ borderBottom: "none", minHeight: 75 }}>
+              <ListItemText
+                primary={searchStatus}
+                primaryTypographyProps={{ align: "center", color: "textSecondary", role: "status" } as any}
+              />
+            </ListItem>
+          ) : null}
+        </List>
+      )}
+      <AddressActionContext.Provider value={getAddressAction}>
+        <TransactionReviewDialog
+          open={openedTransaction !== null}
+          account={props.account}
+          disabled={true}
+          paymentSummary={openedTransaction?.payments}
+          showSource
+          showSubmissionProgress={false}
+          submittedAt={openedTransaction?.created_at}
+          transaction={openedTransaction?.decodedTx || null}
+          onClose={closeTransaction}
+          onSubmitTransaction={doNothing}
         />
-      ) : null}
-      <TransactionReviewDialog
-        open={openedTransaction !== null}
-        account={props.account}
-        disabled={true}
-        paymentSummary={openedTransaction?.payments}
-        showSource
-        showSubmissionProgress={false}
-        submittedAt={openedTransaction?.created_at}
-        transaction={openedTransaction?.decodedTx || null}
-        onClose={closeTransaction}
-        onSubmitTransaction={doNothing}
-      />
-    </List>
+      </AddressActionContext.Provider>
+    </>
   )
 }
 

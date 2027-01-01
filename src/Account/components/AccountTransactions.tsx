@@ -103,7 +103,7 @@ function AccountTransactions(props: { account: Account }) {
     [account, showClaimableBalanceTxs, showDust, hiddenSendersList]
   )
 
-  const { transactions, olderTransactionsAvailable, fetchMoreTransactions } = useFilteredTransactions(
+  const { allTransactions, transactions, olderTransactionsAvailable, fetchMoreTransactions } = useFilteredTransactions(
     account.accountID,
     account.testnet,
     txsFilter
@@ -130,6 +130,7 @@ function AccountTransactions(props: { account: Account }) {
           {noDexMode ? null : <OfferOverview account={account} />}
           <TransactionList
             account={account}
+            allTransactions={allTransactions}
             background="transparent"
             loadingMoreTransactions={moreTxsLoadingState.type === "pending"}
             olderTransactionsAvailable={olderTransactionsAvailable}

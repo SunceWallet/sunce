@@ -17,7 +17,8 @@ export interface SavedAddressDetailsDialogProps {
   label?: string
   onClose: () => void
   onSave: (address: string, label: string) => void
-  onRemove: (address: string) => void
+  /** Missing if the address is not saved */
+  onRemove?: (address: string) => void
 }
 
 export interface SavedAddressValues {
@@ -106,10 +107,10 @@ function SavedAddressDetailsDialog(props: SavedAddressDetailsDialogProps) {
           </Box>
         )}
         <DialogActionsBox desktopStyle={{ marginTop: 64 }}>
-          {props.address && (
+          {props.address && props.onRemove && (
             <ActionButton
               icon={<CloseIcon />}
-              onClick={() => props.onRemove(props.address || "")}
+              onClick={() => props.onRemove?.(props.address || "")}
               style={{ maxWidth: "none" }}
               type="secondary"
             >

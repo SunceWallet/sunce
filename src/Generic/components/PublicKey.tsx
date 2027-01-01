@@ -143,6 +143,7 @@ export const Address = React.memo(function Address(props: AddressProps) {
 })
 
 interface ClickableAddressProps extends AddressProps {
+  buttonStyle?: React.CSSProperties
   icon?: React.ReactNode
   onClick?: () => void
 }
@@ -150,7 +151,10 @@ interface ClickableAddressProps extends AddressProps {
 // tslint:disable-next-line no-shadowed-variable
 export const ClickableAddress = React.memo(function ClickableAddress(props: ClickableAddressProps) {
   return (
-    <ButtonBase onClick={props.onClick} style={{ fontSize: "inherit", fontWeight: "inherit", textAlign: "inherit" }}>
+    <ButtonBase
+      onClick={props.onClick}
+      style={{ fontSize: "inherit", fontWeight: "inherit", textAlign: "inherit", ...props.buttonStyle }}
+    >
       <Address {...props} />
       {props.icon ? (
         <>
@@ -162,6 +166,12 @@ export const ClickableAddress = React.memo(function ClickableAddress(props: Clic
   )
 })
 
+/** Returns what a tap on an address does instead of copying it, or `undefined` to copy it */
+type GetAddressAction = (address: string) => (() => void) | undefined
+
+/** Present around the details of past transactions */
+export const AddressActionContext = React.createContext<GetAddressAction | undefined>(undefined)
+
 interface CopyableAddressProps extends AddressProps {
   onClick?: () => void
 }
@@ -170,6 +180,7 @@ interface CopyableAddressProps extends AddressProps {
 export const CopyableAddress = React.memo(function CopyableAddress(props: CopyableAddressProps) {
   const { onClick } = props
   const clipboard = useClipboard()
+  const openAddress = React.useContext(AddressActionContext)?.(props.address)
 
   const handleClick = React.useCallback(() => {
     if (onClick) {
@@ -178,5 +189,9 @@ export const CopyableAddress = React.memo(function CopyableAddress(props: Copyab
     clipboard.copyToClipboard(props.address)
   }, [clipboard, onClick, props.address])
 
-  return <ClickableAddress {...props} onClick={handleClick} />
+  return openAddress ? (
+    <ClickableAddress {...props} buttonStyle={{ textDecoration: "underline" }} onClick={openAddress} />
+  ) : (
+    <ClickableAddress {...props} onClick={handleClick} />
+  )
 })

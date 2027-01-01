@@ -44,7 +44,10 @@ function createRows(accountID: string, testnet: boolean, entry: StoredHistoryEnt
   if (!transaction || !decodedTx) return fillRows
 
   const exactPaymentSummary = total.length > 0 ? total : undefined
-  return [{ ...base, decodedTx, exactPaymentSummary, hash: transaction.hash, key: pagingToken, payments }, ...fillRows]
+  return [
+    { ...base, decodedTx, effects, exactPaymentSummary, hash: transaction.hash, key: pagingToken, payments },
+    ...fillRows
+  ]
 }
 
 function prepareTransactions(accountID: string, testnet: boolean, page: TransactionsPage): TransactionHistory {

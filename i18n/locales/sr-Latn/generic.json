@@ -4,6 +4,9 @@
     "title": "Potpiši kao {{accountName}}"
   },
   "dialog-actions": {
+    "back": {
+      "label": "Nazad"
+    },
     "close": {
       "label": "Zatvori"
     },

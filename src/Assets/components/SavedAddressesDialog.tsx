@@ -12,6 +12,7 @@ import MainTitle from "~Generic/components/MainTitle"
 import { PublicKey } from "~Generic/components/PublicKey"
 import ViewLoading from "~Generic/components/ViewLoading"
 import { useIsMobile } from "~Generic/hooks/userinterface"
+import { isValidAccountAddress } from "~Generic/lib/stellar-address"
 import { DialogsContext } from "~App/contexts/dialogs"
 import { SettingsContext } from "~App/contexts/settings"
 import DialogBody from "~Layout/components/DialogBody"
@@ -24,6 +25,8 @@ interface SavedAddressesListProps {
   addresses: SavedAddresses
   filterValue?: string
   onClick: (address: string) => void
+  /** Offers the address in the search field, if it is complete and not saved */
+  selectUnsaved?: boolean
 }
 
 export interface SavedAddressesDialogProps {
@@ -56,9 +59,21 @@ const SavedAddressesList = React.memo(function SavedAddressesList(props: SavedAd
   )
 
   const { t } = useTranslation()
+  const searched = (props.filterValue || "").trim()
+  const unsavedAddress =
+    props.selectUnsaved && isValidAccountAddress(searched) && !props.addresses[searched] ? searched : undefined
 
   return (
     <>
+      {unsavedAddress && (
+        <ListItem button onClick={() => props.onClick(unsavedAddress)}>
+          <ListItemText
+            primary={t("account.saved-addresses.item.open-address")}
+            secondary={unsavedAddress}
+            secondaryTypographyProps={{ style: { overflowWrap: "anywhere" } }}
+          />
+        </ListItem>
+      )}
       {filteredList.map(({ address, label }) => {
         return (
           <ListItem
@@ -82,7 +97,7 @@ const SavedAddressesList = React.memo(function SavedAddressesList(props: SavedAd
           </ListItem>
         )
       })}
-      {filteredList.length === 0 && (
+      {filteredList.length === 0 && !unsavedAddress && (
         <ListItemText
           primary={t("account.saved-addresses.item.no-result.primary")}
           secondary={t("account.saved-addresses.item.no-result.secondary")}
@@ -95,11 +110,10 @@ const SavedAddressesList = React.memo(function SavedAddressesList(props: SavedAd
 function SavedAddressesDialog(props: SavedAddressesDialogProps) {
   const { t } = useTranslation()
 
-  const [editingAddress, setEditingAddress] = useState<{ label: string; address: string } | null>(
-    props.address ? { address: props.address, label: "" } : null
-  )
-
   const { savedAddresses, add, remove, lastSyncAt, syncStatus } = React.useContext(SavedAddressesContext)
+  const [editingAddress, setEditingAddress] = useState<{ label: string; address: string } | null>(
+    props.address ? { address: props.address, label: savedAddresses[props.address]?.label || "" } : null
+  )
   const { savedAddressesSyncEnabled } = React.useContext(SettingsContext)
   useSavedAddressesSyncOnMount()
 
@@ -187,7 +201,12 @@ function SavedAddressesDialog(props: SavedAddressesDialogProps) {
             &nbsp;&nbsp;{t("account.saved-addresses.button.add.label")}
           </ButtonListItem>
         )}
-        <SavedAddressesList addresses={savedAddresses} onClick={handleAddressClick} filterValue={searchFieldValue} />
+        <SavedAddressesList
+          addresses={savedAddresses}
+          onClick={handleAddressClick}
+          filterValue={searchFieldValue}
+          selectUnsaved={Boolean(props.onSelect)}
+        />
       </List>
       <Dialog
         fullScreen
@@ -200,7 +219,7 @@ function SavedAddressesDialog(props: SavedAddressesDialogProps) {
             address={editingAddress?.address}
             label={editingAddress?.label}
             onSave={handleSaveAddress}
-            onRemove={handleRemoveAddress}
+            onRemove={editingAddress && savedAddresses[editingAddress.address] ? handleRemoveAddress : undefined}
             onClose={closeAddAddressDialog}
           />
         </React.Suspense>

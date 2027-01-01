@@ -5,18 +5,29 @@ import { FakeHorizonServers } from "./fake-horizon"
 const multisigHost = "v1.multisig.sunce.app"
 const directoryHost = "api.stellar.expert"
 const tickerHost = "ticker.kamni.io"
-export const serviceHosts = [multisigHost, directoryHost, tickerHost, "stellarguard.me", "test.stellarguard.me"]
+const federationHost = "example.org"
+export const serviceHosts = [
+  multisigHost,
+  directoryHost,
+  tickerHost,
+  federationHost,
+  "stellarguard.me",
+  "test.stellarguard.me"
+]
 
 export interface FakeServices {
   /** Everything posted to the multisig service and StellarGuard */
   received: { host: string; path: string; body: any }[]
   /** Makes requests to the directory of known accounts fail */
   directoryDown: boolean
+  /** The account of alice*example.org. All other names there are unknown */
+  aliceID?: string
 }
 
 export class FakeServiceServer implements FakeServices {
   readonly received: FakeServices["received"] = []
   directoryDown = false
+  aliceID?: string
   private readonly server: FakeServer
   private readonly signatureRequests: any[] = []
   private readonly streams = new Set<Response>()
@@ -38,7 +49,7 @@ export class FakeServiceServer implements FakeServices {
   }
 
   private async handle(req: Request, res: Response) {
-    const { hostname: host, pathname: path } = new URL(req.url, `https://${req.authority || req.headers.host}`)
+    const { hostname: host, pathname: path, searchParams: query } = new URL(req.url, `https://${req.authority || req.headers.host}`)
 
     if (req.method === "POST") {
       const body = JSON.parse(await readBody(req))
@@ -58,6 +69,15 @@ export class FakeServiceServer implements FakeServices {
       res.writeHead(200, { "Content-Type": "text/plain", ...corsHeaders })
       res.end(`MULTISIG_ENDPOINT="https://${multisigHost}"\n`)
       return
+    } else if (host === federationHost && path === "/.well-known/stellar.toml") {
+      res.writeHead(200, { "Content-Type": "text/plain", ...corsHeaders })
+      res.end(`FEDERATION_SERVER="https://${federationHost}/federation"\n`)
+      return
+    } else if (host === federationHost && path === "/federation") {
+      const address = query.get("q")
+      return address === `alice*${federationHost}` && this.aliceID
+        ? sendJSON(res, 200, { stellar_address: address, account_id: this.aliceID })
+        : sendJSON(res, 404, { detail: "not found" })
     } else if (host === multisigHost && /^\/accounts\/[^/]+\/transactions$/.test(path)) {
       if (String(req.headers.accept).includes("text/event-stream")) {
         startEventStream(res)

@@ -4,6 +4,9 @@
     "title": "Подписать как {{accountName}}"
   },
   "dialog-actions": {
+    "back": {
+      "label": "Назад"
+    },
     "close": {
       "label": "Закрыть"
     },
