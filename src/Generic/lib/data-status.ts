@@ -18,7 +18,7 @@ export function getOldestStatus(statuses: AccountStatus[]): AccountStatus {
   }
 }
 
-function getAgeText(age: number, t: TFunction): string {
+export function getAgeText(age: number, t: TFunction): string {
   return age < MINUTE
     ? t("generic.data-status.age.seconds")
     : age < HOUR

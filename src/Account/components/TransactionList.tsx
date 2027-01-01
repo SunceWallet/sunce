@@ -2,7 +2,6 @@ import BigNumber from "big.js"
 import React from "react"
 import { useTranslation } from "react-i18next"
 import { Asset, Networks, Operation, Transaction } from "@stellar/stellar-sdk"
-import HumanTime from "react-human-time"
 import Collapse from "@material-ui/core/Collapse"
 import List from "@material-ui/core/List"
 import ListItem from "@material-ui/core/ListItem"
@@ -23,6 +22,7 @@ import { Account } from "~App/contexts/accounts"
 import { SettingsContext } from "~App/contexts/settings"
 import * as routes from "~App/routes"
 import { useIsMobile, useRouter } from "~Generic/hooks/userinterface"
+import { useForceRerender } from "~Generic/hooks/util"
 import { DecodedTransactionResponse, HistoryRow } from "~Generic/hooks/_caches"
 import { getPaymentSummary, OrderFill, PaymentSummary } from "~Generic/lib/paymentSummary"
 import { breakpoints } from "~App/theme"
@@ -37,6 +37,7 @@ import MemoMessage from "~Transaction/components/MemoMessage"
 import TransactionReviewDialog from "~TransactionReview/components/TransactionReviewDialog"
 import { useOperationTitle } from "~TransactionReview/components/Operations"
 import { getOpenAddress, hasAddressPage } from "../lib/addressPage"
+import { getTimeText } from "../lib/historyTime"
 import { getFillPriceText, groupOrderFills, OrderFillGroup } from "../lib/orderFillGroups"
 
 const dedupe = <T extends any>(array: T[]): T[] => Array.from(new Set(array))
@@ -124,13 +125,18 @@ function RemotePublicKeys(props: { publicKeys: string[]; short?: boolean; testne
   }
 }
 
+const TIME_REFRESH_INTERVAL = 30_000
+
 const Time = React.memo(function Time(props: { time: string }) {
-  const date = new Date(props.time)
-  return (
-    <span style={{ whiteSpace: "nowrap" }}>
-      <HumanTime time={date.getTime()} />
-    </span>
-  )
+  const forceRerender = useForceRerender()
+  const { i18n, t } = useTranslation()
+
+  React.useEffect(() => {
+    const timer = setInterval(forceRerender, TIME_REFRESH_INTERVAL)
+    return () => clearInterval(timer)
+  }, [forceRerender])
+
+  return <span style={{ whiteSpace: "nowrap" }}>{getTimeText(props.time, Date.now(), i18n.language, t)}</span>
 })
 
 function TransactionIcon(props: { paymentSummary: PaymentSummary; transaction: Transaction }) {
@@ -501,20 +507,6 @@ function OrderFillListItem(props: { className?: string; createdAt: string; fill:
   )
 }
 
-/** The relative time would make the groups of several days look the same */
-function GroupTime(props: { time: string }) {
-  const date = new Date(props.time)
-  const now = new Date()
-  if (date.toDateString() === now.toDateString()) return <Time time={props.time} />
-
-  const year = date.getFullYear() === now.getFullYear() ? undefined : "numeric"
-  return (
-    <span style={{ whiteSpace: "nowrap" }}>
-      {date.toLocaleString(undefined, { day: "numeric", month: "short", year })}
-    </span>
-  )
-}
-
 function OrderFillGroupListItem(props: {
   className?: string
   expanded: boolean
@@ -546,7 +538,7 @@ function OrderFillGroupListItem(props: {
               count,
               total: group.mayGrow ? `${count}+` : count
             })}
-            &nbsp;&nbsp;|&nbsp; <GroupTime time={group.created_at} />
+            &nbsp;&nbsp;|&nbsp; <Time time={group.created_at} />
           </>
         }
         style={getTitleStyle(isSmallScreen)}

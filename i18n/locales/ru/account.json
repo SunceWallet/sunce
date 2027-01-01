@@ -492,6 +492,10 @@
       "load-more": {
         "label": "Загрузить больше"
       },
+      "time": {
+        "now": "только что",
+        "yesterday": "Вчера"
+      },
       "title": "Последние операции"
     },
     "signature-request-list": {

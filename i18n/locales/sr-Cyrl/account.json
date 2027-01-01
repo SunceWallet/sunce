@@ -494,6 +494,10 @@
       "load-more": {
         "label": "Учитај још"
       },
+      "time": {
+        "now": "управо сада",
+        "yesterday": "Јуче"
+      },
       "title": "Недавне трансакције"
     },
     "signature-request-list": {
