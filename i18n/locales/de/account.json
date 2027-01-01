@@ -491,7 +491,6 @@
       },
       "time": {
         "now": "jetzt",
-        "today": "Heute",
         "yesterday": "Gestern"
       },
       "title": "Letzte Transaktionen"

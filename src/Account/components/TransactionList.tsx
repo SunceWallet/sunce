@@ -37,7 +37,7 @@ import MemoMessage from "~Transaction/components/MemoMessage"
 import TransactionReviewDialog from "~TransactionReview/components/TransactionReviewDialog"
 import { useOperationTitle } from "~TransactionReview/components/Operations"
 import { getOpenAddress, hasAddressPage } from "../lib/addressPage"
-import { getDayText, getRowTimeText, isToday } from "../lib/historyTime"
+import { getTimeText } from "../lib/historyTime"
 import { getFillPriceText, groupOrderFills, OrderFillGroup } from "../lib/orderFillGroups"
 
 const dedupe = <T extends any>(array: T[]): T[] => Array.from(new Set(array))
@@ -127,20 +127,16 @@ function RemotePublicKeys(props: { publicKeys: string[]; short?: boolean; testne
 
 const TIME_REFRESH_INTERVAL = 30_000
 
-const Time = React.memo(function Time(props: { showDate?: boolean; time: string }) {
+const Time = React.memo(function Time(props: { time: string }) {
   const forceRerender = useForceRerender()
-  const { t } = useTranslation()
-  const now = Date.now()
-  const isRelative = isToday(props.time, now)
+  const { i18n, t } = useTranslation()
 
   React.useEffect(() => {
-    if (isRelative) {
-      const timer = setInterval(forceRerender, TIME_REFRESH_INTERVAL)
-      return () => clearInterval(timer)
-    }
-  }, [forceRerender, isRelative])
+    const timer = setInterval(forceRerender, TIME_REFRESH_INTERVAL)
+    return () => clearInterval(timer)
+  }, [forceRerender])
 
-  return <span style={{ whiteSpace: "nowrap" }}>{getRowTimeText(props.time, now, Boolean(props.showDate), t)}</span>
+  return <span style={{ whiteSpace: "nowrap" }}>{getTimeText(props.time, Date.now(), i18n.language, t)}</span>
 })
 
 function TransactionIcon(props: { paymentSummary: PaymentSummary; transaction: Transaction }) {
@@ -170,7 +166,6 @@ interface TitleTextProps {
   createdAt: string
   paymentSummary: PaymentSummary
   style?: React.CSSProperties
-  showDate?: boolean
   showMemo: boolean
   transaction: Transaction
 }
@@ -187,7 +182,7 @@ const TransactionItemText = React.memo(function TransactionItemText(props: Title
   const secondary = React.useMemo(
     () => (
       <span style={{ display: "block", overflow: "hidden", textOverflow: "ellipsis" }}>
-        <Time showDate={props.showDate} time={props.createdAt} />
+        <Time time={props.createdAt} />
         {props.showMemo && props.transaction.memo.type !== "none" ? (
           <>
             &nbsp;&nbsp;|&nbsp;&nbsp;
@@ -199,7 +194,7 @@ const TransactionItemText = React.memo(function TransactionItemText(props: Title
         ) : null}
       </span>
     ),
-    [props.createdAt, props.showDate, props.showMemo, props.transaction, t]
+    [props.createdAt, props.showMemo, props.transaction, t]
   )
 
   if (remotePublicKeys.length > 0 && props.paymentSummary.every((summaryItem) => summaryItem.balanceChange.gt(0))) {
@@ -443,8 +438,6 @@ interface TransactionListItemProps {
   exactPaymentSummary?: PaymentSummary
   icon?: React.ReactElement<any>
   onOpenTransaction?: (transactionHash: string) => void
-  /** For lists without a heading for each day */
-  showDate?: boolean
   style?: React.CSSProperties
   transaction: Transaction
 }
@@ -468,7 +461,6 @@ export const TransactionListItem = React.memo(function TransactionListItem(props
         alwaysShowSource={props.alwaysShowSource}
         createdAt={props.createdAt}
         paymentSummary={paymentSummary}
-        showDate={props.showDate}
         showMemo={!hideMemos}
         style={getTitleStyle(isSmallScreen)}
         transaction={transaction}
@@ -655,19 +647,6 @@ const useTransactionListStyles = makeStyles({
   }
 })
 
-const getDay = (time: string) => new Date(time).toDateString()
-const getMidnight = () => new Date().setHours(0, 0, 0, 0)
-
-/** When the current day started, so it only changes at midnight */
-function useToday() {
-  const [today, setToday] = React.useState(getMidnight)
-  React.useEffect(() => {
-    const timer = setInterval(() => setToday(getMidnight()), TIME_REFRESH_INTERVAL)
-    return () => clearInterval(timer)
-  }, [])
-  return today
-}
-
 /** How far back the search for transactions with an address went */
 function useSearchStatus(props: TransactionListProps) {
   const { t } = useTranslation()
@@ -707,8 +686,6 @@ function TransactionList(props: TransactionListProps) {
   const classes = useTransactionListStyles()
   const isSmallScreen = useIsMobile()
   const router = useRouter()
-  const { i18n, t } = useTranslation()
-  const today = useToday()
 
   const searchStatus = useSearchStatus(props)
 
@@ -782,20 +759,12 @@ function TransactionList(props: TransactionListProps) {
   const transactionListItems = React.useMemo(
     () => (
       <>
-        {rows.map((row, index) => {
-          const isFirstOfDay = index === 0 || getDay(rows[index - 1].created_at) !== getDay(row.created_at)
-          const heading = isFirstOfDay ? (
-            <ListSubheader className={classes.listItem} disableSticky>
-              {getDayText(row.created_at, today, i18n.language, t)}
-            </ListSubheader>
-          ) : null
-
+        {rows.map((row) => {
           if ("fills" in row) {
             const expanded = row.fills.some((fill) => expandedKeys.includes(fill.key))
             return (
               // Not animated, as the end of the animation would lose the focus
               <InlineErrorBoundary key={row.key} height={72}>
-                {heading}
                 <OrderFillGroupListItem
                   className={classes.listItem}
                   expanded={expanded}
@@ -816,48 +785,35 @@ function TransactionList(props: TransactionListProps) {
             )
           }
           return (
-            <React.Fragment key={row.key}>
-              {heading}
-              <EntryAnimation
-                // Animate only if it's a new tx, not if we just haven't rendered it before
-                animate={Date.now() - new Date(row.created_at).getTime() < 10_000}
-              >
-                <InlineErrorBoundary height={72}>
-                  {"fill" in row ? (
-                    <OrderFillListItem
-                      className={`${classes.listItem} ${classes.card}`}
-                      createdAt={row.created_at}
-                      fill={row.fill}
-                    />
-                  ) : (
-                    <TransactionListItem
-                      accountID={props.account.accountID}
-                      className={classes.listItem}
-                      createdAt={row.created_at}
-                      exactPaymentSummary={row.exactPaymentSummary}
-                      onOpenTransaction={openTransaction}
-                      transaction={row.decodedTx}
-                    />
-                  )}
-                </InlineErrorBoundary>
-              </EntryAnimation>
-            </React.Fragment>
+            <EntryAnimation
+              key={row.key}
+              // Animate only if it's a new tx, not if we just haven't rendered it before
+              animate={Date.now() - new Date(row.created_at).getTime() < 10_000}
+            >
+              <InlineErrorBoundary height={72}>
+                {"fill" in row ? (
+                  <OrderFillListItem
+                    className={`${classes.listItem} ${classes.card}`}
+                    createdAt={row.created_at}
+                    fill={row.fill}
+                  />
+                ) : (
+                  <TransactionListItem
+                    accountID={props.account.accountID}
+                    className={classes.listItem}
+                    createdAt={row.created_at}
+                    exactPaymentSummary={row.exactPaymentSummary}
+                    onOpenTransaction={openTransaction}
+                    transaction={row.decodedTx}
+                  />
+                )}
+              </InlineErrorBoundary>
+            </EntryAnimation>
           )
         })}
       </>
     ),
-    [
-      rows,
-      expandedKeys,
-      toggleGroup,
-      props.account.accountID,
-      classes.card,
-      classes.listItem,
-      openTransaction,
-      i18n.language,
-      t,
-      today
-    ]
+    [rows, expandedKeys, toggleGroup, props.account.accountID, classes.card, classes.listItem, openTransaction]
   )
 
   const isEmpty = props.transactions.length === 0 && !props.olderTransactionsAvailable

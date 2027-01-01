@@ -491,7 +491,6 @@
       },
       "time": {
         "now": "now",
-        "today": "Today",
         "yesterday": "Yesterday"
       },
       "title": "Recent transactions"

@@ -39,7 +39,6 @@ function SignatureRequestListItem(props: SignatureRequestListItemProps) {
       createdAt={signatureRequest.created_at}
       icon={props.icon}
       onOpenTransaction={openTransaction}
-      showDate
       style={props.style}
       transaction={tx}
     />

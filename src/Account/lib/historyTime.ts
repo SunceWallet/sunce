@@ -1,36 +1,24 @@
 import { TFunction } from "i18next"
-import { getAgeText, getTimeText } from "~Generic/lib/data-status"
+import { getAgeText } from "~Generic/lib/data-status"
 
 const MINUTE = 60_000
 
-/** Days start at midnight on the device. The clock of the device can be behind, so the future counts as today */
-export const isToday = (time: string, now: number) => new Date(time).getTime() >= new Date(now).setHours(0, 0, 0, 0)
+/** Relative for today, otherwise the day and the time. Days start at midnight on the device */
+export function getTimeText(time: string, now: number, language: string, t: TFunction): string {
+  const date = new Date(time)
+  const age = now - date.getTime()
+  // The clock of the device can be behind, so the future counts as today
+  if (date.getTime() >= new Date(now).setHours(0, 0, 0, 0)) {
+    return age < MINUTE ? t("account.transactions.transaction-list.time.now") : getAgeText(age, t)
+  }
 
-function isYesterday(time: string, now: number): boolean {
   const yesterday = new Date(now)
   yesterday.setDate(yesterday.getDate() - 1)
-  return new Date(time).toDateString() === yesterday.toDateString()
-}
-
-/** The heading of a day. Needs the language of the app, as the names of months are next to translated words */
-export function getDayText(time: string, now: number, language: string, t: TFunction): string {
-  if (isToday(time, now)) return t("account.transactions.transaction-list.time.today")
-  if (isYesterday(time, now)) return t("account.transactions.transaction-list.time.yesterday")
-
-  const date = new Date(time)
   const year = date.getFullYear() === new Date(now).getFullYear() ? undefined : "numeric"
-  return date.toLocaleDateString(language, { day: "numeric", month: "long", year })
-}
-
-/** The date is only for lists without headings */
-export function getRowTimeText(time: string, now: number, showDate: boolean, t: TFunction): string {
-  const timestamp = new Date(time).getTime()
-  if (isToday(time, now)) {
-    return now - timestamp < MINUTE
-      ? t("account.transactions.transaction-list.time.now")
-      : getAgeText(now - timestamp, t)
-  }
-  return showDate
-    ? getTimeText(timestamp, now)
-    : new Date(time).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })
+  // The language of the app for words, and the device for 12 or 24 hours
+  const day =
+    date.toDateString() === yesterday.toDateString()
+      ? t("account.transactions.transaction-list.time.yesterday")
+      : date.toLocaleDateString(language, { day: "numeric", month: "short", year })
+  return `${day}, ${date.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}`
 }

@@ -2,7 +2,7 @@ import i18n from "i18next"
 import { afterAll, beforeAll, expect, test, vi } from "vitest"
 import account from "../../../i18n/locales/en/account.json"
 import generic from "../../../i18n/locales/en/generic.json"
-import { getDayText, getRowTimeText } from "./historyTime"
+import { getTimeText } from "./historyTime"
 
 const now = new Date("2026-03-30T10:00:00+02:00").getTime()
 const t = i18n.t.bind(i18n)
@@ -16,25 +16,25 @@ afterAll(() => void vi.unstubAllEnvs())
 
 // The clocks went forward on 29 March, so that day had 23 hours
 test.each([
-  ["2026-03-30T10:00:30+02:00", "Today", "now"],
-  ["2026-03-30T09:59:30+02:00", "Today", "now"],
-  ["2026-03-30T09:55:00+02:00", "Today", "5 min ago"],
-  ["2026-03-30T00:00:00+02:00", "Today", "10 h ago"],
-  ["2026-03-29T23:59:59+02:00", "Yesterday", null],
-  ["2026-03-29T00:00:00+01:00", "Yesterday", null],
-  ["2026-03-28T23:59:59+01:00", "28 March", null],
-  ["2026-01-01T00:00:00+01:00", "1 January", null],
-  ["2025-12-31T23:59:59+01:00", "31 December 2025", null]
-])("%s is at %s", (time, day, relativeTime) => {
-  expect(getDayText(time, now, "en-GB", t)).toBe(day)
-  expect(getRowTimeText(time, now, false, t)).toBe(relativeTime || clock(time))
+  ["2026-03-30T10:00:30+02:00", "now"],
+  ["2026-03-30T09:59:30+02:00", "now"],
+  ["2026-03-30T09:55:00+02:00", "5 min ago"],
+  ["2026-03-30T00:00:00+02:00", "10 h ago"]
+])("%s of today is relative: %s", (time, text) => {
+  expect(getTimeText(time, now, "en-GB", t)).toBe(text)
 })
 
-test("the heading is in the language of the app", () => {
-  expect(getDayText("2026-03-28T12:00:00+01:00", now, "ru", t)).toBe("28 марта")
+test.each([
+  ["2026-03-29T23:59:59+02:00", "Yesterday"],
+  ["2026-03-29T00:00:00+01:00", "Yesterday"],
+  ["2026-03-28T23:59:59+01:00", "28 Mar"],
+  ["2026-01-01T00:00:00+01:00", "1 Jan"],
+  ["2025-12-31T23:59:59+01:00", "31 Dec 2025"]
+])("%s has its day and time: %s", (time, day) => {
+  expect(getTimeText(time, now, "en-GB", t)).toBe(`${day}, ${clock(time)}`)
 })
 
-test("without headings, the time of an earlier day has its date", () => {
-  expect(getRowTimeText("2026-03-30T09:55:00+02:00", now, true, t)).toBe("5 min ago")
-  expect(getRowTimeText("2026-03-28T12:00:00+01:00", now, true, t)).toMatch(/28/)
+test("the date is in the language of the app", () => {
+  const time = "2026-03-28T12:00:00+01:00"
+  expect(getTimeText(time, now, "ru", t)).toBe(`28 мар., ${clock(time)}`)
 })

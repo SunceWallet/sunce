@@ -3,7 +3,7 @@
 Status: approved on 2026-12-25 and revised the same day after a second review. Done. For [SunceWallet/sunce#417](https://github.com/SunceWallet/sunce/issues/417).
 Written against `dc7692b3`. Builds on [trades in the transaction history](trades-in-history.md), called "the trades spec" below, and changes its decision 5.
 
-**Changed since,** for [SunceWallet/sunce#270](https://github.com/SunceWallet/sunce/issues/270): the history has a heading with the date above each day. So a group of an earlier day shows the time of its newest fill, no longer the date.
+**Changed since,** for [SunceWallet/sunce#270](https://github.com/SunceWallet/sunce/issues/270): all rows from earlier days show their date and time. So a group of an earlier day shows both for its newest fill, no longer only the date.
 
 ## 1. Summary
 
