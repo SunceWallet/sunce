@@ -1,0 +1,2 @@
+import{a8 as e,cU as a,u as n,U as c}from"./app-d9WJ8_nF.js";import{L as i}from"./LumenPurchaseOptions-ChpkvOrR.js";import"./stellar-sdk-N-s38neF.js";import"./app-stage2-B24b-FXm.js";import"./stellar-C2rPSZFi.js";function l(t){const{t:o}=a();return e.createElement(n,{top:e.createElement(c,{onBack:t.onClose,title:o("account.purchase-lumens.title")})},e.createElement(i,{account:t.account,onCloseDialog:t.onClose}))}const f=e.memo(l);export{f as default};
+//# sourceMappingURL=LumenPurchaseDialog-C7ArmigB.js.map
