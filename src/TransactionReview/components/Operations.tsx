@@ -14,7 +14,7 @@ import {
   stringifyAssetToReadableString,
   trustlineLimitEqualsUnlimited
 } from "~Generic/lib/stellar"
-import { CopyableAddress } from "~Generic/components/PublicKey"
+import { AddressActionContext, CopyableAddress } from "~Generic/components/PublicKey"
 import { getOfferAmounts } from "~Trading/lib/offer"
 import { SummaryItem, SummaryDetailsField } from "./SummaryItem"
 import { Account, AccountsContext } from "~App/contexts/accounts"
@@ -141,7 +141,10 @@ type AddAddressButtonProps = {
 
 const AddAddressButton = React.memo((props: AddAddressButtonProps) => {
   const { openSavedAddresses } = React.useContext(DialogsContext)
-  return (
+  // A tap on the address opens its page there, which can save it too
+  const isPastTransaction = Boolean(React.useContext(AddressActionContext))
+
+  return isPastTransaction ? null : (
     <PersonAdd
       style={{ transform: "scale(-0.6, 0.6)", cursor: "pointer" }}
       onClick={() => openSavedAddresses({ address: props.address })}

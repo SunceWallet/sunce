@@ -9,9 +9,11 @@ import NoPasswordConfirmation from "~AccountCreation/components/NoPasswordConfir
 import { AccountCreation } from "~AccountCreation/types/types"
 import useAccountCreation from "~AccountCreation/hooks/useAccountCreation"
 import AccountHeaderCard from "~Account/components/AccountHeaderCard"
+import AddressDialog from "~Account/components/AddressDialog"
 import HiddenSendersDialog from "~Account/components/HiddenSendersDialog"
 import PullToRefresh from "~Account/components/PullToRefresh"
 import TransactionListPlaceholder from "~Account/components/TransactionListPlaceholder"
+import { getOpenAddress, hasAddressPage } from "~Account/lib/addressPage"
 import SavedAddressesDialog from "~Assets/components/SavedAddressesDialog"
 import DataStatus from "~Generic/components/DataStatus"
 import InlineLoader from "~Generic/components/InlineLoader"
@@ -25,6 +27,7 @@ import PendingSubmissionNotice from "~Transaction/components/PendingSubmissionNo
 import ReceivePaymentDialog from "~Payment/components/ReceivePaymentDialog"
 import ViewLoading from "~Generic/components/ViewLoading"
 import { Account, AccountsContext } from "~App/contexts/accounts"
+import { DialogsContext } from "~App/contexts/dialogs"
 import { trackError } from "~App/contexts/notifications"
 import * as routes from "~App/routes"
 import { warningColor, FullscreenDialogTransition } from "~App/theme"
@@ -181,6 +184,10 @@ const AccountPageContent = React.memo(function AccountPageContent(props: Account
     router.location.pathname,
     routes.createPayment(":accountId", ":assetId?")
   )
+  const openAddress = props.account && getOpenAddress(props.account.accountID, router.location.search)
+  // The page still shows it while it slides out
+  const lastOpenAddress = React.useRef<string>()
+  lastOpenAddress.current = openAddress || lastOpenAddress.current
   const showDeposit = matchesRoute(router.location.pathname, routes.depositAsset("*"))
   const showSavedAddresses = matchesRoute(router.location.pathname, routes.savedAddresses("*"))
   const showHiddenSenders = matchesRoute(router.location.pathname, routes.hiddenSenders("*"))
@@ -250,7 +257,26 @@ const AccountPageContent = React.memo(function AccountPageContent(props: Account
 
   const closeDialog = () => {
     setScannedPaymentData(null)
-    return navigateTo.transactions ? navigateTo.transactions() : undefined
+    if (props.account) {
+      // Leads back to the page of an address, if there is one below the dialog
+      router.history.push(routes.account(props.account.id) + (openAddress ? router.location.search : ""))
+    }
+  }
+
+  const closeAddressPage = () => {
+    if (props.account) {
+      router.history.push(routes.closeAddressPage(props.account.id, router.location.search))
+    }
+  }
+
+  const { openSavedAddresses } = React.useContext(DialogsContext)
+  const selectSavedAddress = (address: string) => {
+    if (props.account && hasAddressPage(props.account.accountID, address)) {
+      router.history.push(routes.addressPage(props.account.id, address, "saved-addresses"))
+    } else {
+      // Without a page, this is the only way to change or remove it
+      openSavedAddresses({ address })
+    }
   }
 
   const performRenaming = React.useCallback(
@@ -556,6 +582,24 @@ const AccountPageContent = React.memo(function AccountPageContent(props: Account
               />
             </React.Suspense>
           </Dialog>
+          {/* Before the dialogs that can be opened from it, as the last one is on top after a reload */}
+          <Dialog
+            open={Boolean(openAddress)}
+            fullScreen
+            onClose={closeAddressPage}
+            TransitionComponent={FullscreenDialogTransition}
+          >
+            <React.Suspense fallback={<ViewLoading />}>
+              {lastOpenAddress.current ? (
+                <AddressDialog
+                  key={lastOpenAddress.current}
+                  account={props.account}
+                  address={lastOpenAddress.current}
+                  onClose={closeAddressPage}
+                />
+              ) : null}
+            </React.Suspense>
+          </Dialog>
           <Dialog
             open={!!showCreatePayment || !!scannedPaymentData}
             fullScreen
@@ -567,7 +611,13 @@ const AccountPageContent = React.memo(function AccountPageContent(props: Account
                 account={props.account}
                 assetId={showCreatePayment?.assetId}
                 onClose={closeDialog}
-                preselectedParams={scannedPaymentData ? processScannedPaymentData(scannedPaymentData) : undefined}
+                preselectedParams={
+                  scannedPaymentData
+                    ? processScannedPaymentData(scannedPaymentData)
+                    : openAddress
+                      ? { destination: openAddress }
+                      : undefined
+                }
               />
             </React.Suspense>
           </Dialog>
@@ -598,7 +648,7 @@ const AccountPageContent = React.memo(function AccountPageContent(props: Account
             TransitionComponent={FullscreenDialogTransition}
           >
             <React.Suspense fallback={<ViewLoading />}>
-              <SavedAddressesDialog onClose={closeDialog} />
+              <SavedAddressesDialog onClose={closeDialog} onSelect={selectSavedAddress} />
             </React.Suspense>
           </Dialog>
           <Dialog

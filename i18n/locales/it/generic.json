@@ -4,6 +4,9 @@
     "title": "Firma come {{accountName}}"
   },
   "dialog-actions": {
+    "back": {
+      "label": "Indietro"
+    },
     "close": {
       "label": "Vicino"
     },

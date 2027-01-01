@@ -32,6 +32,20 @@
     },
     "title": "Dodaj aktivu"
   },
+  "address-page": {
+    "title": "Vaše transakcije",
+    "edit-contact": "Izmeni kontakt",
+    "save-contact": "Sačuvaj kontakt",
+    "menu": "Još opcija",
+    "show-sender": "Prikaži transakcije ovog pošiljaoca",
+    "status": {
+      "searching": "Pretraga… unazad do {{date}}",
+      "paused": "Pretraženo unazad do {{date}}",
+      "end": "To je sve od {{date}}",
+      "no-match": "Nema transakcija sa ovom adresom od {{date}}",
+      "no-history": "Nema transakcija sa ovom adresom"
+    }
+  },
   "asset-details": {
     "lumen": {
       "description": {
@@ -195,7 +209,8 @@
       "no-result": {
         "primary": "Nema rezultata",
         "secondary": "Nijedno ime ili adresa ne odgovaraju pretrazi"
-      }
+      },
+      "open-address": "Otvori ovu adresu"
     },
     "button": {
       "add": {

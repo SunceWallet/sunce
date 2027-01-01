@@ -32,6 +32,19 @@ export const withdrawAsset = (accountID: string) => `/account/${accountID}/withd
 export const showTransaction = (accountID: string, transactionHash: string) =>
   `/account/${accountID}/tx/${transactionHash}`
 
+/** The page of another account. `from` is where it was opened, without the account, as `closeAddressPage` takes it */
+export const addressPage = (accountID: string, address: string, from: string) =>
+  `${account(accountID)}?${new URLSearchParams({ with: address, from })}`
+
+/** Where closing the page of another account leads to, which is never out of the account that is open */
+export function closeAddressPage(accountID: string, search: string) {
+  const from = new URLSearchParams(search).get("from") || ""
+  const [, transactionHash] = from.match(/^tx\/(\w+)$/) || []
+
+  if (transactionHash) return showTransaction(accountID, transactionHash)
+  return from === "saved-addresses" ? savedAddresses(accountID) : account(accountID)
+}
+
 export type TradeMethod = "buy" | "sell" | "swap" | "orders"
 
 export const tradeAsset = (accountID: string, method?: TradeMethod, preselectedAsset?: string) => {

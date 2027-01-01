@@ -3,6 +3,7 @@ import { multicast, Observable, ObservableLike } from "observable-fns"
 import { Asset, Horizon, Transaction } from "@stellar/stellar-sdk"
 import { trackError } from "~App/contexts/notifications"
 import { AccountData } from "../lib/account"
+import type { BalanceEffect } from "../lib/cache-db"
 import { FixedOrderbookRecord } from "../lib/orderbook"
 import { OrderFill, PaymentSummary } from "../lib/paymentSummary"
 import { stringifyAsset } from "../lib/stellar"
@@ -122,6 +123,7 @@ interface HistoryRowBase {
 
 export interface DecodedTransactionResponse extends HistoryRowBase {
   decodedTx: Transaction
+  effects: BalanceEffect[]
   /** Missing if it adds up to nothing, such as for a payment to self */
   exactPaymentSummary?: PaymentSummary
   hash: string

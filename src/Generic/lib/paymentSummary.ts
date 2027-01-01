@@ -26,7 +26,7 @@ function addBalanceChange(
   }
 }
 
-function baseAccount(address: string) {
+export function baseAccount(address: string) {
   return address.startsWith("M") ? extractBaseAddress(address) : address
 }
 

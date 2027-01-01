@@ -4,6 +4,9 @@
     "title": "Firmar como {{accountName}}"
   },
   "dialog-actions": {
+    "back": {
+      "label": "Atrás"
+    },
     "close": {
       "label": "Cerrar"
     },

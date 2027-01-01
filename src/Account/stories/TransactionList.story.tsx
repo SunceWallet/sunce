@@ -31,6 +31,7 @@ export const RecentTransactions = () => (
     {history => (
       <TransactionList
         account={account}
+        allTransactions={history.transactions}
         onFetchMoreTransactions={action("load more transactions")}
         title="Recent transactions"
         transactions={history.transactions}

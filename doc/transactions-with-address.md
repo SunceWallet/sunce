@@ -1,6 +1,6 @@
 # A page for other accounts
 
-Status: revision 6, approved on 2027-01-01. Not started. For [SunceWallet/sunce#73](https://github.com/SunceWallet/sunce/issues/73), "Show all transactions to a given address". The issue has no description, so the requirements below are our reading of it.
+Status: revision 6, approved on 2027-01-01. Built, but the back button (A14) is not checked on a phone yet. For [SunceWallet/sunce#73](https://github.com/SunceWallet/sunce/issues/73), "Show all transactions to a given address". The issue has no description, so the requirements below are our reading of it.
 Checked against `530e7859`. Builds on [saved history](offline-first-data-layer.md) (section 6.6), [grouped order trades](group-trades-in-history.md) and [the back button of Android](android-back-button.md), which is done.
 
 Revision 6: contacts are saved and edited with an icon in the header of the page, no longer with a button at the bottom (4.5). The icon next to an address in the details of a past transaction goes away, as the page replaces it (A15, F12, 4.6).

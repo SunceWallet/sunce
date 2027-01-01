@@ -4,6 +4,9 @@
     "title": "Signieren als {{accountName}}"
   },
   "dialog-actions": {
+    "back": {
+      "label": "Zurück"
+    },
     "close": {
       "label": "Schließen"
     },

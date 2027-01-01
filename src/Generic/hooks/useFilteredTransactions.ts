@@ -45,6 +45,7 @@ function useFilteredTransactions(
   }, [txs])
 
   return {
+    allTransactions: transactions,
     olderTransactionsAvailable,
     transactions: txs,
     fetchMoreTransactions
