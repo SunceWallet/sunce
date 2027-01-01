@@ -1,2 +1,0 @@
-import{cV as i,a7 as a,aI as n,aF as m,aX as l}from"./app-CrFPV-Ak.js";var d={root:{position:"absolute",right:16,top:"50%",transform:"translateY(-50%)"}},e=a.forwardRef(function(t,s){var o=t.classes,c=t.className,r=n(t,["classes","className"]);return a.createElement("div",m({className:l(o.root,c),ref:s},r))});e.muiName="ListItemSecondaryAction";const I=i(d,{name:"MuiListItemSecondaryAction"})(e);export{I as L};
-//# sourceMappingURL=ListItemSecondaryAction-BYXi2Y9d.js.map
