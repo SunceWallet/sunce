@@ -8,7 +8,15 @@ function AndroidBackButton() {
   React.useEffect(() => {
     const listener = (event: Event) => {
       if (event instanceof MessageEvent && event.data === "app:backbutton") {
-        router.history.push(routeUp(router.history.location.pathname))
+        const dialogs = document.querySelectorAll('body > [role="presentation"]')
+
+        if (dialogs.length > 0) {
+          // Every dialog and menu closes with Escape, if it can be closed at all
+          dialogs[dialogs.length - 1].dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }))
+        } else {
+          const { pathname, search } = router.history.location
+          router.history.push(routeUp(pathname, search))
+        }
       }
     }
 
