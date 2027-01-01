@@ -1,7 +1,9 @@
 # A page for other accounts
 
-Status: revision 4, approved on 2026-12-31. Not started. For [SunceWallet/sunce#73](https://github.com/SunceWallet/sunce/issues/73), "Show all transactions to a given address". The issue has no description, so the requirements below are our reading of it.
-Checked against `530e7859`. Builds on [saved history](offline-first-data-layer.md) (section 6.6), [grouped order trades](group-trades-in-history.md) and [the back button of Android](android-back-button.md), which has to be done first.
+Status: revision 5 of 2027-01-01. Revision 4 was approved on 2026-12-31. Not started. For [SunceWallet/sunce#73](https://github.com/SunceWallet/sunce/issues/73), "Show all transactions to a given address". The issue has no description, so the requirements below are our reading of it.
+Checked against `530e7859`. Builds on [saved history](offline-first-data-layer.md) (section 6.6), [grouped order trades](group-trades-in-history.md) and [the back button of Android](android-back-button.md), which is done.
+
+Revision 5: closing the page also leads back to a transaction that the history leaves out (A14, F11, 4.4), and the fake servers of the tests need an address lookup (6).
 
 Revision 4: closing the page leads back to where it was opened, which is the transaction or "Saved Addresses" (A14, 4.4). Before, it always led to the history.
 
@@ -33,7 +35,7 @@ Revision 2 narrowed the history of the own account down to one address. Now the 
 | A9 | The page | The user taps "Send" | "Send" opens with the recipient filled in. Once the payment is sent, or "Send" is closed, the page is back |
 | A10 | The page of an address that is not saved | The user taps "Save" and enters a name | The page is back, with the name as its title |
 | A11 | Something was opened from the page: a transaction, "Send" or the contact | The user closes it, or uses the back button of Android | The page is back |
-| A14 | The page was opened from a transaction or from "Saved Addresses" | The user closes it, or uses the back button of Android | That transaction or "Saved Addresses" is back. Closing that as well shows the history where the user left it |
+| A14 | The page was opened from a transaction or from "Saved Addresses" | The user closes it, or uses the back button of Android | That transaction or "Saved Addresses" is back, also if the history leaves the transaction out. Closing that as well shows the history where the user left it |
 | A12 | Offline | - | What is saved on the device is searched, and the end of the list says how far back that goes |
 | A13 | A transaction is being reviewed or signed | The user taps an address | It is copied, as today |
 
@@ -62,6 +64,7 @@ The back button of a browser goes through the pages as they were visited, as it 
 | F8 | `getExactAmounts` does not know who an amount went to | With only the effects of Bob's payment, the amount is right, but the addresses are still all of the transaction: "To Carol + 1 more" |
 | F9 | One component draws the addresses in the details | `CopyableAddress`. It is also used while signing and in the header of the account, where it has to keep copying |
 | F10 | Most of the page exists | `PaymentDialog` takes a recipient, `openSavedAddresses` opens the editor for one address or calls back with the contact that was picked, and `TransactionList` has the rows and their details |
+| F11 | The history only opens the details of rows that it shows | `TransactionList` looks up the hash from the URL in the filtered rows. So the details of a transaction that the spam filters or "hidden senders" leave out do not open, and the history shows instead. The page has such transactions (A3), and can be opened from one |
 
 **The page was tried** in a rough version of the app (based on `46ab685d`), against the fake servers of the end-to-end tests, in Chrome on a Mac:
 
@@ -111,8 +114,8 @@ If the transaction has only one other side, its row stays as it is. Otherwise th
 
 The page has no history of its own. It filters the one that is loaded already for the account, so new transactions, a replaced list and duplicates are handled as today (A8).
 
-- **`useFilteredTransactions`** also returns the function that loads one page. Here it gets a filter that lets everything through, as its own job is to keep out spam.
-- **`LoadMoreTransactionsListItem`** decides when to load, as today: one page at a time, while the end of the list is in view. Here it watches the oldest *loaded* row instead of the oldest *shown* one, as many pages add no match.
+- **`useFilteredTransactions`** also returns the function that loads one page, and all loaded rows. Here it gets a filter that lets everything through, as its own job is to keep out spam.
+- **`LoadMoreTransactionsListItem`** decides when to load, as today: one page at a time, while the end of the list is in view. Here it watches the oldest *loaded* row instead of the oldest *shown* one, as many pages add no match. The history keeps watching the oldest shown one.
 - **The page gets the address as its `key`,** so that it starts counting again for each address.
 
 **Limit:** the one of today, 20 loads in a row. A load is up to 15 transactions, so it pauses after about 250, which is about 5 MB (F4). That is five times the median history (F3). With the page loaded at the start, that is the six pages that worked in F4. It is also in line with decision 1 of the data layer spec, that nobody downloads their full history without being asked. The price: long histories need a tap on "Load more", even if they are saved on the device.
@@ -143,6 +146,7 @@ The page is open while the URL has `?with=`:
 - **The path always starts with the account that is open.** So whatever is in `from`, it cannot lead out of it. If it is unknown, the account shows.
 - **One step is remembered.** From the page of Bob to a transaction, and from there to Carol: back leads to that transaction, and then to the history.
 - **Only one list may open the details.** The history behind the page has the same transaction, so `TransactionList` does so only if the address in the URL is its own.
+- **Details are looked up in all loaded rows,** not only in those that the list shows (F11). This also has to work if the history has no rows to show, where `TransactionList` returns nothing today. Which rows the history shows does not change.
 - **The back button of Android** needs nothing extra. It closes the dialog on top, and so takes the same way as the arrow.
 - **The address is kept as it was saved,** also `M…` and `alice*example.org`, and encoded. So its name is found, and "Send" gets the exact recipient. The app uses a hash router, so none of this reaches a server.
 - **Ignored** are an address that is not valid, and the address of the account that is open.
@@ -239,15 +243,16 @@ One PR, after the one for [the back button of Android](android-back-button.md):
 | Part | Files |
 |---|---|
 | Other sides, amounts, and their unit tests | new file in `src/Account/lib/` |
-| Keep `effects` in the rows, return the page loader | `src/Generic/hooks/_caches.ts`, `stellar-subscriptions.ts`, `useFilteredTransactions.ts` |
+| Keep `effects` in the rows, return the page loader and all loaded rows | `src/Generic/hooks/_caches.ts`, `stellar-subscriptions.ts`, `useFilteredTransactions.ts` |
 | The page | new: `src/Account/components/AddressDialog.tsx` |
 | Open the page and "Send" from the URL, close the page to `from`, give "Saved Addresses" an `onSelect` | `src/Account/components/AccountView.tsx` |
-| End of the list, which list opens the details, context for addresses | `src/Account/components/TransactionList.tsx` |
+| End of the list, which list opens the details and for which rows, context for addresses | `src/Account/components/TransactionList.tsx`, `AccountTransactions.tsx` |
 | Tap on an address | `src/Generic/components/PublicKey.tsx` |
 | Row for an address that is not saved, fixes of the editor | `src/Assets/components/SavedAddressesDialog.tsx`, `SavedAddressesDetailsDialog.tsx` |
 | URLs | `src/App/routes.ts` |
 | Strings | `i18n/locales/*/account.json` |
 | End-to-end tests | new: `e2e/address-page.spec.ts` |
+| Address lookup for these tests: `example.org` with a `stellar.toml` and a federation server that knows `alice`, and answers 404 for any other name | `e2e/fake-services.ts` |
 
 **Unit tests:** each row of the table in 4.1, A4 with a path payment among others and with amounts that cancel out, A5, muxed addresses, a transaction without any other side, and the URLs in 4.4.
 
@@ -255,7 +260,7 @@ One PR, after the one for [the back button of Android](android-back-button.md):
 
 - From the details of a payment to two addresses, to the page of each (A1, A4)
 - While signing, a tap on an address copies it (A13)
-- From "Saved Addresses": a contact, a pasted address, a wrong checksum, `alice*example.org` and a failed lookup of it (A2)
+- From "Saved Addresses": a contact, a pasted address, a wrong checksum, `alice*example.org`, and a name that the lookup does not find (A2)
 - A hidden sender and a tiny payment are in the list (A3)
 - 120 transactions with the only match at the very end: it appears without scrolling (A6)
 - No match in 700 transactions: pauses, does not say "no transactions" yet, and does after "Load more". No older page is requested twice (A7)
@@ -264,6 +269,7 @@ One PR, after the one for [the back button of Android](android-back-button.md):
 - Save a contact, then edit it: the editor has the name, and "Remove" only the second time (A10)
 - Closing the details leads to the page (A11)
 - Closing the page leads to the transaction it was opened from, and closing that to the history at the same place. The same from "Saved Addresses" (A14)
+- The same from a transaction of a hidden sender, which was opened on the page of that sender. Once with other transactions in the history, and once with none (A14)
 - The same after details and "Send" were opened and closed on the page, and after a reload (A14)
 - Offline after a restart (A12)
 - A failed load is not repeated, then "Load more"
