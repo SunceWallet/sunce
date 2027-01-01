@@ -226,14 +226,17 @@ test("R10: older trades appear after an update from version 1", async ({ horizon
   await openAlice(old)
   await expect(historyRows(old).first()).toBeVisible()
   horizon.setMode("all", "down")
+  // The app could open its database again between the two steps below, so this page must not run it
+  await old.goto(new URL("manifest.webmanifest", old.url()).href)
   const saved = horizon.mainnet.transactions
     .filter(tx => tx.participants.includes(id))
     .map(tx => ({ hash: tx.hash, pagingToken: tx.paging_token, envelopeXdr: tx.envelope_xdr, createdAt: tx.created_at }))
   const version = await old.evaluate(
     async ([accountID, transactions]) => {
       const finish = (request: IDBRequest) =>
-        new Promise((resolve, reject) => Object.assign(request, { onsuccess: resolve, onerror: reject }))
-      // The app closes its connection for this
+        new Promise((resolve, reject) =>
+          Object.assign(request, { onsuccess: resolve, onerror: () => reject(request.error) })
+        )
       await finish(indexedDB.deleteDatabase("sunce-cache"))
       const open = indexedDB.open("sunce-cache", 1)
       open.onupgradeneeded = () => {
