@@ -154,7 +154,8 @@ function TradingDialog(props: TradingDialogProps) {
               account={props.account}
               accountData={accountData}
               dialogActionsRef={dialogActionsRef}
-              initialPrimaryAsset={preselectedAsset}
+              // XLM is already the default for the other side
+              initialPrimaryAsset={preselectedAsset?.isNative() ? undefined : preselectedAsset}
               primaryAction={tradeMode}
               sendTransaction={props.sendTransaction}
             />
