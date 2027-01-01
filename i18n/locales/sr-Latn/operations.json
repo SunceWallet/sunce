@@ -19,8 +19,8 @@
       }
     },
     "title": {
-      "add-asset": "Dodaj aktivu",
-      "remove-asset": "Ukloni aktivu"
+      "add-asset": "Dodavanje aktive",
+      "remove-asset": "Uklanjanje aktive"
     }
   },
   "create-account": {
@@ -29,17 +29,17 @@
       "funding-account": "Račun koji finansira",
       "funding-amount": "Iznos finansiranja"
     },
-    "title": "Kreiraj račun"
+    "title": "Kreiranje računa"
   },
   "manage-buy-offer": {
     "title": {
-      "create": "Kreiraj nalog za kupovinu",
-      "delete": "Obriši nalog za kupovinu",
-      "update": "Ažuriraj nalog za kupovinu"
+      "create": "Novi nalog za kupovinu",
+      "delete": "Otkazivanje naloga za kupovinu",
+      "update": "Izmena naloga za kupovinu"
     }
   },
   "manage-data": {
-    "title": "Postavi podatke o računu"
+    "title": "Izmena podataka računa"
   },
   "manage-offer": {
     "summary": {
@@ -49,9 +49,9 @@
   },
   "manage-sell-offer": {
     "title": {
-      "create": "Kreiraj nalog za prodaju",
-      "delete": "Obriši nalog za prodaju",
-      "update": "Ažuriraj nalog za prodaju"
+      "create": "Novi nalog za prodaju",
+      "delete": "Otkazivanje naloga za prodaju",
+      "update": "Izmena naloga za prodaju"
     }
   },
   "offer-details": {
@@ -72,7 +72,7 @@
         "key-weight": "Težina ključa",
         "new-signer": "Novi potpisnik"
       },
-      "title": "Dodaj potpisnika"
+      "title": "Dodavanje potpisnika"
     },
     "change-signature-setup": {
       "summary": {
@@ -86,29 +86,29 @@
         },
         "required-signatures": "Novi prag težine ključeva"
       },
-      "title": "Promeni podešavanje potpisa"
+      "title": "Promena podešavanja potpisa"
     },
     "remove-signer": {
       "summary": {
         "account": "Račun sa kojeg se uklanja potpisnik",
         "signer": "Potpisnik"
       },
-      "title": "Ukloni potpisnika"
+      "title": "Uklanjanje potpisnika"
     },
     "set-account-options": {
-      "title": "Postavi opcije računa"
+      "title": "Podešavanje opcija računa"
     },
     "set-home-domain": {
-      "title": "Postavi glavni domen"
+      "title": "Postavljanje glavnog domena"
     },
     "set-inflation-destination": {
       "summary": {
         "new-destination": "Nova destinacija"
       },
-      "title": "Postavi destinaciju inflacije"
+      "title": "Postavljanje destinacije inflacije"
     },
     "set-master-key-weight": {
-      "title": "Postavi težinu glavnog ključa"
+      "title": "Izmena težine glavnog ključa"
     }
   },
   "swap": {

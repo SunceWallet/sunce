@@ -1,7 +1,8 @@
 {
   "action": {
     "add-asset": "Add asset",
-    "submit": "Place order"
+    "submit": "Place order",
+    "update": "Update order"
   },
   "action-selection": {
     "buy": {

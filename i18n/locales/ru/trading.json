@@ -1,7 +1,8 @@
 {
   "action": {
     "add-asset": "Добавить актив",
-    "submit": "Разместить ордер"
+    "submit": "Разместить ордер",
+    "update": "Обновить ордер"
   },
   "action-selection": {
     "buy": {

@@ -1,7 +1,8 @@
 {
   "action": {
     "add-asset": "Añadir activo",
-    "submit": "Enviar orden"
+    "submit": "Enviar orden",
+    "update": "Actualizar orden"
   },
   "action-selection": {
     "buy": {

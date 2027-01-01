@@ -465,12 +465,12 @@
     "transaction-list": {
       "offer-description": {
         "prefix": {
-          "default": "Разместить ордер",
-          "cancel": "Отменить ордер",
-          "update": "Обновить ордер"
+          "default": "Новый ордер",
+          "cancel": "Отмена ордера",
+          "update": "Изменение ордера"
         },
-        "buy": "Купить {{buyingAmount}} {{buyingCode}} за {{sellingAmount}} {{sellingCode}} ",
-        "sell": "Продать {{sellingAmount}} {{sellingCode}} за {{buyingAmount}} {{buyingCode}}"
+        "buy": "покупка {{buyingAmount}} {{buyingCode}} за {{sellingAmount}} {{sellingCode}}",
+        "sell": "продажа {{sellingAmount}} {{sellingCode}} за {{buyingAmount}} {{buyingCode}}"
       },
       "item": {
         "from": "От",
@@ -485,8 +485,8 @@
         "trade-count_many": "{{total}} сделок",
         "trade-count_other": "{{total}} сделки",
         "trust": {
-          "add-trust": "Доверять активу {{asset}}",
-          "remove-trust": "Отменить доверие активу {{asset}}"
+          "add-trust": "Добавление актива {{asset}}",
+          "remove-trust": "Удаление актива {{asset}}"
         }
       },
       "load-more": {
@@ -597,7 +597,7 @@
     "title": {
       "transaction": "Транзакция",
       "payment": "Платеж",
-      "delete-orders-operation": "Удаление торговых ордеров",
+      "delete-orders-operation": "Отмена торговых ордеров",
       "web-auth": "Веб-аутентификация"
     },
     "transaction-memo": {
