@@ -489,6 +489,11 @@
       "load-more": {
         "label": "Cargar más"
       },
+      "time": {
+        "now": "ahora",
+        "today": "Hoy",
+        "yesterday": "Ayer"
+      },
       "title": "Transacciones recientes"
     },
     "signature-request-list": {

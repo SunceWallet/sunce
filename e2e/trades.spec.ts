@@ -21,7 +21,7 @@ const rows = (page: Page) =>
   page.locator("li, [role=button]").evaluateAll(all =>
     all
       .map(row => row.textContent!)
-      .filter(text => /^(From|To|Order trade)/.test(text))
+      .filter(text => /^(From|To\b|Order trade)/.test(text))
       .map(text => {
         const amounts = text.match(/-?\s*[\d.]+\s*(XLM|TEST)/g) || []
         const texts = amounts.map(it => `${parseFloat(it.replace(/\s/g, ""))} ${it.match(/[A-Z]+/)![0]}`)
@@ -297,7 +297,7 @@ test("G6, G8: a group can be expanded, and stays so when something arrives", asy
   expect(await expandedAmounts(page)).toEqual(["0.3 for 0.3", "0.2 for 0.2", "0.1 for 0.1"])
 })
 
-test("G1, G6: a group of an earlier day shows its date, and its trades their time and price", async ({
+test("G1, G6: a group of an earlier day is below its date, and its trades show their time and price", async ({
   horizon,
   startApp
 }) => {
@@ -312,12 +312,13 @@ test("G1, G6: a group of an earlier day shows its date, and its trades their tim
   await page.clock.setFixedTime(Date.now() + 2 * 24 * 60 * 60 * 1000)
   await openAlice(page)
   const isOtherYear = new Date(Date.now() + 2 * 24 * 60 * 60 * 1000).getFullYear() !== new Date().getFullYear()
-  const [date] = format({ day: "numeric", month: "short", year: isOtherYear ? "numeric" : undefined })
+  const [date] = format({ day: "numeric", month: "long", year: isOtherYear ? "numeric" : undefined })
+  const [newerTime, olderTime] = format({ hour: "numeric", minute: "2-digit" })
   await expect(groupRow(page)).toContainText("2 trades")
-  await expect(groupRow(page)).toContainText(date)
+  await expect(groupRow(page)).toContainText(newerTime.replace(" ", "\u202f"))
+  await expect(page.getByRole("listitem").filter({ hasText: date })).toHaveText(date)
 
   await groupRow(page).click()
-  const [newerTime, olderTime] = format({ hour: "numeric", minute: "2-digit" })
   // Each XLM was sold for 2 TEST
   expect(await expandedFills(page)).toEqual([
     [newerTime, "1 TEST = 0.5 XLM", "0.3000", "0.6000"],

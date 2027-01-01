@@ -18,7 +18,7 @@ export function getOldestStatus(statuses: AccountStatus[]): AccountStatus {
   }
 }
 
-function getAgeText(age: number, t: TFunction): string {
+export function getAgeText(age: number, t: TFunction): string {
   return age < MINUTE
     ? t("generic.data-status.age.seconds")
     : age < HOUR
@@ -28,7 +28,7 @@ function getAgeText(age: number, t: TFunction): string {
     : t("generic.data-status.age.days", { count: Math.floor(age / DAY) })
 }
 
-function getTimeText(time: number, now: number): string {
+export function getTimeText(time: number, now: number): string {
   const clock = { hour: "numeric", minute: "2-digit" } as const
   const isToday = new Date(time).toDateString() === new Date(now).toDateString()
   return new Date(time).toLocaleString(undefined, isToday ? clock : { ...clock, day: "numeric", month: "short" })
