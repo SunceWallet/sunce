@@ -1,7 +1,8 @@
 {
   "action": {
     "add-asset": "Додај активу",
-    "submit": "Постави налог"
+    "submit": "Постави налог",
+    "update": "Ажурирај налог"
   },
   "action-selection": {
     "buy": {

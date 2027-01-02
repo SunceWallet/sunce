@@ -144,7 +144,7 @@ const OfferListItem = React.memo(function OfferListItem(props: OfferListItemProp
       </ListItemText>
       <ListItemSecondaryAction>
         <IconButton
-          aria-label={t("account.transactions.transaction-list.offer-description.prefix.cancel")}
+          aria-label={t("account.transaction-review.action.cancel-order")}
           disabled={Boolean(props.cancelBlockedReason)}
           onClick={props.onCancel}
           style={{ pointerEvents: "auto" }}

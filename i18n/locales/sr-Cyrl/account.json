@@ -468,12 +468,12 @@
     "transaction-list": {
       "offer-description": {
         "prefix": {
-          "default": "Постави налог",
-          "cancel": "Откажи налог",
-          "update": "Ажурирај налог"
+          "default": "Нови налог",
+          "cancel": "Отказивање налога",
+          "update": "Измена налога"
         },
-        "buy": "Купи {{buyingAmount}} {{buyingCode}} за {{sellingAmount}} {{sellingCode}}",
-        "sell": "Продај {{sellingAmount}} {{sellingCode}} за {{buyingAmount}} {{buyingCode}}"
+        "buy": "куповина {{buyingAmount}} {{buyingCode}} за {{sellingAmount}} {{sellingCode}}",
+        "sell": "продаја {{sellingAmount}} {{sellingCode}} за {{buyingAmount}} {{buyingCode}}"
       },
       "item": {
         "from": "Од",
@@ -487,8 +487,8 @@
         "trade-count_few": "{{total}} извршења",
         "trade-count_other": "{{total}} извршења",
         "trust": {
-          "add-trust": "Повери активу {{asset}}",
-          "remove-trust": "Уклони поверење у активу {{asset}}"
+          "add-trust": "Додавање активе {{asset}}",
+          "remove-trust": "Уклањање активе {{asset}}"
         }
       },
       "load-more": {
@@ -599,7 +599,7 @@
     "title": {
       "transaction": "Трансакција",
       "payment": "Плаћање",
-      "delete-orders-operation": "Брисање налога за трговину",
+      "delete-orders-operation": "Отказивање налога за трговину",
       "web-auth": "Веб аутентификација"
     },
     "transaction-memo": {

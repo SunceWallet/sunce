@@ -468,12 +468,12 @@
     "transaction-list": {
       "offer-description": {
         "prefix": {
-          "default": "Postavi nalog",
-          "cancel": "Otkaži nalog",
-          "update": "Ažuriraj nalog"
+          "default": "Novi nalog",
+          "cancel": "Otkazivanje naloga",
+          "update": "Izmena naloga"
         },
-        "buy": "Kupi {{buyingAmount}} {{buyingCode}} za {{sellingAmount}} {{sellingCode}}",
-        "sell": "Prodaj {{sellingAmount}} {{sellingCode}} za {{buyingAmount}} {{buyingCode}}"
+        "buy": "kupovina {{buyingAmount}} {{buyingCode}} za {{sellingAmount}} {{sellingCode}}",
+        "sell": "prodaja {{sellingAmount}} {{sellingCode}} za {{buyingAmount}} {{buyingCode}}"
       },
       "item": {
         "from": "Od",
@@ -487,8 +487,8 @@
         "trade-count_few": "{{total}} izvršenja",
         "trade-count_other": "{{total}} izvršenja",
         "trust": {
-          "add-trust": "Poveri aktivu {{asset}}",
-          "remove-trust": "Ukloni poverenje u aktivu {{asset}}"
+          "add-trust": "Dodavanje aktive {{asset}}",
+          "remove-trust": "Uklanjanje aktive {{asset}}"
         }
       },
       "load-more": {
@@ -599,7 +599,7 @@
     "title": {
       "transaction": "Transakcija",
       "payment": "Plaćanje",
-      "delete-orders-operation": "Brisanje naloga za trgovinu",
+      "delete-orders-operation": "Otkazivanje naloga za trgovinu",
       "web-auth": "Veb autentifikacija"
     },
     "transaction-memo": {

@@ -1,7 +1,8 @@
 {
   "action": {
     "add-asset": "Aggiungi risorsa",
-    "submit": "Invia ordine"
+    "submit": "Invia ordine",
+    "update": "Aggiorna l'ordine"
   },
   "action-selection": {
     "buy": {

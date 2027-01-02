@@ -1,7 +1,8 @@
 {
   "action": {
     "add-asset": "Dodaj aktivu",
-    "submit": "Postavi nalog"
+    "submit": "Postavi nalog",
+    "update": "Ažuriraj nalog"
   },
   "action-selection": {
     "buy": {

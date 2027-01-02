@@ -491,9 +491,7 @@ function TradingForm(props: Props) {
               onClick={form.handleSubmit(submitForm)}
               type="primary"
             >
-              {props.offerId
-                ? t("account.transactions.transaction-list.offer-description.prefix.update")
-                : t("trading.action.submit")}
+              {props.offerId ? t("trading.action.update") : t("trading.action.submit")}
             </AccountActionButton>
           </DialogActionsBox>
         </Portal>
