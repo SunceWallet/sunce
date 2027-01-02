@@ -1,2 +1,0 @@
-import{c_ as i,a8 as a,aK as n,aH as m,a_ as l}from"./app-XCz8qXQg.js";var d={root:{position:"absolute",right:16,top:"50%",transform:"translateY(-50%)"}},e=a.forwardRef(function(t,s){var o=t.classes,c=t.className,r=n(t,["classes","className"]);return a.createElement("div",m({className:l(o.root,c),ref:s},r))});e.muiName="ListItemSecondaryAction";const L=i(d,{name:"MuiListItemSecondaryAction"})(e);export{L};
-//# sourceMappingURL=ListItemSecondaryAction-dBacUovL.js.map
