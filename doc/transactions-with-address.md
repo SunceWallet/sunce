@@ -1,7 +1,9 @@
 # A page for other accounts
 
-Status: revision 6, approved on 2027-01-01. Built, but the back button (A14) is not checked on a phone yet. For [SunceWallet/sunce#73](https://github.com/SunceWallet/sunce/issues/73), "Show all transactions to a given address". The issue has no description, so the requirements below are our reading of it.
+Status: revision 7, approved on 2027-01-01. Built, but the back button (A14) is not checked on a phone yet. For [SunceWallet/sunce#73](https://github.com/SunceWallet/sunce/issues/73), "Show all transactions to a given address". The issue has no description, so the requirements below are our reading of it.
 Checked against `530e7859`. Builds on [saved history](offline-first-data-layer.md) (section 6.6), [grouped order trades](group-trades-in-history.md) and [the back button of Android](android-back-button.md), which is done.
+
+Revision 7: the search no longer pauses, and reads the saved history in larger steps (A6, 4.3). Addresses that open the page have a chevron instead of an underline (4.6).
 
 Revision 6: contacts are saved and edited with an icon in the header of the page, no longer with a button at the bottom (4.5). The icon next to an address in the details of a past transaction goes away, as the page replaces it (A15, F12, 4.6).
 
@@ -31,7 +33,7 @@ Revision 2 narrowed the history of the own account down to one address. Now the 
 | A3 | The page | - | It has the transactions between the two accounts in both directions, newest first, also those that the spam filters or "hidden senders" would leave out |
 | A4 | One transaction paid several addresses | The page of one of them is open | The row has only that address and its amount. The details still show the whole transaction |
 | A5 | A transaction by X paid this account and also Y | The page of Y is open | It is not in there, as nothing went between the account and Y |
-| A6 | Matches are older than what is loaded | - | Older history loads until they fill the screen, or up to the limit in 4.3 |
+| A6 | Matches are older than what is loaded | - | Older history loads until they fill the screen, or there are no more |
 | A7 | Any state of the search | - | The end of the list says how far back it went. "No transactions with this address" only shows once no older history is available |
 | A8 | The page is open | A transaction with that address arrives | It appears at the top |
 | A9 | The page | The user taps "Send" | "Send" opens with the recipient filled in. Once the payment is sent, or "Send" is closed, the page is back |
@@ -124,11 +126,15 @@ The page has no history of its own. It filters the one that is loaded already fo
 - **`LoadMoreTransactionsListItem`** decides when to load, as today: one page at a time, while the end of the list is in view. Here it watches the oldest *loaded* row instead of the oldest *shown* one, as many pages add no match. The history keeps watching the oldest shown one.
 - **The page gets the address as its `key`,** so that it starts counting again for each address.
 
-**Limit:** the one of today, 20 loads in a row. A load is up to 15 transactions, so it pauses after about 250, which is about 5 MB (F4). That is five times the median history (F3). With the page loaded at the start, that is the six pages that worked in F4. It is also in line with decision 1 of the data layer spec, that nobody downloads their full history without being asked. The price: long histories need a tap on "Load more", even if they are saved on the device.
+**No limit.** The history pauses after 20 loads in a row, but the search goes on until the matches fill the screen, a load fails, or the page is closed or covered. Opening the page asks for these transactions, so it should not take more taps. With the limit, it also paused after about 300 transactions if all of them were saved on the device.
+
+**Saved history** is read up to 200 transactions at a time, instead of 15. Searching 2,000 of them took 0.9 s instead of 2.9 s (fake servers, one operation each, Chrome on a Mac). Decoding adds about 0.5 ms for a transaction with 77 operations. Phones were not measured.
+
+**The price:** the first search of a long history downloads all of it. 600 transactions of a busy account took 15 s and 2.7 MB compressed, without a 429 (`horizon.stellar.org`, 2027-01-01, a single run). If a server does answer with 429, the next one is asked, as for any request (F5). What was loaded is saved, so the next search does not download it again.
 
 **If a load fails,** the error shows as today, and "Load more" tries again. Nothing repeats by itself.
 
-**After closing,** the loaded rows stay in the history, as if the user had scrolled that far.
+**After closing,** the loaded rows stay in the history, as if the user had scrolled that far. With 2,000 of them, closing the page took about 0.85 s on a Mac.
 
 ### 4.4 Address in the URL
 
@@ -198,7 +204,7 @@ It is a full-screen dialog over the account, like "Assets & Balances". So the hi
 | End of the list | Text |
 |---|---|
 | Loading | Spinner, "Searching… back to Nov 3, 2026" |
-| Paused, because of the limit or an error | "Searched back to Jun 2, 2026", "Load more" |
+| Paused, because of an error | "Searched back to Jun 2, 2026", "Load more" |
 | No older history | "That is all since Feb 28, 2026" |
 | The same, without a match | "No transactions with this address since Feb 28, 2026" |
 
@@ -214,7 +220,7 @@ The date is that of the oldest loaded transaction. "Since" matters: servers drop
 
 - `TransactionList` provides a context around its details, and `CopyableAddress` opens the page if that context is there. Everywhere else it copies, also while signing (A13, F9).
 - This covers every `G…` and `M…` address in the details, such as those of signers. The hash, and issuers that are shown by their domain, are still copied.
-- Addresses that open the page are underlined. Today nothing shows that they can be tapped.
+- Addresses that open the page have a chevron after them, like other things in the app that open a screen.
 - **The icon to save an address** (F12) is left out if that context is there, as the page has it for every address. While reviewing and signing it stays: there a tap only copies, so it is the only way to save a new recipient (A15).
 
 **"Saved Addresses"**
@@ -269,7 +275,8 @@ One PR, after the one for [the back button of Android](android-back-button.md):
 - From "Saved Addresses": a contact, a pasted address, a wrong checksum, `alice*example.org`, and a name that the lookup does not find (A2)
 - A hidden sender and a tiny payment are in the list (A3)
 - 120 transactions with the only match at the very end: it appears without scrolling (A6)
-- No match in 700 transactions: pauses, does not say "no transactions" yet, and does after "Load more". No older page is requested twice (A7)
+- No match in 700 transactions: goes on to the end, and only then says "no transactions". No older page is requested twice (A6, A7)
+- 700 matches: stops once they fill the screen (A6)
 - New payments arrive, from this address and from another one, also more than 15 at once (A8)
 - "Send" from the page, and back to it with the new payment (A9)
 - Save a contact, then edit it: the icon becomes a pencil, the editor has the name, and "Remove" only the second time (A10)
@@ -278,7 +285,7 @@ One PR, after the one for [the back button of Android](android-back-button.md):
 - Closing the page leads to the transaction it was opened from, and closing that to the history at the same place. The same from "Saved Addresses" (A14)
 - The same from a transaction of a hidden sender, which was opened on the page of that sender. Once with other transactions in the history, and once with none (A14)
 - The same after details and "Send" were opened and closed on the page, and after a reload (A14)
-- Offline after a restart (A12)
+- Offline after a restart, with more saved transactions than the history loads by itself (A12)
 - A failed load is not repeated, then "Load more"
 
 Done when these pass along with `npm run test:unit`, `npm run test:e2e` and `npm run check`. A14 also needs a check with the back button on a phone or an emulator.
@@ -300,8 +307,8 @@ Done when these pass along with `npm run test:unit`, `npm run test:e2e` and `npm
 | `history.goBack()` to close the page | Closing a screen adds an entry to the history. After details were opened and closed on the page, "back" would open them again |
 | Remember the whole way back | The URL grows with every step, for a case that should be rare |
 | A hook with a list of its own (revision 1) | Has to merge two lists, remove duplicates and start again when the live one is replaced |
-| Pausing after 1,000 transactions (revision 1) | About 18 MB and 24 s after one tap, and past the point where F4 got a 429 |
-| Search the saved history in the worker | No limit needed for what is saved, and faster on phones. More code. Worth it if people with long histories complain |
+| Pausing after about 250 transactions (revision 2) | Too many taps on "Load more" for addresses that are rarely used, even if the history is saved |
+| Search the saved history in the worker | Faster on phones, and the history would not keep the searched rows. But it needs a list of its own. Worth it if larger steps are still too slow |
 | An outside index such as stellar.expert | It would learn which addresses the user is interested in, and be one more service to depend on |
 
 ## 8. Decisions
@@ -312,7 +319,7 @@ Agreed by approving this document:
 2. **A tap on a contact in the menu's "Saved Addresses" opens its page.** It no longer opens the editor.
 3. **Both directions,** not only sent. The issue says "to", but the arrows tell them apart, and "did they pay me back?" is the next question.
 4. **The spam filters do not apply.** Who opens the page of one address wants all of it.
-5. **The search pauses after about 250 transactions,** with the limit that the history has today.
+5. **The search does not pause** (revision 7). Before, it did after about 250 transactions.
 6. **No balances for now.**
 7. **Closing the page leads back to where it was opened,** one step.
 8. **An icon in the header saves and edits the contact,** and the one next to addresses in past transactions goes away.

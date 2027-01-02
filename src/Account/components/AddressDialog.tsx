@@ -42,6 +42,9 @@ import { useButtonStyles } from "./AccountActions"
 import { AccountContextMenuItem } from "./AccountContextMenu"
 import TransactionList from "./TransactionList"
 
+/** Of the saved history. Most of it does not match, so small steps would only make the search slower */
+const SEARCH_STEP = 200
+
 /** The `G…` account, as the history knows no other addresses. Only an address like alice*example.org has to be looked up */
 function useAccountID(address: string): { accountID?: string; error?: Error } {
   const { lookupFederationRecord } = useFederationLookup()
@@ -76,7 +79,7 @@ function AddressTransactions(props: { account: Account; accountID: string; addre
   const { account, accountID } = props
   const { t } = useTranslation()
   const { olderTransactionsAvailable, transactions } = useLiveRecentTransactions(account.accountID, account.testnet)
-  const fetchPage = useOlderTransactions(account.accountID, account.testnet)
+  const fetchPage = useOlderTransactions(account.accountID, account.testnet, SEARCH_STEP)
   const [loadingState, handleLoading] = useLoadingState()
 
   const matches = React.useMemo(
