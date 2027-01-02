@@ -258,38 +258,34 @@ test("the only match is the oldest of 120 transactions", async ({ horizon, start
   await expect(button(page, "Load more")).toHaveCount(0)
 })
 
-test("without a match in 700 transactions, the search pauses", async ({ horizon, startApp }) => {
+test("without a match in 700 transactions, the search goes on to the end", async ({ horizon, startApp }) => {
   addOthers(horizon, 700)
   const page = await startApp({ accounts })
   await openWallet(page)
   await openPage(page, bob)
-
-  const expectPause = async () => {
-    await expect(page.getByText(/^Searched back to /)).toBeVisible()
-    await expect(async () => {
-      const before = horizon.requests.length
-      await page.waitForTimeout(1000)
-      expect(horizon.requests.slice(before).filter(({ query }) => query.get("order") === "desc")).toEqual([])
-    }).toPass({ timeout: 20_000 })
-    await expect(button(page, "Load more")).toBeEnabled()
-    await expect(end(page)).toHaveCount(0)
-  }
-  await expectPause()
-  const requested = olderRequests(horizon).length
-  expect(requested).toBeGreaterThanOrEqual(5)
-  expect(requested).toBeLessThanOrEqual(8)
-
-  await expect(async () => {
-    if ((await end(page).count()) === 0) await button(page, "Load more").click({ timeout: 500 })
-    await expect(end(page)).toHaveText(/^No transactions with this address since /, { timeout: 5000 })
-  }).toPass({ timeout: 40_000 })
+  await expect(end(page)).toHaveText(/^No transactions with this address since /, { timeout: 30_000 })
 
   await pressEscape(page)
   await pressEscape(page)
   await expect(page.getByRole("dialog")).toHaveCount(0)
   await page.waitForTimeout(1000)
   const cursors = olderRequests(horizon)
+  expect(cursors.length).toBeGreaterThanOrEqual(14)
   expect(new Set(cursors).size).toBe(cursors.length)
+})
+
+test("the search stops once the matches fill the screen", async ({ horizon, startApp }) => {
+  horizon.addPayments(
+    walletID,
+    Array.from({ length: 700 }, () => ({ amount: "1", from: bob }))
+  )
+  const page = await startApp({ accounts })
+  await openWallet(page)
+  await openPage(page, bob)
+  await expect(historyRows(page).first()).toBeVisible()
+  await page.waitForTimeout(3000)
+  expect(olderRequests(horizon).length).toBeLessThanOrEqual(3)
+  await expect(end(page)).toHaveCount(0)
 })
 
 test("new payments arrive on the page, also many at once", async ({ horizon, startApp }) => {
@@ -433,7 +429,8 @@ test("the way back is the same after details, Send and a reload, and the history
 
 test("offline after a restart, the saved history is searched", async ({ horizon, startApp }) => {
   horizon.addPayments(walletID, [{ amount: "15", from: bob }])
-  addOthers(horizon, 70)
+  // More than the history loads by itself
+  addOthers(horizon, 400)
   const online = await startApp({ accounts })
   await openWallet(online)
   await openPage(online, bob)

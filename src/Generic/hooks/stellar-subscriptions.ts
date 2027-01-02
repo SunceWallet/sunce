@@ -272,7 +272,8 @@ export function useLiveRecentTransactions(accountID: string, testnet: boolean): 
   return useDataSubscription(applyAccountTransactionsUpdate, get, set, observe)
 }
 
-export function useOlderTransactions(accountID: string, testnet: boolean) {
+/** Loads up to `limit` at once if they are stored on the device, or one page from the servers */
+export function useOlderTransactions(accountID: string, testnet: boolean, limit: number = TRANSACTIONS_LIMIT) {
   const forceRerender = useForceRerender()
   const netWorker = useNetWorker()
 
@@ -283,7 +284,7 @@ export function useOlderTransactions(accountID: string, testnet: boolean) {
       const getOldest = () => getShown()[getShown().length - 1]?.paging_token
 
       const before = getOldest()
-      const page = await netWorker.fetchAccountHistory(testnet, accountID, { before, limit: TRANSACTIONS_LIMIT })
+      const page = await netWorker.fetchAccountHistory(testnet, accountID, { before, limit })
 
       if (getOldest() !== before) {
         // The list was replaced in the meantime, so there would be a hole before these
@@ -300,7 +301,7 @@ export function useOlderTransactions(accountID: string, testnet: boolean) {
       forceRerender()
       return { items: transactions, moreAvailable: olderTransactionsAvailable }
     },
-    [accountID, forceRerender, netWorker, testnet]
+    [accountID, forceRerender, limit, netWorker, testnet]
   )
 
   return fetchMoreTransactions

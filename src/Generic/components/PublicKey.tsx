@@ -1,6 +1,7 @@
 import React from "react"
 import ButtonBase from "@material-ui/core/ButtonBase"
 import Typography from "@material-ui/core/Typography"
+import ArrowRightIcon from "@material-ui/icons/KeyboardArrowRight"
 import { AccountsContext } from "~App/contexts/accounts"
 import { useFederationLookup } from "../hooks/stellar"
 import { useClipboard } from "../hooks/userinterface"
@@ -190,7 +191,11 @@ export const CopyableAddress = React.memo(function CopyableAddress(props: Copyab
   }, [clipboard, onClick, props.address])
 
   return openAddress ? (
-    <ClickableAddress {...props} buttonStyle={{ textDecoration: "underline" }} onClick={openAddress} />
+    <ClickableAddress
+      {...props}
+      icon={<ArrowRightIcon style={{ fontSize: "1.25em", marginLeft: "-0.5em", opacity: 0.6 }} />}
+      onClick={openAddress}
+    />
   ) : (
     <ClickableAddress {...props} onClick={handleClick} />
   )

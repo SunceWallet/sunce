@@ -13,6 +13,9 @@ interface SummaryDetailsFieldProps {
   value: React.ReactNode
 }
 
+/** On narrow screens, the icon after an address may reach this far into the margin. Otherwise it would be cut off */
+const OVERHANG = 12
+
 /** Based on TextField */
 export const SummaryDetailsField = React.memo(function SummaryDetailsField(props: SummaryDetailsFieldProps) {
   const InputComponent = React.useCallback(() => <>{props.value}</>, [props.value])
@@ -25,8 +28,10 @@ export const SummaryDetailsField = React.memo(function SummaryDetailsField(props
       InputProps={{
         inputComponent: InputComponent,
         style: {
-          maxWidth: "100%",
+          maxWidth: "none",
           overflow: "hidden",
+          paddingRight: OVERHANG,
+          width: `calc(100% + ${OVERHANG}px)`,
           wordBreak: "break-word",
           ...props.style
         }

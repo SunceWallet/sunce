@@ -571,6 +571,8 @@ const MAX_AUTOMATIC_LOADS = 20
 interface LoadMoreTransactionsListItemProps {
   /** Loads nothing by itself while something else covers the list, as that still counts as in view */
   isCovered: boolean
+  /** Goes on until the row is out of view, as most of what a search loads adds no rows */
+  isSearch: boolean
   oldestRowKey?: string
   onLoadMore: () => void
   pending?: boolean
@@ -580,7 +582,7 @@ interface LoadMoreTransactionsListItemProps {
 const LoadMoreTransactionsListItem = React.memo(function LoadMoreTransactionsListItem(
   props: LoadMoreTransactionsListItemProps
 ) {
-  const { isCovered, oldestRowKey, onLoadMore } = props
+  const { isCovered, isSearch, oldestRowKey, onLoadMore } = props
   const { t } = useTranslation()
   const ref = React.useRef<HTMLLIElement>(null)
   /** Since the row was out of view, or the button was pressed */
@@ -593,7 +595,8 @@ const LoadMoreTransactionsListItem = React.memo(function LoadMoreTransactionsLis
       if (entries.some((entry) => !entry.isIntersecting)) {
         automaticLoads.current = 0
       }
-      if (entries[entries.length - 1].isIntersecting && automaticLoads.current < MAX_AUTOMATIC_LOADS) {
+      const mayLoad = isSearch || automaticLoads.current < MAX_AUTOMATIC_LOADS
+      if (entries[entries.length - 1].isIntersecting && mayLoad) {
         automaticLoads.current++
         onLoadMore()
       }
@@ -602,7 +605,7 @@ const LoadMoreTransactionsListItem = React.memo(function LoadMoreTransactionsLis
     return () => observer.disconnect()
     // A new observer also reports a row that stayed in view. So only older transactions are a reason to create one, or a
     // failed request would be repeated right away. The button is there to try again
-  }, [isCovered, oldestRowKey, onLoadMore])
+  }, [isCovered, isSearch, oldestRowKey, onLoadMore])
 
   const loadManually = () => {
     automaticLoads.current = 0
@@ -831,6 +834,7 @@ function TransactionList(props: TransactionListProps) {
           {props.olderTransactionsAvailable ? (
             <LoadMoreTransactionsListItem
               isCovered={isCovered}
+              isSearch={Boolean(props.address)}
               oldestRowKey={searchedRows[searchedRows.length - 1]?.key}
               onLoadMore={props.onFetchMoreTransactions}
               pending={props.loadingMoreTransactions}
